@@ -16,7 +16,7 @@ Hero7 black
 */
 
 
-void CommandParser::handle(Camera &camera, String cmd) {
+void CommandParser::handle(Camera& camera, String cmd) {
   cmd.trim();
 
   DeserializationError err = deserializeJson(jsonDoc, cmd);
@@ -39,35 +39,26 @@ void CommandParser::handle(Camera &camera, String cmd) {
         switch (option) {
           case 0:
             {
-                  camera.shutter(false);
-    Serial.println("Aufnahme gestoppt");
+              camera.shutter(false);
+              Serial.println("Aufnahme gestoppt");
 
               break;
             }
           case 1:
             {
-              
-               camera.shutter(true);
-    Serial.println("Aufnahme läuft...");
+
+              camera.shutter(true);
+              Serial.println("Aufnahme läuft...");
 
               break;
             }
           case 2:
             {
-           
+
+              camera.queryStatus();
               break;
             }
-          case 3:
-            {
-              
-              Serial.println("info");
-              break;
-            }
-          case 4:
-            {
-         
-              break;
-            }
+
 
 
           default:
@@ -78,11 +69,35 @@ void CommandParser::handle(Camera &camera, String cmd) {
         }
         break;
       }
+    case 1:
+      {
+        const char* hexString = jsonDoc["option"] | "0x00";
 
-    
+        int option = strtol(hexString, nullptr, 16);
+
+        Serial.println("queryStatus   ...");
+        Serial.printf("HEX: 0x%02X\n", option);
+        Serial.printf("DEC: %d\n", option);
+
+        camera.querySingleStatus(option);
+        break;
+      }  
+       case 2:
+      {
+        const char* hexString = jsonDoc["option"] | "0x00";
+
+        int option = strtol(hexString, nullptr, 16);
+
+        Serial.println("querySetting   ...");
+        Serial.printf("HEX: 0x%02X\n", option);
+        Serial.printf("DEC: %d\n", option);
+
+        camera.querySingleSetting(option);
+        break;
+      }
     default:
       {
-   
+        Serial.println("Unknown System Command");
         break;
       }
   }

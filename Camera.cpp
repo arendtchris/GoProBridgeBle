@@ -54,7 +54,7 @@ public:
 void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool isNotify) {
 
 
-Serial.print("\n[BLE NOTIFY] ");
+  Serial.print("\n[BLE NOTIFY] ");
   Serial.print(characteristic->getUUID().toString().c_str());
   Serial.printf("  LEN=%d\n", length);
 
@@ -68,12 +68,12 @@ Serial.print("\n[BLE NOTIFY] ");
   Serial.println();
 
 
- // Query Response (GP-0077)
-if (characteristic->getUUID().equals(NimBLEUUID("b5f90077-aa8d-11e3-9046-0002a5d5c51b"))) {
-  if (Camera::instance) {
-    Camera::instance->parseQueryResponse(data, length);
+  // Query Response (GP-0077)
+  if (characteristic->getUUID().equals(NimBLEUUID("b5f90077-aa8d-11e3-9046-0002a5d5c51b"))) {
+    if (Camera::instance) {
+      Camera::instance->parseQueryResponse(data, length);
+    }
   }
-}
 
   if (!Camera::instance) return;
 
@@ -145,7 +145,7 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
 
   // data[0] = Header (Länge)
   uint8_t queryId = data[1];
-  uint8_t status  = data[2];
+  uint8_t status = data[2];
 
   Serial.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n",
                 queryId, status, status == 0x00 ? "SUCCESS" : "ERROR");
@@ -165,42 +165,55 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
 
     // ---- Bekannte Status-IDs auswerten ----
     switch (statusId) {
-      case 0x46: { // Battery Percentage
-        if (valueLen == 1) {
-          uint8_t battery = data[i];
-          Serial.printf("  → Battery: %d %%\n", battery);
+      case 0x46:
+        {  // Battery Percentage
+          if (valueLen == 1) {
+            uint8_t battery = data[i];
+            Serial.printf("  → Battery: %d %%\n", battery);
+          }
+          break;
         }
-        break;
-      }
 
-      case 0x47: { // Internal Battery Bars (0–3)
-        if (valueLen == 1) {
-          Serial.printf("  → Battery Bars: %d\n", data[i]);
+      case 0x47:
+        {  // Internal Battery Bars (0–3)
+          if (valueLen == 1) {
+            Serial.printf("  → Battery Bars: %d\n", data[i]);
+          }
+          break;
         }
-        break;
-      }
 
-      case 0x0A: { // Encoding Active
-        if (valueLen == 1) {
-          Serial.printf("  → Encoding: %s\n", data[i] ? "JA" : "NEIN");
+      case 0x0A:
+        {  // Encoding Active
+          if (valueLen == 1) {
+            Serial.printf("  → Encoding: %s\n", data[i] ? "JA" : "NEIN");
+          }
+          break;
         }
-        break;
-      }
 
-      case 0x0B: { // System Busy
-        if (valueLen == 1) {
-          Serial.printf("  → System Busy: %s\n", data[i] ? "JA" : "NEIN");
+      case 0x0D:
+        {  // Encoding duration
+          if (valueLen == 1) {
+            Serial.printf("  → Encoding: %s\n", data[i] ? "JA" : "NEIN");
+          }
+          break;
         }
-        break;
-      }
 
-      case 0x22: { // Remaining Video Time (Sekunden)
-        if (valueLen == 4) {
-          uint32_t seconds = (data[i] << 24) | (data[i+1] << 16) | (data[i+2] << 8) | data[i+3];
-          Serial.printf("  → Remaining Video Time: %u s\n", seconds);
+      case 0x0B:
+        {  // System Busy
+          if (valueLen == 1) {
+            Serial.printf("  → System Busy: %s\n", data[i] ? "JA" : "NEIN");
+          }
+          break;
         }
-        break;
-      }
+
+      case 0x22:
+        {  // Remaining Video Time (Sekunden)
+          if (valueLen == 4) {
+            uint32_t seconds = (data[i] << 24) | (data[i + 1] << 16) | (data[i + 2] << 8) | data[i + 3];
+            Serial.printf("  → Remaining Video Time: %u s\n", seconds);
+          }
+          break;
+        }
 
       default:
         Serial.printf("  → Status ID 0x%02X (Len %d): ", statusId, valueLen);
@@ -405,13 +418,15 @@ bool Camera::queryStatus() {
   // Query-ID 0x13 = Get Status Values
   // Danach die gewünschten Status-IDs
   uint8_t data[] = {
-    0x0A,       // Header-Länge (Anzahl der folgenden Bytes)
-    0x13,       // Query ID = Get Status Values
+    0x0A,  // Header-Länge (Anzahl der folgenden Bytes)
+    0x13,  // Query ID = Get Status Values
 
     // --- Status-IDs die wir abfragen wollen ---
-    0x46,       // 70  Battery Percentage
-    0x22,       // 34  Remaining Video Time
-    0x55        // 85  Camera Control Status
+    0x46,  // 70  Battery Percentage
+    0x22,  // 34  Remaining Video Time
+           // 0x0D,        // 13  Camera  recording duration
+    0x0A   // 13  Camera  recording
+
   };
 
   // Header-Länge korrigieren (Anzahl Bytes nach dem Header)
@@ -426,6 +441,61 @@ bool Camera::queryStatus() {
 
   return it->second->writeValue(data, sizeof(data), true);
 }
+
+bool Camera::querySingleStatus(const uint8_t queryId) {
+  auto it = characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
+  if (it == characteristics.end()) {
+    Serial.println("Query Characteristic (76) nicht gefunden!");
+    return false;
+  }
+
+  // Query-ID 0x13 = Get Status Values
+  // Danach die gewünschten Status-IDs
+  uint8_t data[] = {
+    0x02,  // Header-Länge (Anzahl der folgenden Bytes)
+    0x13,  // Query ID = Get Status Values
+
+    // --- Status-IDs die wir abfragen wollen ---
+    queryId
+
+  };
+
+  Serial.print("HEX: ");
+  for (size_t i = 0; i < sizeof(data); i++) {
+    Serial.printf("%02X ", data[i]);
+  }
+  Serial.println();
+
+  return it->second->writeValue(data, sizeof(data), true);
+}
+
+bool Camera::querySingleSetting(const uint8_t queryId) {
+  auto it = characteristics.find("b5f90074-aa8d-11e3-9046-0002a5d5c51b");
+  if (it == characteristics.end()) {
+    Serial.println("Query Characteristic (74) nicht gefunden!");
+    return false;
+  }
+
+  // Query-ID 0x13 = Get Status Values
+  // Danach die gewünschten Status-IDs
+  uint8_t data[] = {
+    0x02,  // Header-Länge (Anzahl der folgenden Bytes)
+    0x12,  // Query ID = Get Status Values
+
+    // --- Status-IDs die wir abfragen wollen ---
+    queryId
+
+  };
+
+  Serial.print("HEX: ");
+  for (size_t i = 0; i < sizeof(data); i++) {
+    Serial.printf("%02X ", data[i]);
+  }
+  Serial.println();
+
+  return it->second->writeValue(data, sizeof(data), true);
+}
+
 
 void Camera::printChannels() {
   Serial.println("\n=== GoPro BLE Channels ===");

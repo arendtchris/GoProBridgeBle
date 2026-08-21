@@ -26,6 +26,9 @@ public:
   // Commands
   bool shutter(bool on);
   bool queryStatus();
+  bool querySingleStatus(const uint8_t queryId);
+  bool querySingleSetting(const uint8_t queryId);
+  
 
   // Debug
   void printChannels();
