@@ -1,0 +1,64 @@
+#ifndef CAMERA_H
+#define CAMERA_H
+
+#include <NimBLEDevice.h>
+#include <map>
+#include <string>
+
+class Camera {
+public:
+  Camera();
+  ~Camera();
+
+  // Scan & Connect
+  bool scan(uint32_t timeoutMs = 5000);
+  bool connect();
+  void disconnect();
+
+  // Status
+  bool isConnected() const { return connected; }
+  bool isEncrypted() const { return encrypted; }
+
+  // Commands
+  bool shutter(bool on);
+  bool queryBattery();
+
+  // Debug
+  void printChannels();
+
+  NimBLEClient* getClient() { return client; }
+
+private:
+  NimBLEAdvertisedDevice* device = nullptr;
+  NimBLEClient* client = nullptr;
+
+  bool connected  = false;
+  bool encrypted  = false;
+  bool bonded     = false;
+
+  NimBLEUUID goproUUID = NimBLEUUID("FEA6");
+
+  // UUID → Characteristic*
+  std::map<std::string, NimBLERemoteCharacteristic*> characteristics;
+
+  // Command Response Tracking
+  volatile bool cmdResponseReceived = false;
+  volatile uint8_t lastCmdId = 0;
+  volatile uint8_t lastCmdStatus = 0xFF;
+
+  // Hilfsfunktionen
+  bool waitForFlag(volatile bool& flag, uint32_t timeoutMs);
+  bool waitForCommandResponse(uint32_t timeoutMs = 3000);
+  bool setupNotifications();
+  bool sendCommand(const uint8_t* data, size_t len);
+
+  static std::string uuidToStr(const NimBLEUUID& uuid);
+
+  // Für Callbacks
+  friend class CameraClientCallbacks;
+  friend void cameraNotifyCallback(NimBLERemoteCharacteristic* c, uint8_t* data, size_t len, bool isNotify);
+
+  static Camera* instance;
+};
+
+#endif
