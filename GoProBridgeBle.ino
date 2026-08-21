@@ -23,12 +23,12 @@ void setup() {
     return;
   }
 
-  camera.printChannels();
+  //camera.printChannels();
 
   // Test
-  camera.queryBattery();
+  camera.queryStatus();
   delay(800);
-
+return;
   if (camera.shutter(true)) {
     Serial.println("Aufnahme läuft...");
     delay(4000);

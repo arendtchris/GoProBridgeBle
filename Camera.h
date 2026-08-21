@@ -25,7 +25,7 @@ public:
 
   // Commands
   bool shutter(bool on);
-  bool queryBattery();
+  bool queryStatus();
 
   // Debug
   void printChannels();

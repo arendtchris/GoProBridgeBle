@@ -53,6 +53,21 @@ public:
 // ============================================================
 void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool isNotify) {
 
+
+Serial.print("\n[BLE NOTIFY] ");
+  Serial.print(characteristic->getUUID().toString().c_str());
+  Serial.printf("  LEN=%d\n", length);
+
+  // ---- Kurze Print-Loop ----
+  Serial.print("HEX: ");
+  for (size_t i = 0; i < length; i++) {
+    if (data[i] < 0x10) Serial.print("0");
+    Serial.print(data[i], HEX);
+    Serial.print(" ");
+  }
+  Serial.println();
+
+
  // Query Response (GP-0077)
 if (characteristic->getUUID().equals(NimBLEUUID("b5f90077-aa8d-11e3-9046-0002a5d5c51b"))) {
   if (Camera::instance) {
@@ -120,6 +135,7 @@ bool Camera::waitForCommandResponse(uint32_t timeoutMs) {
   }
   return (lastCmdStatus == 0x00);
 }
+
 
 void Camera::parseQueryResponse(uint8_t* data, size_t length) {
   if (length < 3) {
@@ -337,8 +353,6 @@ bool Camera::setupNotifications() {
     }
   }
 
-
-
   return true;
 }
 
@@ -359,7 +373,6 @@ bool Camera::sendCommand(const uint8_t* data, size_t len) {
 
   return waitForCommandResponse(3000);
 }
-
 
 bool Camera::shutter(bool on) {
   uint8_t data[4];
@@ -382,16 +395,35 @@ bool Camera::shutter(bool on) {
   return ok;
 }
 
-bool Camera::queryBattery() {
+bool Camera::queryStatus() {
   auto it = characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
   if (it == characteristics.end()) {
     Serial.println("Query Characteristic (76) nicht gefunden!");
     return false;
   }
 
-  uint8_t data[] = { 0x02, 0x13, 0x46 };  // Battery %
+  // Query-ID 0x13 = Get Status Values
+  // Danach die gewünschten Status-IDs
+  uint8_t data[] = {
+    0x0A,       // Header-Länge (Anzahl der folgenden Bytes)
+    0x13,       // Query ID = Get Status Values
 
-  Serial.println("\n=== QUERY Battery ===");
+    // --- Status-IDs die wir abfragen wollen ---
+    0x46,       // 70  Battery Percentage
+    0x22,       // 34  Remaining Video Time
+    0x55        // 85  Camera Control Status
+  };
+
+  // Header-Länge korrigieren (Anzahl Bytes nach dem Header)
+  data[0] = sizeof(data) - 1;
+
+  Serial.println("\n=== QUERY Status (mehrere Werte) ===");
+  Serial.print("HEX: ");
+  for (size_t i = 0; i < sizeof(data); i++) {
+    Serial.printf("%02X ", data[i]);
+  }
+  Serial.println();
+
   return it->second->writeValue(data, sizeof(data), true);
 }
 
