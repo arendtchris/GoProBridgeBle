@@ -1,7 +1,7 @@
 #include "Camera.h"
-
+#include "CommandParser.h"
 Camera camera;
-
+CommandParser parser;
 void setup() {
   Serial.begin(115200);
   delay(1000);
@@ -38,5 +38,12 @@ void setup() {
 }
 
 void loop() {
-  // später Keep-Alive etc.
+  
+  if (Serial.available()) {
+    String cmd = Serial.readStringUntil('\n');
+    Serial.println(cmd);
+      parser.handle( camera, cmd);
+     
+  }
+
 }

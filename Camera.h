@@ -16,8 +16,12 @@ public:
   void disconnect();
 
   // Status
-  bool isConnected() const { return connected; }
-  bool isEncrypted() const { return encrypted; }
+  bool isConnected() const {
+    return connected;
+  }
+  bool isEncrypted() const {
+    return encrypted;
+  }
 
   // Commands
   bool shutter(bool on);
@@ -26,15 +30,17 @@ public:
   // Debug
   void printChannels();
 
-  NimBLEClient* getClient() { return client; }
+  NimBLEClient* getClient() {
+    return client;
+  }
 
 private:
   NimBLEAdvertisedDevice* device = nullptr;
   NimBLEClient* client = nullptr;
 
-  bool connected  = false;
-  bool encrypted  = false;
-  bool bonded     = false;
+  bool connected = false;
+  bool encrypted = false;
+  bool bonded = false;
 
   NimBLEUUID goproUUID = NimBLEUUID("FEA6");
 
@@ -51,6 +57,9 @@ private:
   bool waitForCommandResponse(uint32_t timeoutMs = 3000);
   bool setupNotifications();
   bool sendCommand(const uint8_t* data, size_t len);
+  // In der public-Sektion oder private – je nachdem wie du es nutzen willst
+  void parseQueryResponse(uint8_t* data, size_t length);
+
 
   static std::string uuidToStr(const NimBLEUUID& uuid);
 

@@ -53,16 +53,12 @@ public:
 // ============================================================
 void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool isNotify) {
 
-  Serial.print("\n[BLE NOTIFY] ");
-  Serial.print(characteristic->getUUID().toString().c_str());
-  Serial.printf("  LEN=%d\nHEX: ", length);
-
-  for (size_t i = 0; i < length; i++) {
-    if (data[i] < 0x10) Serial.print("0");
-    Serial.print(data[i], HEX);
-    Serial.print(" ");
+ // Query Response (GP-0077)
+if (characteristic->getUUID().equals(NimBLEUUID("b5f90077-aa8d-11e3-9046-0002a5d5c51b"))) {
+  if (Camera::instance) {
+    Camera::instance->parseQueryResponse(data, length);
   }
-  Serial.println();
+}
 
   if (!Camera::instance) return;
 
@@ -125,6 +121,84 @@ bool Camera::waitForCommandResponse(uint32_t timeoutMs) {
   return (lastCmdStatus == 0x00);
 }
 
+void Camera::parseQueryResponse(uint8_t* data, size_t length) {
+  if (length < 3) {
+    Serial.println("Query Response zu kurz");
+    return;
+  }
+
+  // data[0] = Header (Länge)
+  uint8_t queryId = data[1];
+  uint8_t status  = data[2];
+
+  Serial.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n",
+                queryId, status, status == 0x00 ? "SUCCESS" : "ERROR");
+
+  if (status != 0x00) return;
+
+  // Ab Index 3 kommen die Status-Werte: [ID] [Länge] [Wert...]
+  size_t i = 3;
+  while (i + 1 < length) {
+    uint8_t statusId = data[i++];
+    uint8_t valueLen = data[i++];
+
+    if (i + valueLen > length) {
+      Serial.println("Ungültige Value-Länge");
+      break;
+    }
+
+    // ---- Bekannte Status-IDs auswerten ----
+    switch (statusId) {
+      case 0x46: { // Battery Percentage
+        if (valueLen == 1) {
+          uint8_t battery = data[i];
+          Serial.printf("  → Battery: %d %%\n", battery);
+        }
+        break;
+      }
+
+      case 0x47: { // Internal Battery Bars (0–3)
+        if (valueLen == 1) {
+          Serial.printf("  → Battery Bars: %d\n", data[i]);
+        }
+        break;
+      }
+
+      case 0x0A: { // Encoding Active
+        if (valueLen == 1) {
+          Serial.printf("  → Encoding: %s\n", data[i] ? "JA" : "NEIN");
+        }
+        break;
+      }
+
+      case 0x0B: { // System Busy
+        if (valueLen == 1) {
+          Serial.printf("  → System Busy: %s\n", data[i] ? "JA" : "NEIN");
+        }
+        break;
+      }
+
+      case 0x22: { // Remaining Video Time (Sekunden)
+        if (valueLen == 4) {
+          uint32_t seconds = (data[i] << 24) | (data[i+1] << 16) | (data[i+2] << 8) | data[i+3];
+          Serial.printf("  → Remaining Video Time: %u s\n", seconds);
+        }
+        break;
+      }
+
+      default:
+        Serial.printf("  → Status ID 0x%02X (Len %d): ", statusId, valueLen);
+        for (uint8_t j = 0; j < valueLen; j++) {
+          Serial.printf("%02X ", data[i + j]);
+        }
+        Serial.println();
+        break;
+    }
+
+    i += valueLen;
+  }
+}
+
 bool Camera::scan(uint32_t timeoutMs) {
   Serial.println("Scanning...");
 
@@ -139,9 +213,15 @@ bool Camera::scan(uint32_t timeoutMs) {
   for (int i = 0; i < results.getCount(); i++) {
     const NimBLEAdvertisedDevice* nimdevice = results.getDevice(i);
 
+
+
+
     if (!nimdevice->haveServiceUUID()) {
 
-      return false;
+      Serial.printf("Address: %s  Name: %s  RSSI: %d\n",
+                    nimdevice->getAddress().toString().c_str(),
+                    nimdevice->getName().c_str(),
+                    nimdevice->getRSSI());
 
     } else if (nimdevice->isAdvertisingService(goproUUID)) {
 
@@ -242,7 +322,7 @@ bool Camera::setupNotifications() {
   }
 */
 
-// Alle Characteristics, die NOTIFY können, abonnieren
+  // Alle Characteristics, die NOTIFY können, abonnieren
   for (auto& pair : characteristics) {
     auto* c = pair.second;
 
@@ -280,11 +360,21 @@ bool Camera::sendCommand(const uint8_t* data, size_t len) {
   return waitForCommandResponse(3000);
 }
 
+
 bool Camera::shutter(bool on) {
-  uint8_t data[] = {
-    0x03, 0x01, 0x01,
-    on ? (uint8_t)0x01 : (uint8_t)0x00
-  };
+  uint8_t data[4];
+
+  if (on) {
+    data[0] = 0x03;
+    data[1] = 0x01;
+    data[2] = 0x01;
+    data[3] = 0x01;
+  } else {
+    data[0] = 0x03;
+    data[1] = 0x01;
+    data[2] = 0x01;
+    data[3] = 0x00;
+  }
 
   Serial.printf("\n=== SHUTTER %s ===\n", on ? "ON" : "OFF");
   bool ok = sendCommand(data, sizeof(data));
