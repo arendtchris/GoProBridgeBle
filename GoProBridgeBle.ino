@@ -33,9 +33,9 @@ void setup() {
   NimBLEDevice::setSecurityAuth(true, true, true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
 
- msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
- 
-msp.onFrame(onMspFrame);
+  msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+
+  msp.onFrame(onMspFrame);
 
   delay(100);
   msp.sendV1(1);  // API_VERSION
@@ -54,10 +54,8 @@ msp.onFrame(onMspFrame);
     Serial.println("Connect fehlgeschlagen");
     return;
   }
-
- 
 }
- 
+
 
 
 void loop() {
@@ -67,8 +65,7 @@ void loop() {
   if (Serial.available()) {
     String cmd = Serial.readStringUntil('\n');
     Serial.println(cmd);
-      parser.handle( camera, cmd);
-     
+    parser.handle(camera,msp, cmd);
   }
 
   // ----- Custom-OSD alle 1 Sekunde -----
@@ -80,9 +77,7 @@ void loop() {
     msp.sendCustomOsd(1, "Bat 50%");
     msp.sendCustomOsd(2, "Min 111.89");
     msp.sendCustomOsd(3, "Resolution 4k");
-    msp.sendV1(101);  // MSP_STATUS
-    msp.sendV1(105);  // MSP_RC
-  
+ //   msp.sendV1(101);  // MSP_STATUS
+   // msp.sendV1(105);  // MSP_RC
   }
-
 }

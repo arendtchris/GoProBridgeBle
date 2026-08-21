@@ -16,7 +16,7 @@ Hero7 black
 */
 
 
-void CommandParser::handle(Camera& camera, String cmd) {
+void CommandParser::handle(Camera& camera, MSP& msp, String cmd) {
   cmd.trim();
 
   DeserializationError err = deserializeJson(jsonDoc, cmd);
@@ -58,6 +58,18 @@ void CommandParser::handle(Camera& camera, String cmd) {
               camera.queryStatus();
               break;
             }
+          case 3:
+            {
+
+              msp.sendV1(105);  // MSP_RC
+              break;
+            }
+          case 4:
+            {
+
+              msp.sendV1(101);  // MSP_STATUS
+                break;
+            }
 
 
 
@@ -81,8 +93,8 @@ void CommandParser::handle(Camera& camera, String cmd) {
 
         camera.querySingleStatus(option);
         break;
-      }  
-       case 2:
+      }
+    case 2:
       {
         const char* hexString = jsonDoc["option"] | "0x00";
 
