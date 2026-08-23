@@ -15,6 +15,8 @@
 #define MSP_RC_HIGH_THRESHOLD   1700    // darüber = Aufnahme AN
 #define MSP_RC_LOW_THRESHOLD    1300    // darunter = Aufnahme AUS
 #define MSP_RC_POLL_MS          100     // wie oft MSP_RC abfragen
+#define MSP_STATUS_POLL_MS      200     // MSP_STATUS → Armed-Erkennung
+// Bei Armed: WiFi SoftAP aus (weniger Interferenzen)
 
 #if CONFIG_IDF_TARGET_ESP32S3
 

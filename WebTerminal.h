@@ -4,22 +4,20 @@
 #include <functional>
 
 /**
- * WiFi SoftAP + schlanker Web-Terminal (ohne WebSerial)
- * ----------------------------------------------------
- * - SoftAP aus config.h
- * - Browser: http://192.168.4.1/
- * - WebSocket /ws für Terminal I/O
- * - Eingehende Zeilen → Message-Callback
- * - print/println → USB-Serial + alle WS-Clients
+ * WiFi SoftAP + Web-Terminal (nur BLE-Config)
+ * Kann bei Armed (MSP) gestoppt und später neu gestartet werden.
  */
 
 class WebTerminal {
 public:
   using MessageCallback = std::function<void(const String&)>;
 
-  bool begin();
+  bool begin();   // SoftAP + Server starten
+  void stop();    // Server aus, WiFi aus (Armed)
   void update();
   void onMessage(MessageCallback cb);
+
+  bool isRunning() const { return started; }
 
   void print(const String& s);
   void println(const String& s);
@@ -30,4 +28,5 @@ public:
 private:
   MessageCallback messageCb;
   bool started = false;
+  bool routesBound = false;
 };

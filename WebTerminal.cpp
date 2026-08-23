@@ -9,14 +9,13 @@ static AsyncWebServer server(80);
 static AsyncWebSocket ws("/ws");
 static WebTerminal::MessageCallback s_messageCb;
 
-// Einfache Terminal-HTML-Seite (kein WebSerial / AGPL-frei)
 static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GoPro Bridge</title>
+<title>GoPro BLE Config</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -35,12 +34,12 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 </head>
 <body>
 <header>
-  <h1>GoPro + MSP Bridge</h1>
+  <h1>GoPro BLE Config</h1>
   <div class="status" id="st">Connecting…</div>
 </header>
 <div id="log"></div>
 <form id="f">
-  <input id="cmd" autocomplete="off" placeholder='{"setting":0,"option":1}'>
+  <input id="cmd" autocomplete="off" placeholder="help | bonds | reconnect | scan">
   <button type="submit">Send</button>
 </form>
 <script>
@@ -86,6 +85,8 @@ static void onWsEvent(AsyncWebSocket* /*server*/, AsyncWebSocketClient* /*client
 }
 
 bool WebTerminal::begin() {
+  if (started) return true;
+
   WiFi.mode(WIFI_AP);
   if (!WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASS, WIFI_AP_CHANNEL)) {
     Serial.println("[WebTerminal] SoftAP fehlgeschlagen");
@@ -99,21 +100,34 @@ bool WebTerminal::begin() {
   Serial.print("  URL  : http://");
   Serial.println(ip);
 
-  server.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
-    request->send_P(200, "text/html", INDEX_HTML);
-  });
+  if (!routesBound) {
+    server.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
+      request->send_P(200, "text/html", INDEX_HTML);
+    });
+    ws.onEvent(onWsEvent);
+    server.addHandler(&ws);
+    routesBound = true;
+  }
 
-  ws.onEvent(onWsEvent);
-  server.addHandler(&ws);
   server.begin();
-
   started = true;
   Serial.println("[WebTerminal] WebServer + WS /ws gestartet");
   return true;
 }
 
+void WebTerminal::stop() {
+  if (!started) return;
+
+  Serial.println("[WebTerminal] Stop (Armed) – WiFi aus");
+  ws.closeAll();
+  server.end();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_OFF);
+  started = false;
+}
+
 void WebTerminal::update() {
-  ws.cleanupClients();
+  if (started) ws.cleanupClients();
 }
 
 void WebTerminal::onMessage(MessageCallback cb) {
@@ -122,12 +136,10 @@ void WebTerminal::onMessage(MessageCallback cb) {
 }
 
 void WebTerminal::print(const String& s) {
-  Serial.print(s);
   if (started) ws.textAll(s);
 }
 
 void WebTerminal::println(const String& s) {
-  Serial.println(s);
   if (started) {
     String line = s;
     line += '\n';
@@ -136,6 +148,7 @@ void WebTerminal::println(const String& s) {
 }
 
 void WebTerminal::printf(const char* fmt, ...) {
+  if (!started) return;
   char buf[256];
   va_list args;
   va_start(args, fmt);
@@ -145,5 +158,6 @@ void WebTerminal::printf(const char* fmt, ...) {
 }
 
 IPAddress WebTerminal::localIP() const {
+  if (!started) return IPAddress();
   return WiFi.softAPIP();
 }
