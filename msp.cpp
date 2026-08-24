@@ -1,13 +1,19 @@
+/**
+ * msp.cpp – MSP v1/v2 Parser und UART-Interface
+ *
+ * MspParser (public): feed, reset
+ * MspParser (private): CRC, State-Machine
+ * MSP (public): begin, update, sendV1/V2, Custom OSD
+ * MSP (private): debugRaw, printFrame, crc8
+ */
+
 #include "msp.h"
 
 // ============================================================================
-// MspParser – Non-blocking state machine for parsing MSP v1 and MSP v2 frames
+// MspParser – Non-blocking State-Machine (MSP v1 + v2)
 // ============================================================================
 
-/**
- * Constructor
- * Initializes the parser by resetting all internal state variables.
- */
+/** Konstruktor – Parser in IDLE. */
 MspParser::MspParser() {
   reset();
 }

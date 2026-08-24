@@ -1,3 +1,10 @@
+/**
+ * WebTerminal.cpp – SoftAP + AsyncWebServer + WebSocket /ws
+ *
+ * Öffentlich: begin/stop/update, print*, onMessage
+ * Privat (file-static): server, ws, HTML, onWsEvent
+ */
+
 #include "WebTerminal.h"
 #include "config.h"
 

@@ -4,29 +4,37 @@
 #include <functional>
 
 /**
- * WiFi SoftAP + Web-Terminal (nur BLE-Config)
- * Kann bei Armed (MSP) gestoppt und später neu gestartet werden.
+ * WebTerminal – WiFi SoftAP + WebSocket-Terminal
+ *
+ * Nur für BLE-Konfiguration (Bonds, Scan, Connect, …).
+ * Bei Drone Armed (MSP_STATUS) wird stop() aufgerufen → WiFi aus.
+ * Disarmed → begin() startet SoftAP erneut.
+ *
+ * Browser: http://192.168.4.1/  (WebSocket /ws)
  */
-
 class WebTerminal {
 public:
   using MessageCallback = std::function<void(const String&)>;
 
-  bool begin();   // SoftAP + Server starten
-  void stop();    // Server aus, WiFi aus (Armed)
-  void update();
+  // ---- Lifecycle ----
+  bool begin();              // SoftAP + HTTP/WS starten
+  void stop();               // Server + WiFi aus (z. B. Armed)
+  void update();             // cleanupClients, in loop() aufrufen
+
+  // ---- Callback ----
   void onMessage(MessageCallback cb);
 
+  // ---- Status ----
   bool isRunning() const { return started; }
+  IPAddress localIP() const;
 
+  // ---- Ausgabe an alle WS-Clients ----
   void print(const String& s);
   void println(const String& s);
   void printf(const char* fmt, ...);
 
-  IPAddress localIP() const;
-
 private:
   MessageCallback messageCb;
-  bool started = false;
-  bool routesBound = false;
+  bool started     = false;  // SoftAP/Server aktiv
+  bool routesBound = false;  // HTTP-Routen einmalig registriert
 };

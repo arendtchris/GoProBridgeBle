@@ -1,30 +1,39 @@
 #pragma once
+
 #include <Arduino.h>
 #include <HardwareSerial.h>
 #include "config.h"
 
-// ===================== Konfiguration =====================
+/**
+ * msp.h – Betaflight/iNav MSP v1 + v2
+ *
+ * MspParser: non-blocking Byte-Parser
+ * MSP: UART-IO, Custom-OSD (MSP2_SET_TEXT), Frame-Callback
+ */
 
-// MSP DisplayPort
-#define MSP_DISPLAYPORT          182
+// ---------------------------------------------------------------------------
+// MSP DisplayPort / Custom Text
+// ---------------------------------------------------------------------------
+#define MSP_DISPLAYPORT            182
 
-// Sub-commands
-#define MSP_DP_HEARTBEAT         0
-#define MSP_DP_RELEASE           1
-#define MSP_DP_CLEAR_SCREEN      2
-#define MSP_DP_WRITE_STRING      3
-#define MSP_DP_DRAW_SCREEN       4
-#define MSP_DP_OPTIONS           5
-#define MSP_DP_SYS               6
+#define MSP_DP_HEARTBEAT           0
+#define MSP_DP_RELEASE             1
+#define MSP_DP_CLEAR_SCREEN        2
+#define MSP_DP_WRITE_STRING        3
+#define MSP_DP_DRAW_SCREEN         4
+#define MSP_DP_OPTIONS             5
+#define MSP_DP_SYS                 6
 
-#define MSP2_SET_TEXT       0x3007
-#define MSP2TEXT_CUSTOM_MSG_0  7
-#define CUSTOM_MSG_MAX_NUM  8
+#define MSP2_SET_TEXT              0x3007
+#define MSP2TEXT_CUSTOM_MSG_0      7
+#define CUSTOM_MSG_MAX_NUM         8
 
-// ===================== Frame-Struktur =====================
+// ---------------------------------------------------------------------------
+// Frame
+// ---------------------------------------------------------------------------
 struct MspFrame {
   bool     isV2;
-  char     direction;       // '<' = Request, '>' = Reply
+  char     direction;   // '<' Request, '>' Reply
   uint16_t cmd;
   uint16_t size;
   uint8_t  payload[256];
@@ -32,11 +41,14 @@ struct MspFrame {
   bool     valid;
 };
 
-// ===================== Parser-Klasse =====================
+// ---------------------------------------------------------------------------
+// MspParser – State-Machine für eingehende Bytes
+// ---------------------------------------------------------------------------
 class MspParser {
 public:
   MspParser();
   void reset();
+  /** Ein Byte füttern; true = vollständiger gültiger Frame in out. */
   bool feed(uint8_t b, MspFrame& out);
 
 private:
@@ -54,51 +66,50 @@ private:
   static uint8_t crc8_dvb_s2(uint8_t crc, uint8_t a);
 };
 
-// ===================== MSP-Klasse (Haupt-Interface) =====================
+// ---------------------------------------------------------------------------
+// MSP – Haupt-Interface
+// ---------------------------------------------------------------------------
 class MSP {
 public:
   MSP();
 
-  // Initialisierung (nur einmal aufrufen!)
-  void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t baud = MSP_BAUD);
+  // ---- Lifecycle ----
+  void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin,
+             uint32_t baud = MSP_BAUD);
+  void update();  // non-blocking, in loop()
 
-  // Non-blocking Update – muss regelmäßig in loop() aufgerufen werden
-  void update();
-
-  // Senden
+  // ---- Senden ----
   void sendV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
   void sendV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
 
-  // Custom OSD
+  // ---- Custom OSD (MSP2_SET_TEXT) ----
   void sendCustomOsd(uint8_t index, const char* text);
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
-  // Debug
-  void setDebug(bool enable)          { debugEnabled = enable; }
-  void setRawDump(bool enable)        { rawDumpEnabled = enable; }
-  void setForwardRaw(bool enable)     { forwardRaw = enable; }   // Roh-Bytes an Serial weiterleiten
+  // ---- Debug ----
+  void setDebug(bool enable)      { debugEnabled = enable; }
+  void setRawDump(bool enable)    { rawDumpEnabled = enable; }
+  void setForwardRaw(bool enable) { forwardRaw = enable; }
 
-  bool isDebug() const { return debugEnabled; }
+  bool isDebug() const   { return debugEnabled; }
   bool isRawDump() const { return rawDumpEnabled; }
 
-  // Letzter gültiger Frame (nur lesen)
+  // ---- Letzter Frame / Callback ----
   const MspFrame& lastFrame() const { return last; }
 
-  // Callback für fertige Frames (optional)
   using FrameCallback = void (*)(const MspFrame&);
   void onFrame(FrameCallback cb) { frameCb = cb; }
 
 private:
-  HardwareSerial* port;
+  HardwareSerial* port = nullptr;
   MspParser       parser;
   MspFrame        last;
- 
-  // ... bestehend ...
-  bool debugEnabled   = true;
-  bool rawDumpEnabled = true;     // Hex-Dump des Incoming-Streams
-  bool forwardRaw     = false;    // zusätzlich an USB-Serial spiegeln
 
-  FrameCallback   frameCb;
+  bool debugEnabled   = true;
+  bool rawDumpEnabled = true;
+  bool forwardRaw     = false;
+
+  FrameCallback frameCb = nullptr;
 
   void debugRaw(uint8_t b);
   void printFrame(const MspFrame& f);

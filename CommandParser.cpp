@@ -1,14 +1,15 @@
+/**
+ * CommandParser.cpp – JSON-Befehle (USB-Serial / Web gefiltert)
+ *
+ * setting 0 / option:
+ *   0/1 Shutter OFF/ON, 2 Status, 3 MSP_RC, 4 MSP_STATUS,
+ *   5 Bonds, 6 clear Bonds, 7 Bond löschen, 8 Reconnect,
+ *   9 Channels, 10 Hardware-Info
+ */
+
 #include "CommandParser.h"
 
 JsonDocument jsonDoc;
-
-/*
- * Beispiel-WiFi-Credentials (nur Info):
- * Hero11 mini  {"ssid":"GP24741864", "pass":"DPX-ykH-S9y"}
- * Hero11       {"ssid":"GoProhero11", "pass":"fj5-8qB-pny"}
- * Hero Session5{"ssid":"GP55153755", "pass":"share4620"}
- * Hero7 black  {"ssid":"GP24744372", "pass":"xYf-3c9-Kw8"}
- */
 
 void CommandParser::handle(Camera& camera, MSP& msp, String cmd) {
   cmd.trim();

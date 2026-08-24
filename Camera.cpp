@@ -1,3 +1,10 @@
+/**
+ * Camera.cpp – GoPro BLE Client (FEA6 / Open GoPro)
+ *
+ * Öffentliche API: begin, scan, connect*, shutter, query*, Bonds, RC-Shutter
+ * Privat: GATT-Discovery, Notify-Handling, NVS-Namen, Auto-Reconnect
+ */
+
 #include <Arduino.h>
 #include "Camera.h"
 #include "config.h"
@@ -6,11 +13,10 @@
 
 static Preferences namePrefs;
 
-// Statische Instanz
 Camera* Camera::instance = nullptr;
 
 // ============================================================
-//  Client Callbacks
+//  NimBLE Client Callbacks (Connect / Disconnect / Auth)
 // ============================================================
 class CameraClientCallbacks : public NimBLEClientCallbacks {
 public:

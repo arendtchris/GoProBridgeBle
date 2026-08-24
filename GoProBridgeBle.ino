@@ -1,14 +1,17 @@
-/*
- * ESP32-C3 / C6  ↔  GoPro BLE  +  Betaflight MSP Bridge
- * -------------------------------------------------------
- * - NimBLE Client (GoPro FEA6)
- * - Bond-Store + connectBonded / connectAuto
- * - Auto-Reconnect, Live-Status → Custom OSD
- * - MSP v1 + v2, MSP_RC → GoPro Shutter
- * - USB-Serial: alle Befehle
- * - Web-Terminal: nur BLE-Konfiguration (Bonds, Connect, Channels)
+/**
+ * GoProBridgeBle.ino – Haupt-Sketch
  *
- * Libraries: AsyncTCP, ESPAsyncWebServer, ArduinoJson, NimBLE-Arduino
+ * ESP32-C3/C6 Bridge:
+ *   GoPro BLE (Camera)  +  Betaflight MSP  +  Web BLE-Config
+ *
+ * Module:
+ *   Camera        – BLE Client, Shutter, Status, Hardware-Info
+ *   MSP           – UART MSP v1/v2, Custom OSD
+ *   WebTerminal   – SoftAP, nur BLE-Config (bei Armed aus)
+ *   CommandParser – JSON über USB-Serial
+ *   AppLog        – Serial + optional Web-Spiegel
+ *
+ * Libraries: NimBLE-Arduino, AsyncTCP, ESPAsyncWebServer, ArduinoJson
  */
 
 #include "config.h"
