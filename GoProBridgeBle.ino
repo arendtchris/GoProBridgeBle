@@ -25,8 +25,11 @@ void onMspFrame(const MspFrame& f) {
   // if (f.cmd == 101 && f.valid) { ... }
 }
 
-void setup() {
+bool cameraReady = false;
 
+void setup() {
+  Serial.begin(115200);
+  delay(400);
 
   // NimBLE global initialisieren
   NimBLEDevice::init("");
@@ -40,10 +43,6 @@ void setup() {
   delay(100);
   msp.sendV1(1);  // API_VERSION
 
-  Serial.begin(115200);
-  delay(400);
-
-
   Serial.println("\n=== ESP32-C3 MSP Bridge ===");
   if (!camera.scan(5000)) {
     Serial.println("Scan fehlgeschlagen");
@@ -54,6 +53,8 @@ void setup() {
     Serial.println("Connect fehlgeschlagen");
     return;
   }
+
+  cameraReady = true;
 }
 
 
@@ -61,6 +62,20 @@ void setup() {
 void loop() {
   // Non-blocking Parser + Debug
   msp.update();
+
+  if (!cameraReady) return;
+
+  // Reconnect bei Verbindungsverlust
+  if (!camera.isConnected()) {
+    Serial.println("Verbindung verloren – versuche Reconnect...");
+    if (camera.connect()) {
+      Serial.println("Reconnect erfolgreich");
+    } else {
+      Serial.println("Reconnect fehlgeschlagen, warte 5s...");
+      delay(5000);
+    }
+    return;
+  }
 
   if (Serial.available()) {
     String cmd = Serial.readStringUntil('\n');

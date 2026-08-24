@@ -94,8 +94,8 @@ private:
   MspFrame        last;
  
   // ... bestehend ...
-  bool debugEnabled   = true;
-  bool rawDumpEnabled = true;     // Hex-Dump des Incoming-Streams
+  bool debugEnabled   = false;
+  bool rawDumpEnabled = false;    // Hex-Dump des Incoming-Streams
   bool forwardRaw     = false;    // zusätzlich an USB-Serial spiegeln
 
   FrameCallback   frameCb;

@@ -4,16 +4,11 @@ JsonDocument jsonDoc;
 
 
 /*
- * DPX-ykH-S9y
-Hero11 mini
-{"option":0,"setting": 0,"ssid":"GP24741864", "pass":"DPX-ykH-S9y"}
-Hero11
-{"option":0,"setting": 0,"ssid":"GoProhero11", "pass":"fj5-8qB-pny"}
-Hero Session 5
-{"option":0,"setting": 0,"ssid":"GP55153755", "pass":"share4620"} 
-Hero7 black
-{"option":0,"setting": 0,"ssid":"GP24744372", "pass":"xYf-3c9-Kw8"}
-*/
+ * Beispiel-Befehle:
+ * {"option":0,"setting": 0}              → Shutter Stop
+ * {"option":1,"setting": 0}              → Shutter Start
+ * {"option":"0x46","setting": 1}         → Battery-Status abfragen
+ */
 
 
 void CommandParser::handle(Camera& camera, MSP& msp, String cmd) {

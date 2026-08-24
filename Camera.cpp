@@ -191,9 +191,12 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
         }
 
       case 0x0D:
-        {  // Encoding duration
-          if (valueLen == 1) {
-            Serial.printf("  → Encoding: %s\n", data[i] ? "JA" : "NEIN");
+        {  // Recording Duration (Sekunden)
+          if (valueLen == 4) {
+            uint32_t duration = (data[i] << 24) | (data[i + 1] << 16) | (data[i + 2] << 8) | data[i + 3];
+            Serial.printf("  → Recording Duration: %u s\n", duration);
+          } else if (valueLen == 1) {
+            Serial.printf("  → Recording Duration: %u s\n", data[i]);
           }
           break;
         }
