@@ -22,6 +22,7 @@ void MspParser::reset() {
   idx = 0;       // Payload write index
   frame = {};    // Clear the working frame structure
   checksum = 0;  // Reset running checksum
+  lastByteMs = 0;
 }
 
 /**
@@ -52,6 +53,17 @@ uint8_t MspParser::crc8_dvb_s2(uint8_t crc, uint8_t a) {
  * @return     true if a complete frame is ready, false otherwise
  */
 bool MspParser::feed(uint8_t b, MspFrame& out) {
+  // Assembler-Timeout: wenn mitten in einem Frame > 2 s nichts kam → reset
+  if (state != IDLE) {
+    uint32_t now = millis();
+    if (now - lastByteMs > 2000) {
+      reset();
+    }
+    lastByteMs = now;
+  } else {
+    lastByteMs = millis();
+  }
+
   switch (state) {
 
     // ----------------------------------------------------------------------
@@ -196,7 +208,7 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
  * Initializes member variables to safe defaults.
  */
 MSP::MSP()
-  : port(nullptr), debugEnabled(true), frameCb(nullptr) {}
+  : port(nullptr), debugEnabled(false), frameCb(nullptr) {}
 
 /**
  * Initialize the MSP interface.

@@ -53,12 +53,11 @@ public:
 // ============================================================
 void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool isNotify) {
 
-
+#ifdef BLE_DEBUG
   Serial.print("\n[BLE NOTIFY] ");
   Serial.print(characteristic->getUUID().toString().c_str());
   Serial.printf("  LEN=%d\n", length);
 
-  // ---- Kurze Print-Loop ----
   Serial.print("HEX: ");
   for (size_t i = 0; i < length; i++) {
     if (data[i] < 0x10) Serial.print("0");
@@ -66,10 +65,10 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
     Serial.print(" ");
   }
   Serial.println();
-
+#endif
 
   // Query Response (GP-0077)
-  if (characteristic->getUUID().equals(NimBLEUUID("b5f90077-aa8d-11e3-9046-0002a5d5c51b"))) {
+  if (characteristic->getUUID().equals(NimBLEUUID(GP_QUERY_RSP_UUID))) {
     if (Camera::instance) {
       Camera::instance->parseQueryResponse(data, length);
     }
@@ -78,7 +77,7 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
   if (!Camera::instance) return;
 
   // Command Response (GP-0073)
-  if (characteristic->getUUID().equals(NimBLEUUID("b5f90073-aa8d-11e3-9046-0002a5d5c51b"))) {
+  if (characteristic->getUUID().equals(NimBLEUUID(GP_CMD_RSP_UUID))) {
     if (length >= 3) {
       Camera::instance->lastCmdId = data[1];
       Camera::instance->lastCmdStatus = data[2];
@@ -316,12 +315,22 @@ bool Camera::connect() {
     return false;
   }
 
+  // MTU erhöhen für stabilere Übertragung (weniger Multi-Pakete)
+  client->exchangeMTU(512);
+
   characteristics.clear();
   for (auto* characteristic : service->getCharacteristics(true)) {
     characteristics[uuidToStr(characteristic->getUUID())] = characteristic;
   }
 
-  return setupNotifications();
+  if (!setupNotifications()) return false;
+
+  // Einmalige Hardware-Status-Abfrage nach dem Verbinden
+  Serial.println("=== Initial Hardware Query ===");
+  delay(200);  // kurze Pause, Notifications müssen bereit sein
+  queryStatus();
+
+  return true;
 }
 
 void Camera::disconnect() {
@@ -373,7 +382,7 @@ bool Camera::setupNotifications() {
 }
 
 bool Camera::sendCommand(const uint8_t* data, size_t len) {
-  auto it = characteristics.find("b5f90072-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GP_CMD_REQ_UUID);
   if (it == characteristics.end()) {
     Serial.println("Command Characteristic (72) nicht gefunden!");
     return false;
@@ -412,7 +421,7 @@ bool Camera::shutter(bool on) {
 }
 
 bool Camera::queryStatus() {
-  auto it = characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GP_QUERY_REQ_UUID);
   if (it == characteristics.end()) {
     Serial.println("Query Characteristic (76) nicht gefunden!");
     return false;
@@ -446,7 +455,7 @@ bool Camera::queryStatus() {
 }
 
 bool Camera::querySingleStatus(const uint8_t queryId) {
-  auto it = characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GP_QUERY_REQ_UUID);
   if (it == characteristics.end()) {
     Serial.println("Query Characteristic (76) nicht gefunden!");
     return false;
@@ -473,7 +482,7 @@ bool Camera::querySingleStatus(const uint8_t queryId) {
 }
 
 bool Camera::querySingleSetting(const uint8_t queryId) {
-  auto it = characteristics.find("b5f90074-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GP_SETTINGS_REQ_UUID);
   if (it == characteristics.end()) {
     Serial.println("Query Characteristic (74) nicht gefunden!");
     return false;
@@ -514,4 +523,22 @@ void Camera::printChannels() {
     Serial.println();
   }
   Serial.println("==========================");
+}
+
+void Camera::keepAlive() {
+  if (!connected) return;
+
+  static uint32_t lastKeepAlive = 0;
+  if (millis() - lastKeepAlive < 3000) return;
+  lastKeepAlive = millis();
+
+  // Open GoPro Keep-Alive: Command 0x5B, Payload [0x01, 0x42]
+  uint8_t data[] = { 0x02, GP_CMD_KEEP_ALIVE, 0x42 };
+  auto it = characteristics.find(GP_CMD_REQ_UUID);
+  if (it != characteristics.end()) {
+    it->second->writeValue(data, sizeof(data), false);
+#ifdef BLE_DEBUG
+    Serial.println("[BLE] Keep-Alive gesendet");
+#endif
+  }
 }

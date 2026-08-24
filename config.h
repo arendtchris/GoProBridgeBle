@@ -4,6 +4,9 @@
 
 #define MSP_BAUD            115200
 
+// BLE-Debug aktivieren: Notify-HEX-Dump und Keep-Alive-Log einschalten
+// #define BLE_DEBUG
+
 #if CONFIG_IDF_TARGET_ESP32S3
 
 #define GO_PRO_BRIDGE "ESP32-S3"

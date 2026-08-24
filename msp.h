@@ -50,6 +50,7 @@ private:
   uint16_t idx;
   MspFrame frame;
   uint8_t  checksum;
+  uint32_t lastByteMs;  // Timestamp des letzten empfangenen Bytes (für Assembler-Timeout)
 
   static uint8_t crc8_dvb_s2(uint8_t crc, uint8_t a);
 };
