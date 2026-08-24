@@ -88,22 +88,54 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
 }
 
 void Camera::handleCommandResponse(uint8_t* data, size_t length) {
-  // Nur kopieren + Flags – kein schweres Parsing im Notify-Callback
+  // Analog zu parseQueryResponse: Flags setzen und Payload auswerten
   if (!data || length < 3) return;
 
-  lastCmdId = data[1];
+  lastCmdId     = data[1];
   lastCmdStatus = data[2];
-
-  size_t n = length < sizeof(lastCmdPayload) ? length : sizeof(lastCmdPayload);
-  memcpy(lastCmdPayload, data, n);
-  lastCmdPayloadLen = n;
   cmdResponseReceived = true;
 
   Serial.printf("→ Cmd Response: ID=0x%02X  Status=0x%02X (%s) len=%u\n",
                 lastCmdId,
                 lastCmdStatus,
                 lastCmdStatus == 0x00 ? "SUCCESS" : "ERROR",
-                (unsigned)n);
+                (unsigned)length);
+
+  if (lastCmdStatus != 0x00) return;
+
+  // Get Hardware Info (0x3C): [len][0x3C][status][fields…]
+  if (lastCmdId == 0x3C && length >= 4) {
+    size_t i = 3;
+
+    auto readField = [&](std::string& out) -> bool {
+      if (i >= length) return false;
+      uint8_t len = data[i++];
+      if (len > 64 || i + len > length) return false;
+      out.assign(reinterpret_cast<const char*>(data + i), len);
+      i += len;
+      return true;
+    };
+
+    uint8_t mnLen = data[i++];
+    if (mnLen > 16 || i + mnLen > length) return;
+    if (mnLen >= 1) modelNumber = data[i];
+    i += mnLen;
+
+    if (!readField(modelName)) return;
+    std::string deprecated;
+    readField(deprecated);
+    readField(firmwareVersion);
+    readField(serialNumber);
+
+    if (!modelName.empty() && !lastPeerAddr.empty()) {
+      rememberPeerName(lastPeerAddr, modelName);
+      lastPeerName = modelName;
+    }
+
+    Serial.printf("  → Modell : %s (nr %u)\n", modelName.c_str(), modelNumber);
+    Serial.printf("  → FW     : %s\n", firmwareVersion.c_str());
+    Serial.printf("  → Serial : %s\n", serialNumber.c_str());
+  }
 }
 
 // ============================================================
@@ -673,7 +705,6 @@ bool Camera::sendCommand(const uint8_t* data, size_t len) {
 
   cmdResponseReceived = false;
   lastCmdStatus = 0xFF;
-  lastCmdPayloadLen = 0;
 
   // false = kein ATT-Response nötig; Antwort kommt per Notify GP-0073
   if (!it->second->writeValue(data, len, false)) {
@@ -754,12 +785,12 @@ bool Camera::queryStatus() {
   return it->second->writeValue(data, sizeof(data), true);
 }
 
-// Open GoPro: Get Hardware Info (Command ID 0x3C) auf GP-0072
+// Open GoPro: Get Hardware Info (Command ID 0x3C) – Parse in handleCommandResponse
 bool Camera::queryHardwareInfo() {
   if (!connected || characteristics.empty()) return false;
 
   uint8_t data[] = {
-    0x01,  // Länge der folgenden Bytes
+    0x01,  // 1 Byte folgt
     0x3C   // Get Hardware Info
   };
 
@@ -770,11 +801,7 @@ bool Camera::queryHardwareInfo() {
     return false;
   }
 
-  // Parse erst nach dem Wait – nicht im Notify-Callback
-  if (lastCmdId == 0x3C && lastCmdStatus == 0x00 && lastCmdPayloadLen > 0) {
-    parseHardwareInfoResponse(lastCmdPayload, lastCmdPayloadLen);
-  }
-
+  // Felder wurden in handleCommandResponse befüllt
   if (!modelName.empty()) {
     AppLog::printf("  Modell : %s (nr %u)\n", modelName.c_str(), modelNumber);
     AppLog::printf("  FW     : %s\n", firmwareVersion.c_str());
@@ -783,40 +810,6 @@ bool Camera::queryHardwareInfo() {
     AppLog::println("  (Modellname leer – Response ggf. fragmentiert)");
   }
   return ok;
-}
-
-void Camera::parseHardwareInfoResponse(uint8_t* data, size_t length) {
-  // Format: [len][cmd 0x3C][status][fields...]
-  // fields: model_number, model_name, deprecated, firmware, serial, ...
-  if (!data || length < 4) return;
-
-  size_t i = 3;
-
-  auto readField = [&](std::string& out) -> bool {
-    if (i >= length) return false;
-    uint8_t len = data[i++];
-    if (len > 64 || i + len > length) return false;
-    out.assign(reinterpret_cast<const char*>(data + i), len);
-    i += len;
-    return true;
-  };
-
-  if (i >= length) return;
-  uint8_t mnLen = data[i++];
-  if (mnLen > 16 || i + mnLen > length) return;
-  if (mnLen >= 1) modelNumber = data[i];
-  i += mnLen;
-
-  if (!readField(modelName)) return;
-  std::string deprecated;
-  readField(deprecated);
-  readField(firmwareVersion);
-  readField(serialNumber);
-
-  if (!modelName.empty() && !lastPeerAddr.empty()) {
-    rememberPeerName(lastPeerAddr, modelName);
-    lastPeerName = modelName;
-  }
 }
 
 bool Camera::querySingleStatus(const uint8_t queryId) {

@@ -117,8 +117,7 @@ private:
   bool setupNotifications();
   bool sendCommand(const uint8_t* data, size_t len);
   void parseQueryResponse(uint8_t* data, size_t length);
-  void parseHardwareInfoResponse(uint8_t* data, size_t length);
-  void handleCommandResponse(uint8_t* data, size_t length);  // GP-0073 kopieren
+  void handleCommandResponse(uint8_t* data, size_t length);  // GP-0073 inkl. 0x3C
   bool finishConnect();  // gemeinsamer Teil nach client->connect()
 
   static std::string uuidToStr(const NimBLEUUID& uuid);
@@ -183,8 +182,6 @@ private:
   volatile bool    cmdResponseReceived = false;
   volatile uint8_t lastCmdId = 0;
   volatile uint8_t lastCmdStatus = 0xFF;
-  uint8_t          lastCmdPayload[128] = {};
-  volatile size_t  lastCmdPayloadLen = 0;
 
   // =========================================================================
   // Callback-Zugriff
