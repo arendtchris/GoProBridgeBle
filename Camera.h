@@ -126,6 +126,7 @@ private:
   bool sendCommand(const uint8_t* data, size_t len);
   void parseQueryResponse(uint8_t* data, size_t length);
   void parseHardwareInfoResponse(uint8_t* data, size_t length);
+  void handleCommandResponse(uint8_t* data, size_t length);  // GP-0073: kopieren
   bool finishConnect();   // gemeinsamer Teil nach erfolgreichem client->connect()
 
   static std::string uuidToStr(const NimBLEUUID& uuid);

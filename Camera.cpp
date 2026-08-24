@@ -75,25 +75,29 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
     Camera::instance->parseQueryResponse(data, length);
   }
 
-  // Command Response (GP-0073) – nur kopieren, kein Parse im Callback
+  // Command Response (GP-0073)
   if (characteristic->getUUID().equals(NimBLEUUID("b5f90073-aa8d-11e3-9046-0002a5d5c51b"))) {
-    if (length >= 3) {
-      Camera::instance->lastCmdId = data[1];
-      Camera::instance->lastCmdStatus = data[2];
-      size_t n = length < sizeof(Camera::instance->lastCmdPayload)
-                    ? length
-                    : sizeof(Camera::instance->lastCmdPayload);
-      memcpy(Camera::instance->lastCmdPayload, data, n);
-      Camera::instance->lastCmdPayloadLen = n;
-      Camera::instance->cmdResponseReceived = true;
-
-      Serial.printf("→ Cmd Response: ID=0x%02X  Status=0x%02X (%s) len=%u\n",
-                    Camera::instance->lastCmdId,
-                    Camera::instance->lastCmdStatus,
-                    Camera::instance->lastCmdStatus == 0x00 ? "SUCCESS" : "ERROR",
-                    (unsigned)n);
-    }
+    Camera::instance->handleCommandResponse(data, length);
   }
+}
+
+void Camera::handleCommandResponse(uint8_t* data, size_t length) {
+  // Nur kopieren + Flags – kein schweres Parsing im Notify-Callback
+  if (!data || length < 3) return;
+
+  lastCmdId = data[1];
+  lastCmdStatus = data[2];
+
+  size_t n = length < sizeof(lastCmdPayload) ? length : sizeof(lastCmdPayload);
+  memcpy(lastCmdPayload, data, n);
+  lastCmdPayloadLen = n;
+  cmdResponseReceived = true;
+
+  Serial.printf("→ Cmd Response: ID=0x%02X  Status=0x%02X (%s) len=%u\n",
+                lastCmdId,
+                lastCmdStatus,
+                lastCmdStatus == 0x00 ? "SUCCESS" : "ERROR",
+                (unsigned)n);
 }
 
 // ============================================================
