@@ -16,6 +16,7 @@
 #include "Camera.h"
 #include "CommandParser.h"
 #include "WebTerminal.h"
+#include "AppLog.h"
 
 HardwareSerial MSPSerial(1);  // UART1
 MSP msp;
@@ -118,83 +119,117 @@ void handleBleConfigCommand(const String& cmd) {
   c.trim();
   if (c.length() == 0) return;
 
+  AppLog::setMirrorWeb(true);  // Ergebnisse auch ins Web-Terminal
+
   // Einfache Text-Befehle (ohne JSON)
   if (c.equalsIgnoreCase("bonds") || c.equalsIgnoreCase("5")) {
     camera.printBonds();
-    web.println("Bonds ausgegeben (siehe Serial / Log)");
+    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("clear") || c.equalsIgnoreCase("6")) {
     camera.deleteAllBonds();
-    web.println("Alle Bonds gelöscht");
+    AppLog::println("Alle Bonds gelöscht");
+    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("channels") || c.equalsIgnoreCase("9")) {
+    if (!camera.isConnected()) {
+      AppLog::println("Nicht verbunden");
+      AppLog::setMirrorWeb(false);
+      return;
+    }
     camera.printChannels();
-    web.println("Channels ausgegeben (siehe Serial)");
+    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("reconnect") || c.equalsIgnoreCase("8")) {
-    web.println("Reconnect…");
+    AppLog::println("Reconnect (bis 10s)…");
     camera.disconnect();
-    delay(200);
-    if (camera.connectAuto(4000)) {
-      web.println("GoPro verbunden");
-      camera.printChannels();
+    delay(300);
+    if (camera.connectAuto(8000)) {
+      AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+                     camera.getLastPeerName().empty() ? "-" : camera.getLastPeerName().c_str(),
+                     camera.isEncrypted() ? "ja" : "nein");
     } else {
-      web.println("Connect fehlgeschlagen");
+      AppLog::println("Connect fehlgeschlagen – scan / Pairing?");
     }
+    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("scan")) {
-    web.println("Scan…");
-    if (camera.scan(5000) && camera.connect()) {
-      web.println("GoPro verbunden");
-    } else {
-      web.println("Keine GoPro gefunden");
+    AppLog::println("Scan 8s (FEA6 oder Name GoPro)…");
+    if (!camera.scan(8000)) {
+      AppLog::setMirrorWeb(false);
+      return;
     }
+    AppLog::println("Gefunden, verbinde…");
+    if (camera.connect()) {
+      AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+                     camera.getLastPeerName().empty() ? "-" : camera.getLastPeerName().c_str(),
+                     camera.isEncrypted() ? "ja" : "nein");
+    } else {
+      AppLog::println("Connect/GATT fehlgeschlagen – erneut scan");
+    }
+    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("status") || c.equalsIgnoreCase("2")) {
+    AppLog::printf("Link: %s  Enc: %s\n",
+                   camera.isConnected() ? "ja" : "nein",
+                   camera.isEncrypted() ? "ja" : "nein");
     if (camera.isConnected()) {
       camera.queryStatus();
-      web.printf("Bat %u%%  Enc %s\n",
-                 camera.getBatteryPercent(),
-                 camera.isEncoding() ? "ON" : "OFF");
-    } else {
-      web.println("Nicht verbunden");
+      delay(200);
+      AppLog::printf("Bat %u%%  Rec %s\n",
+                     camera.getBatteryPercent(),
+                     camera.isEncoding() ? "ON" : "OFF");
     }
+    AppLog::setMirrorWeb(false);
+    return;
+  }
+  if (c.equalsIgnoreCase("hw") || c.equalsIgnoreCase("info") ||
+      c.equalsIgnoreCase("10") || c.equalsIgnoreCase("hardware")) {
+    if (!camera.isConnected()) {
+      AppLog::println("Nicht verbunden");
+      AppLog::setMirrorWeb(false);
+      return;
+    }
+    camera.queryHardwareInfo();
+    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?")) {
-    web.println("BLE-Config Befehle:");
-    web.println("  bonds | 5       Bonds anzeigen");
-    web.println("  clear | 6       Alle Bonds löschen");
-    web.println("  reconnect | 8   Neu verbinden");
-    web.println("  channels | 9    Characteristics");
-    web.println("  scan            Scan + Connect");
-    web.println("  status | 2      Status abfragen");
-    web.println("  help            Diese Hilfe");
-    web.println("Oder JSON: {\"setting\":0,\"option\":5}");
+    AppLog::println("BLE-Config Befehle:");
+    AppLog::println("  bonds | 5       Bonds + Name");
+    AppLog::println("  clear | 6       Alle Bonds löschen");
+    AppLog::println("  reconnect | 8   Neu verbinden");
+    AppLog::println("  channels | 9    Characteristics");
+    AppLog::println("  scan            Scan + Connect");
+    AppLog::println("  status | 2      Status (Akku/Rec)");
+    AppLog::println("  hw | info | 10  Hardware-Info (Modell)");
+    AppLog::println("  help            Diese Hilfe");
+    AppLog::setMirrorWeb(false);
     return;
   }
 
   // JSON nur für BLE-relevante System-Optionen (5–9)
   if (c.startsWith("{")) {
-    // grob option prüfen – Parser macht den Rest; Shutter/MSP über Web blocken
     if (c.indexOf("\"option\":0") >= 0 || c.indexOf("\"option\":1") >= 0 ||
         c.indexOf("\"option\":3") >= 0 || c.indexOf("\"option\":4") >= 0) {
-      web.println("Shutter/MSP nur über USB-Serial");
+      AppLog::println("Shutter/MSP nur über USB-Serial");
+      AppLog::setMirrorWeb(false);
       return;
     }
-    Serial.print("[Web BLE] ");
-    Serial.println(c);
+    AppLog::printf("[Web BLE] %s\n", c.c_str());
     parser.handle(camera, msp, c);
-    web.println("OK (Details auf Serial)");
+    AppLog::println("OK");
+    AppLog::setMirrorWeb(false);
     return;
   }
 
-  web.println("Unbekannt. Tippe: help");
+  AppLog::println("Unbekannt. Tippe: help");
+  AppLog::setMirrorWeb(false);
 }
 
 void setup() {
@@ -209,6 +244,8 @@ void setup() {
   // Web nur BLE-Config
   web.begin();
   web.onMessage(handleBleConfigCommand);
+  AppLog::setWeb(&web);
+  AppLog::setWeb(&web);
 
   camera.begin();
 
@@ -224,7 +261,8 @@ void setup() {
     camera.printChannels();
   }
 
-  Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n", MSP_RC_SHUTTER_CH, MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
+  Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",
+                MSP_RC_SHUTTER_CH, MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
   Serial.println("\nUSB-Serial: alle JSON-Befehle");
   Serial.println("Web-Terminal: nur BLE-Config (bonds, clear, reconnect, scan, help)");
   Serial.print("Web URL: http://");

@@ -81,6 +81,10 @@ void CommandParser::handle(Camera& camera, MSP& msp, String cmd) {
           camera.printChannels();
           break;
 
+        case 10:  // Hardware-Info (Modell, FW, Serial)
+          camera.queryHardwareInfo();
+          break;
+
         default:
           Serial.println("Unknown System Command (option)");
           break;

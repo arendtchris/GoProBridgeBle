@@ -36,9 +36,16 @@ public:
   bool     isSystemBusy() const            { return systemBusy; }
   uint32_t getRemainingVideoSeconds() const{ return remainingVideoSeconds; }
 
+  // Hardware-Info (Command 0x3C Get Hardware Info)
+  const std::string& getModelName() const       { return modelName; }
+  const std::string& getFirmwareVersion() const { return firmwareVersion; }
+  const std::string& getSerialNumber() const    { return serialNumber; }
+  uint8_t getModelNumber() const                { return modelNumber; }
+
   // Commands
   bool shutter(bool on);
   bool queryStatus();
+  bool queryHardwareInfo();
   bool querySingleStatus(const uint8_t queryId);
   bool querySingleSetting(const uint8_t queryId);
 
@@ -54,9 +61,16 @@ public:
   bool deleteAllBonds();
   bool deleteBond(int index);
 
+  // Name zu Adresse (NimBLE speichert keinen Namen → eigener Store)
+  void rememberPeerName(const std::string& addr, const std::string& name);
+  std::string getPeerName(const std::string& addr) const;
+  std::string getLastPeerName() const { return lastPeerName; }
+
   NimBLEClient* getClient() { return client; }
 
 private:
+  void loadNameStore();
+  void saveNameStore();
   NimBLEAdvertisedDevice* device = nullptr;
   NimBLEClient* client = nullptr;
 
@@ -71,6 +85,12 @@ private:
   bool     systemBusy = false;
   uint32_t remainingVideoSeconds = 0;
 
+  // Hardware-Info (0x3C)
+  uint8_t     modelNumber = 0;
+  std::string modelName;
+  std::string firmwareVersion;
+  std::string serialNumber;
+
   // Auto-Reconnect
   bool     wantConnected = false;     // true, sobald einmal erfolgreich verbunden
   uint32_t lastReconnectAttempt = 0;
@@ -82,6 +102,11 @@ private:
   int8_t   lastRcShutterState = -1;   // -1 unbekannt, 0 OFF, 1 ON
   uint16_t lastRcValue = 0;
 
+  // Adresse (string) → Anzeigename (Scan/Connect)
+  std::map<std::string, std::string> peerNames;
+  std::string lastPeerName;
+  std::string lastPeerAddr;
+
   NimBLEUUID goproUUID = NimBLEUUID("FEA6");
 
   // UUID → Characteristic*
@@ -91,6 +116,8 @@ private:
   volatile bool cmdResponseReceived = false;
   volatile uint8_t lastCmdId = 0;
   volatile uint8_t lastCmdStatus = 0xFF;
+  uint8_t lastCmdPayload[128] = {};
+  volatile size_t lastCmdPayloadLen = 0;
 
   // Hilfsfunktionen
   bool waitForFlag(volatile bool& flag, uint32_t timeoutMs);
@@ -98,6 +125,7 @@ private:
   bool setupNotifications();
   bool sendCommand(const uint8_t* data, size_t len);
   void parseQueryResponse(uint8_t* data, size_t length);
+  void parseHardwareInfoResponse(uint8_t* data, size_t length);
   bool finishConnect();   // gemeinsamer Teil nach erfolgreichem client->connect()
 
   static std::string uuidToStr(const NimBLEUUID& uuid);

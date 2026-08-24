@@ -1,6 +1,10 @@
 #include <Arduino.h>
 #include "Camera.h"
 #include "config.h"
+#include "AppLog.h"
+#include <Preferences.h>
+
+static Preferences namePrefs;
 
 // Statische Instanz
 Camera* Camera::instance = nullptr;
@@ -71,17 +75,23 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
     Camera::instance->parseQueryResponse(data, length);
   }
 
-  // Command Response (GP-0073)
+  // Command Response (GP-0073) – nur kopieren, kein Parse im Callback
   if (characteristic->getUUID().equals(NimBLEUUID("b5f90073-aa8d-11e3-9046-0002a5d5c51b"))) {
     if (length >= 3) {
       Camera::instance->lastCmdId = data[1];
       Camera::instance->lastCmdStatus = data[2];
+      size_t n = length < sizeof(Camera::instance->lastCmdPayload)
+                    ? length
+                    : sizeof(Camera::instance->lastCmdPayload);
+      memcpy(Camera::instance->lastCmdPayload, data, n);
+      Camera::instance->lastCmdPayloadLen = n;
       Camera::instance->cmdResponseReceived = true;
 
-      Serial.printf("→ Cmd Response: ID=0x%02X  Status=0x%02X (%s)\n",
+      Serial.printf("→ Cmd Response: ID=0x%02X  Status=0x%02X (%s) len=%u\n",
                     Camera::instance->lastCmdId,
                     Camera::instance->lastCmdStatus,
-                    Camera::instance->lastCmdStatus == 0x00 ? "SUCCESS" : "ERROR");
+                    Camera::instance->lastCmdStatus == 0x00 ? "SUCCESS" : "ERROR",
+                    (unsigned)n);
     }
   }
 }
@@ -107,8 +117,50 @@ bool Camera::begin() {
   NimBLEDevice::init("");
   NimBLEDevice::setSecurityAuth(true, true, true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
-  Serial.println("[Camera] NimBLE initialisiert");
+  loadNameStore();
+  AppLog::println("[Camera] NimBLE initialisiert");
   return true;
+}
+
+void Camera::loadNameStore() {
+  peerNames.clear();
+  if (!namePrefs.begin("gopro_names", true)) return;
+  // Keys = Adresse, Value = Name (max. Einträge über gespeicherte Bond-Liste)
+  int n = NimBLEDevice::getNumBonds();
+  for (int i = 0; i < n; i++) {
+    std::string addr = std::string(NimBLEDevice::getBondedAddress(i).toString().c_str());
+    String key = String(addr.c_str());
+    key.replace(":", "");
+    if (namePrefs.isKey(key.c_str())) {
+      String nm = namePrefs.getString(key.c_str(), "");
+      if (nm.length()) peerNames[addr] = std::string(nm.c_str());
+    }
+  }
+  namePrefs.end();
+}
+
+void Camera::saveNameStore() {
+  if (!namePrefs.begin("gopro_names", false)) return;
+  for (auto& p : peerNames) {
+    String key = String(p.first.c_str());
+    key.replace(":", "");
+    namePrefs.putString(key.c_str(), p.second.c_str());
+  }
+  namePrefs.end();
+}
+
+void Camera::rememberPeerName(const std::string& addr, const std::string& name) {
+  if (addr.empty() || name.empty()) return;
+  peerNames[addr] = name;
+  lastPeerAddr = addr;
+  lastPeerName = name;
+  saveNameStore();
+}
+
+std::string Camera::getPeerName(const std::string& addr) const {
+  auto it = peerNames.find(addr);
+  if (it != peerNames.end()) return it->second;
+  return "";
 }
 
 bool Camera::connectAuto(uint32_t scanTimeoutMs) {
@@ -252,6 +304,11 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
 
 // Gemeinsamer Teil nach erfolgreichem client->connect()
 bool Camera::finishConnect() {
+  if (!client) {
+    Serial.println("finishConnect: kein Client");
+    return false;
+  }
+
   if (!waitForFlag(connected, 3000)) {
     Serial.println("Timeout: onConnect");
     return false;
@@ -267,59 +324,146 @@ bool Camera::finishConnect() {
     Serial.println("*** Security OK ***");
   }
 
-  auto* service = client->getService(goproUUID);
+  // Nach Encryption kurz warten + Services neu laden (sonst oft FEA6 „fehlt“)
+  delay(200);
+  client->getServices(true);
+
+  NimBLERemoteService* service = nullptr;
+  for (int attempt = 0; attempt < 5 && !service; attempt++) {
+    service = client->getService(goproUUID);
+    if (!service) {
+      Serial.printf("FEA6 noch nicht da, Retry %d/5...\n", attempt + 1);
+      delay(150);
+      client->getServices(true);
+    }
+  }
+
   if (!service) {
-    Serial.println("FEA6 Service nicht gefunden!");
+    Serial.println("FEA6 Service nicht gefunden – Disconnect");
+    characteristics.clear();
+    if (client->isConnected()) client->disconnect();
+    connected = encrypted = bonded = false;
     return false;
   }
 
   characteristics.clear();
-  for (auto* characteristic : service->getCharacteristics(true)) {
-    characteristics[uuidToStr(characteristic->getUUID())] = characteristic;
+  auto chars = service->getCharacteristics(true);
+  if (chars.empty()) {
+    Serial.println("Keine Characteristics unter FEA6 – Disconnect");
+    if (client->isConnected()) client->disconnect();
+    connected = encrypted = bonded = false;
+    return false;
   }
 
-  if (!setupNotifications()) return false;
+  for (auto* characteristic : chars) {
+    if (characteristic) {
+      characteristics[uuidToStr(characteristic->getUUID())] = characteristic;
+    }
+  }
+
+  Serial.printf("FEA6: %u Characteristics geladen\n", (unsigned)characteristics.size());
+
+  if (!setupNotifications()) {
+    Serial.println("setupNotifications fehlgeschlagen");
+    characteristics.clear();
+    if (client->isConnected()) client->disconnect();
+    connected = encrypted = bonded = false;
+    return false;
+  }
+
+  // Pflicht-Chars prüfen
+  if (characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b") == characteristics.end() ||
+      characteristics.find("b5f90072-aa8d-11e3-9046-0002a5d5c51b") == characteristics.end()) {
+    Serial.println("Wichtige Characteristics fehlen (72/76) – Disconnect");
+    characteristics.clear();
+    if (client->isConnected()) client->disconnect();
+    connected = encrypted = bonded = false;
+    return false;
+  }
+
+  // Namen vom Peer übernehmen (falls vorhanden)
+  if (client) {
+    std::string a = std::string(client->getPeerAddress().toString().c_str());
+    lastPeerAddr = a;
+    if (lastPeerName.empty()) lastPeerName = getPeerName(a);
+    // NimBLE liefert selten einen GAP-Namen hier; Scan-Name behalten
+    if (!lastPeerName.empty()) rememberPeerName(a, lastPeerName);
+  }
 
   wantConnected = true;
-  lastStatusQuery = 0;  // sofort Query erlauben
+  lastStatusQuery = millis();  // nicht sofort bombardieren
+  AppLog::printf("Connect OK  Name=\"%s\"  Addr=%s\n",
+                 lastPeerName.empty() ? "-" : lastPeerName.c_str(),
+                 lastPeerAddr.c_str());
+
   return true;
 }
 
 bool Camera::scan(uint32_t timeoutMs) {
-  Serial.println("Scanning...");
+  AppLog::println("Scanning...");
 
   NimBLEScan* scan = NimBLEDevice::getScan();
+  scan->stop();
+  scan->clearResults();
   scan->setActiveScan(true);
-  scan->setInterval(100);
-  scan->setWindow(80);
+  scan->setInterval(45);
+  scan->setWindow(45);
+  scan->setDuplicateFilter(false);
 
   NimBLEScanResults results = scan->getResults(timeoutMs, false);
-  Serial.printf("Gefundene Geräte: %d\n", results.getCount());
+  AppLog::printf("Gefundene Geräte: %d\n", results.getCount());
+
+  const NimBLEAdvertisedDevice* best = nullptr;
+  int bestRssi = -999;
 
   for (int i = 0; i < results.getCount(); i++) {
     const NimBLEAdvertisedDevice* nimdevice = results.getDevice(i);
+    std::string name = nimdevice->getName();
+    std::string addr = std::string(nimdevice->getAddress().toString().c_str());
 
-    if (!nimdevice->haveServiceUUID()) {
-      Serial.printf("Address: %s  Name: %s  RSSI: %d\n",
-                    nimdevice->getAddress().toString().c_str(),
-                    nimdevice->getName().c_str(),
-                    nimdevice->getRSSI());
-    } else if (nimdevice->isAdvertisingService(goproUUID)) {
-      Serial.println("*** GoPro gefunden! ***");
-      Serial.printf("Address: %s  Name: %s  RSSI: %d\n",
-                    nimdevice->getAddress().toString().c_str(),
-                    nimdevice->getName().c_str(),
-                    nimdevice->getRSSI());
+    bool hasFea6 = nimdevice->haveServiceUUID() && nimdevice->isAdvertisingService(goproUUID);
+    AppLog::printf("[%d] %s  \"%s\"  RSSI %d  FEA6=%s\n",
+                   i, addr.c_str(),
+                   name.empty() ? "-" : name.c_str(),
+                   nimdevice->getRSSI(),
+                   hasFea6 ? "ja" : "nein");
 
-      if (device) delete device;
-      device = new NimBLEAdvertisedDevice(*nimdevice);
-      scan->clearResults();
-      return true;
+    if (!name.empty()) rememberPeerName(addr, name);
+
+    bool isGoPro = hasFea6;
+    if (!name.empty() && (name.rfind("GoPro", 0) == 0 || name.rfind("gopro", 0) == 0)) {
+      isGoPro = true;
+    }
+
+    if (isGoPro && nimdevice->getRSSI() > bestRssi) {
+      best = nimdevice;
+      bestRssi = nimdevice->getRSSI();
     }
   }
 
+  if (best) {
+    std::string name = best->getName();
+    std::string addr = std::string(best->getAddress().toString().c_str());
+    if (name.empty()) name = getPeerName(addr);
+    if (name.empty()) name = "GoPro";
+    rememberPeerName(addr, name);
+
+    AppLog::println("*** GoPro gefunden! ***");
+    AppLog::printf("  Name : %s\n", name.c_str());
+    AppLog::printf("  Addr : %s\n", addr.c_str());
+    AppLog::printf("  RSSI : %d\n", best->getRSSI());
+    AppLog::printf("  FEA6 : %s\n",
+                   (best->haveServiceUUID() && best->isAdvertisingService(goproUUID)) ? "ja" : "nein (Name-Match)");
+
+    if (device) delete device;
+    device = new NimBLEAdvertisedDevice(*best);
+    scan->clearResults();
+    return true;
+  }
+
   scan->clearResults();
-  Serial.println("Keine GoPro gefunden.");
+  AppLog::println("Keine GoPro gefunden.");
+  AppLog::println("Tipp: Kamera an, BLE/Pairing, nah am ESP.");
   return false;
 }
 
@@ -420,8 +564,8 @@ void Camera::update() {
     return;  // während Disconnect keine Status-Query
   }
 
-  // Periodische Status-Abfrage
-  if (connected && encrypted) {
+  // Periodische Status-Abfrage nur bei gültiger GATT-Map
+  if (connected && encrypted && !characteristics.empty()) {
     if (millis() - lastStatusQuery >= STATUS_QUERY_INTERVAL_MS) {
       lastStatusQuery = millis();
       queryStatus();
@@ -431,16 +575,17 @@ void Camera::update() {
 
 void Camera::printBonds() {
   int num = NimBLEDevice::getNumBonds();
-  Serial.printf("\n=== Bonded Devices (%d) ===\n", num);
+  AppLog::printf("\n=== Bonded Devices (%d) ===\n", num);
 
   for (int i = 0; i < num; i++) {
     NimBLEAddress addr = NimBLEDevice::getBondedAddress(i);
-    Serial.printf("  [%d] %s  type=%u\n",
-                  i,
-                  addr.toString().c_str(),
-                  addr.getType());
+    std::string a = std::string(addr.toString().c_str());
+    std::string nm = getPeerName(a);
+    if (nm.empty()) nm = "-";
+    AppLog::printf("  [%d] %s  \"%s\"  type=%u\n",
+                   i, a.c_str(), nm.c_str(), addr.getType());
   }
-  Serial.println("===========================");
+  AppLog::println("===========================");
 }
 
 bool Camera::deleteAllBonds() {
@@ -505,16 +650,23 @@ bool Camera::setupNotifications() {
 }
 
 bool Camera::sendCommand(const uint8_t* data, size_t len) {
+  if (!connected || !client || !client->isConnected()) {
+    Serial.println("sendCommand: nicht verbunden");
+    return false;
+  }
+
   auto it = characteristics.find("b5f90072-aa8d-11e3-9046-0002a5d5c51b");
-  if (it == characteristics.end()) {
+  if (it == characteristics.end() || !it->second) {
     Serial.println("Command Characteristic (72) nicht gefunden!");
     return false;
   }
 
   cmdResponseReceived = false;
   lastCmdStatus = 0xFF;
+  lastCmdPayloadLen = 0;
 
-  if (!it->second->writeValue(data, len, true)) {
+  // false = kein ATT-Response nötig; Antwort kommt per Notify GP-0073
+  if (!it->second->writeValue(data, len, false)) {
     Serial.println("WRITE FAILED");
     return false;
   }
@@ -570,8 +722,10 @@ bool Camera::shutter(bool on) {
 }
 
 bool Camera::queryStatus() {
+  if (!connected || characteristics.empty()) return false;
+
   auto it = characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
-  if (it == characteristics.end()) {
+  if (it == characteristics.end() || !it->second) {
     Serial.println("Query Characteristic (76) nicht gefunden!");
     return false;
   }
@@ -588,6 +742,71 @@ bool Camera::queryStatus() {
   data[0] = sizeof(data) - 1;
 
   return it->second->writeValue(data, sizeof(data), true);
+}
+
+// Open GoPro: Get Hardware Info (Command ID 0x3C) auf GP-0072
+bool Camera::queryHardwareInfo() {
+  if (!connected || characteristics.empty()) return false;
+
+  uint8_t data[] = {
+    0x01,  // Länge der folgenden Bytes
+    0x3C   // Get Hardware Info
+  };
+
+  AppLog::println("=== Query Hardware Info (0x3C) ===");
+  bool ok = sendCommand(data, sizeof(data));
+  if (!ok) {
+    AppLog::println("Hardware-Info: keine Antwort / Fehler");
+    return false;
+  }
+
+  // Parse erst nach dem Wait – nicht im Notify-Callback
+  if (lastCmdId == 0x3C && lastCmdStatus == 0x00 && lastCmdPayloadLen > 0) {
+    parseHardwareInfoResponse(lastCmdPayload, lastCmdPayloadLen);
+  }
+
+  if (!modelName.empty()) {
+    AppLog::printf("  Modell : %s (nr %u)\n", modelName.c_str(), modelNumber);
+    AppLog::printf("  FW     : %s\n", firmwareVersion.c_str());
+    AppLog::printf("  Serial : %s\n", serialNumber.c_str());
+  } else {
+    AppLog::println("  (Modellname leer – Response ggf. fragmentiert)");
+  }
+  return ok;
+}
+
+void Camera::parseHardwareInfoResponse(uint8_t* data, size_t length) {
+  // Format: [len][cmd 0x3C][status][fields...]
+  // fields: model_number, model_name, deprecated, firmware, serial, ...
+  if (!data || length < 4) return;
+
+  size_t i = 3;
+
+  auto readField = [&](std::string& out) -> bool {
+    if (i >= length) return false;
+    uint8_t len = data[i++];
+    if (len > 64 || i + len > length) return false;
+    out.assign(reinterpret_cast<const char*>(data + i), len);
+    i += len;
+    return true;
+  };
+
+  if (i >= length) return;
+  uint8_t mnLen = data[i++];
+  if (mnLen > 16 || i + mnLen > length) return;
+  if (mnLen >= 1) modelNumber = data[i];
+  i += mnLen;
+
+  if (!readField(modelName)) return;
+  std::string deprecated;
+  readField(deprecated);
+  readField(firmwareVersion);
+  readField(serialNumber);
+
+  if (!modelName.empty() && !lastPeerAddr.empty()) {
+    rememberPeerName(lastPeerAddr, modelName);
+    lastPeerName = modelName;
+  }
 }
 
 bool Camera::querySingleStatus(const uint8_t queryId) {
@@ -625,17 +844,20 @@ bool Camera::querySingleSetting(const uint8_t queryId) {
 }
 
 void Camera::printChannels() {
-  Serial.println("\n=== GoPro BLE Channels ===");
+  AppLog::println("\n=== GoPro BLE Channels ===");
+  if (characteristics.empty()) {
+    AppLog::println("(keine Characteristics)");
+  }
   for (auto& pair : characteristics) {
     auto* c = pair.second;
-    Serial.print(pair.first.c_str());
-    Serial.print(" : ");
-    if (c->canRead()) Serial.print("READ ");
-    if (c->canWrite()) Serial.print("WRITE ");
-    if (c->canWriteNoResponse()) Serial.print("WRITE_NR ");
-    if (c->canNotify()) Serial.print("NOTIFY ");
-    if (c->canIndicate()) Serial.print("INDICATE ");
-    Serial.println();
+    if (!c) continue;
+    String line = String(pair.first.c_str()) + " : ";
+    if (c->canRead()) line += "READ ";
+    if (c->canWrite()) line += "WRITE ";
+    if (c->canWriteNoResponse()) line += "WRITE_NR ";
+    if (c->canNotify()) line += "NOTIFY ";
+    if (c->canIndicate()) line += "INDICATE ";
+    AppLog::println(line);
   }
-  Serial.println("==========================");
+  AppLog::println("==========================");
 }
