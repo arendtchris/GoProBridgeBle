@@ -740,16 +740,16 @@ bool Camera::queryStatus() {
     return false;
   }
 
+  // [len][queryId][statusIds…]  len = Anzahl Bytes nach dem ersten Byte
   uint8_t data[] = {
-    0x05,  // Header-Länge (Bytes nach dem Header)
-    0x13,  // Query ID = Get Status Values
+    0x06,  // 6 Bytes folgen
+    0x13,  // Get Status Values
     0x46,  // Battery Percentage
     0x47,  // Battery Bars
     0x0A,  // Encoding Active
     0x0B,  // System Busy
     0x22   // Remaining Video Time
   };
-  data[0] = sizeof(data) - 1;
 
   return it->second->writeValue(data, sizeof(data), true);
 }

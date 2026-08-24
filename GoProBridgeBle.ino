@@ -122,28 +122,23 @@ void handleBleConfigCommand(const String& cmd) {
   c.trim();
   if (c.length() == 0) return;
 
-  AppLog::setMirrorWeb(true);  // Ergebnisse auch ins Web-Terminal
 
   // Einfache Text-Befehle (ohne JSON)
   if (c.equalsIgnoreCase("bonds") || c.equalsIgnoreCase("5")) {
     camera.printBonds();
-    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("clear") || c.equalsIgnoreCase("6")) {
     camera.deleteAllBonds();
     AppLog::println("Alle Bonds gelöscht");
-    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("channels") || c.equalsIgnoreCase("9")) {
     if (!camera.isConnected()) {
       AppLog::println("Nicht verbunden");
-      AppLog::setMirrorWeb(false);
       return;
     }
     camera.printChannels();
-    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("reconnect") || c.equalsIgnoreCase("8")) {
@@ -157,13 +152,11 @@ void handleBleConfigCommand(const String& cmd) {
     } else {
       AppLog::println("Connect fehlgeschlagen – scan / Pairing?");
     }
-    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("scan")) {
     AppLog::println("Scan 8s (FEA6 oder Name GoPro)…");
     if (!camera.scan(8000)) {
-      AppLog::setMirrorWeb(false);
       return;
     }
     AppLog::println("Gefunden, verbinde…");
@@ -174,65 +167,79 @@ void handleBleConfigCommand(const String& cmd) {
     } else {
       AppLog::println("Connect/GATT fehlgeschlagen – erneut scan");
     }
-    AppLog::setMirrorWeb(false);
     return;
   }
+  // Nur gecachte Werte – queryStatus läuft periodisch in camera.update()
   if (c.equalsIgnoreCase("status") || c.equalsIgnoreCase("2")) {
     AppLog::printf("Link: %s  Enc: %s\n",
                    camera.isConnected() ? "ja" : "nein",
                    camera.isEncrypted() ? "ja" : "nein");
     if (camera.isConnected()) {
-      camera.queryStatus();
-      delay(200);
       AppLog::printf("Bat %u%%  Rec %s\n",
                      camera.getBatteryPercent(),
                      camera.isEncoding() ? "ON" : "OFF");
     }
-    AppLog::setMirrorWeb(false);
     return;
   }
   if (c.equalsIgnoreCase("hw") || c.equalsIgnoreCase("info") ||
       c.equalsIgnoreCase("10") || c.equalsIgnoreCase("hardware")) {
     if (!camera.isConnected()) {
       AppLog::println("Nicht verbunden");
-      AppLog::setMirrorWeb(false);
       return;
     }
     camera.queryHardwareInfo();
-    AppLog::setMirrorWeb(false);
+    return;
+  }
+  // Aufnahme Start / Stop
+  if (c.equalsIgnoreCase("rec") || c.equalsIgnoreCase("record") ||
+      c.equalsIgnoreCase("start") || c.equalsIgnoreCase("1")) {
+    if (!camera.isConnected()) {
+      AppLog::println("Nicht verbunden – kein REC");
+      return;
+    }
+    AppLog::println(">>> REC START");
+    bool ok = camera.shutter(true);
+    AppLog::println(ok ? "Shutter ON OK" : "Shutter ON FAILED");
+    return;
+  }
+  if (c.equalsIgnoreCase("stop") || c.equalsIgnoreCase("0")) {
+    if (!camera.isConnected()) {
+      AppLog::println("Nicht verbunden – kein STOP");
+      return;
+    }
+    AppLog::println(">>> REC STOP");
+    bool ok = camera.shutter(false);
+    AppLog::println(ok ? "Shutter OFF OK" : "Shutter OFF FAILED");
     return;
   }
   if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?")) {
-    AppLog::println("BLE-Config Befehle:");
-    AppLog::println("  bonds | 5       Bonds + Name");
-    AppLog::println("  clear | 6       Alle Bonds löschen");
-    AppLog::println("  reconnect | 8   Neu verbinden");
-    AppLog::println("  channels | 9    Characteristics");
-    AppLog::println("  scan            Scan + Connect");
-    AppLog::println("  status | 2      Status (Akku/Rec)");
-    AppLog::println("  hw | info | 10  Hardware-Info (Modell)");
-    AppLog::println("  help            Diese Hilfe");
-    AppLog::setMirrorWeb(false);
+    AppLog::println("Web-Befehle:");
+    AppLog::println("  rec | start | 1  Aufnahme START");
+    AppLog::println("  stop | 0         Aufnahme STOP");
+    AppLog::println("  bonds | 5        Bonds + Name");
+    AppLog::println("  clear | 6        Alle Bonds löschen");
+    AppLog::println("  reconnect | 8    Neu verbinden");
+    AppLog::println("  channels | 9     Characteristics");
+    AppLog::println("  scan             Scan + Connect");
+    AppLog::println("  status | 2       Status (Akku/Rec)");
+    AppLog::println("  hw | info | 10   Hardware-Info");
+    AppLog::println("  help             Diese Hilfe");
     return;
   }
 
-  // JSON nur für BLE-relevante System-Optionen (5–9)
+  // JSON: Shutter (0/1) und BLE-Optionen erlaubt; MSP 3/4 nur Serial
   if (c.startsWith("{")) {
-    if (c.indexOf("\"option\":0") >= 0 || c.indexOf("\"option\":1") >= 0 ||
-        c.indexOf("\"option\":3") >= 0 || c.indexOf("\"option\":4") >= 0) {
-      AppLog::println("Shutter/MSP nur über USB-Serial");
-      AppLog::setMirrorWeb(false);
+    if (c.indexOf("\"option\":3") >= 0 || c.indexOf("\"option\":4") >= 0) {
+      AppLog::println("MSP-Befehle nur über USB-Serial");
       return;
     }
-    AppLog::printf("[Web BLE] %s\n", c.c_str());
+    AppLog::printf("[Web] %s\n", c.c_str());
     parser.handle(camera, msp, c);
     AppLog::println("OK");
-    AppLog::setMirrorWeb(false);
     return;
   }
 
   AppLog::println("Unbekannt. Tippe: help");
-  AppLog::setMirrorWeb(false);
 }
 
 void setup() {
@@ -247,7 +254,6 @@ void setup() {
   // Web nur BLE-Config
   web.begin();
   web.onMessage(handleBleConfigCommand);
-  AppLog::setWeb(&web);
   AppLog::setWeb(&web);
 
   camera.begin();

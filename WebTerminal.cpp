@@ -22,32 +22,42 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GoPro BLE Config</title>
+<title>GoPro Bridge</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
        background:#0d1117;color:#c9d1d9;height:100vh;display:flex;flex-direction:column}
-  header{padding:10px 14px;background:#161b22;border-bottom:1px solid #30363d}
-  header h1{margin:0;font-size:1rem;font-weight:600}
+  header{padding:10px 14px;background:#161b22;border-bottom:1px solid #30363d;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  header h1{margin:0;font-size:1rem;font-weight:600;flex:1}
   #log{flex:1;overflow:auto;padding:12px;white-space:pre-wrap;word-break:break-all;font-size:13px;line-height:1.4}
   #log .in{color:#58a6ff}
   #log .out{color:#c9d1d9}
   form{display:flex;gap:8px;padding:10px;background:#161b22;border-top:1px solid #30363d}
   input{flex:1;background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:8px 10px;border-radius:6px;font:inherit}
-  button{background:#238636;border:0;color:#fff;padding:8px 14px;border-radius:6px;font:inherit;cursor:pointer}
-  button:hover{background:#2ea043}
+  button{border:0;color:#fff;padding:8px 14px;border-radius:6px;font:inherit;cursor:pointer}
+  button.send{background:#238636}
+  button.send:hover{background:#2ea043}
+  button.rec{background:#da3633;font-weight:600}
+  button.rec:hover{background:#f85149}
+  button.stop{background:#6e7681}
+  button.stop:hover{background:#8b949e}
   .status{font-size:12px;opacity:.7}
+  .recbar{display:flex;gap:8px}
 </style>
 </head>
 <body>
 <header>
-  <h1>GoPro BLE Config</h1>
+  <h1>GoPro Bridge</h1>
+  <div class="recbar">
+    <button type="button" class="rec" id="btnRec">● REC</button>
+    <button type="button" class="stop" id="btnStop">■ STOP</button>
+  </div>
   <div class="status" id="st">Connecting…</div>
 </header>
 <div id="log"></div>
 <form id="f">
-  <input id="cmd" autocomplete="off" placeholder="help | bonds | reconnect | scan">
-  <button type="submit">Send</button>
+  <input id="cmd" autocomplete="off" placeholder="help | rec | stop | bonds | scan">
+  <button type="submit" class="send">Send</button>
 </form>
 <script>
 const log=document.getElementById('log');
@@ -55,6 +65,11 @@ const st=document.getElementById('st');
 const inp=document.getElementById('cmd');
 let ws;
 function add(t,cls){const d=document.createElement('div');d.className=cls||'out';d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+function send(v){
+  if(!v||!ws||ws.readyState!==1)return;
+  add('> '+v,'in');
+  ws.send(v);
+}
 function connect(){
   const proto=location.protocol==='https:'?'wss':'ws';
   ws=new WebSocket(proto+'://'+location.host+'/ws');
@@ -66,11 +81,11 @@ function connect(){
 document.getElementById('f').onsubmit=(e)=>{
   e.preventDefault();
   const v=inp.value.trim();
-  if(!v||!ws||ws.readyState!==1)return;
-  add('> '+v,'in');
-  ws.send(v);
+  send(v);
   inp.value='';
 };
+document.getElementById('btnRec').onclick=()=>send('rec');
+document.getElementById('btnStop').onclick=()=>send('stop');
 connect();
 </script>
 </body>
