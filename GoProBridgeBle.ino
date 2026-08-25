@@ -85,32 +85,64 @@ void onMspFrame(const MspFrame& f) {
 void updateOsdFromCamera() {
   char line[20];
 
-  if (camera.isEncoding()) {
-    msp.sendCustomOsd(0, "REC ON");
-  } else {
-    msp.sendCustomOsd(0, "REC OFF");
-  }
+  const bool enc = camera.isEncoding();
+  const uint8_t bat = camera.getBatteryPercent();
+  const uint8_t bars = camera.getBatteryBars();
+  const bool busy = camera.isSystemBusy();
+  const uint32_t remSec = camera.getRemainingVideoSeconds();
+  const uint32_t encSec = camera.getEncodingDurationSeconds();
+  const uint32_t sdKb = camera.getSdRemaining();  // Status 54: KB
+  const uint32_t sdMb = sdKb / 1024;
+  const bool link = camera.isConnected();
+  const int8_t rcSt = camera.getLastRcShutterState();
+  const uint16_t rcVal = camera.getLastRcValue();
+  const char* res = camera.videoResolutionLabel();
+  const char* fps = camera.framesPerSecondLabel();
 
-  snprintf(line, sizeof(line), "Bat %u%%", camera.getBatteryPercent());
+  // Serial: alle Werte (Test)
+  Serial.println(F("--- OSD/Status ---"));
+  Serial.printf("  Link=%s Enc=%s Busy=%s\n",
+                link ? "ja" : "nein",
+                enc ? "ON" : "OFF",
+                busy ? "ja" : "nein");
+  Serial.printf("  Bat=%u%% Bars=%u\n", bat, bars);
+  Serial.printf("  EncDur=%lus  RemVideo=%lus\n",
+                (unsigned long)encSec, (unsigned long)remSec);
+  Serial.printf("  SD=%lu KB (%lu MB)\n",
+                (unsigned long)sdKb, (unsigned long)sdMb);
+  Serial.printf("  Res=%s (id %u)  FPS=%s (id %u)\n",
+                res, camera.getVideoResolution(),
+                fps, camera.getFramesPerSecond());
+  Serial.printf("  RC state=%d val=%u\n", (int)rcSt, rcVal);
+
+  // OSD Custom Msg 0…3
+  if (enc) {
+    uint32_t mm = encSec / 60, ss = encSec % 60;
+    snprintf(line, sizeof(line), "REC %02lu:%02lu", (unsigned long)mm, (unsigned long)ss);
+  } else {
+    snprintf(line, sizeof(line), "REC OFF");
+  }
+  msp.sendCustomOsd(0, line);
+
+  snprintf(line, sizeof(line), "Bat%u%% B%u", bat, bars);
   msp.sendCustomOsd(1, line);
 
-  uint32_t sec = camera.getRemainingVideoSeconds();
-  uint32_t mm  = sec / 60;
-  uint32_t ss  = sec % 60;
-  snprintf(line, sizeof(line), "Rem %02lu:%02lu", (unsigned long)mm, (unsigned long)ss);
+  snprintf(line, sizeof(line), "%s/%sfps", res, fps);
   msp.sendCustomOsd(2, line);
 
-  if (!camera.isConnected()) {
-    msp.sendCustomOsd(3, "No Link");
-  } else if (camera.getLastRcShutterState() == 1) {
-    snprintf(line, sizeof(line), "RC %u HI", camera.getLastRcValue());
-    msp.sendCustomOsd(3, line);
-  } else if (camera.getLastRcShutterState() == 0) {
-    snprintf(line, sizeof(line), "RC %u LO", camera.getLastRcValue());
-    msp.sendCustomOsd(3, line);
+  if (!link) {
+    snprintf(line, sizeof(line), "NoLink");
+  } else if (sdMb > 0) {
+    snprintf(line, sizeof(line), "SD %luMB", (unsigned long)sdMb);
+  } else if (rcSt == 1) {
+    snprintf(line, sizeof(line), "RC%u HI", rcVal);
+  } else if (rcSt == 0) {
+    snprintf(line, sizeof(line), "RC%u LO", rcVal);
   } else {
-    msp.sendCustomOsd(3, "Ready");
+    uint32_t mm = remSec / 60, ss = remSec % 60;
+    snprintf(line, sizeof(line), "Rem %02lu:%02lu", (unsigned long)mm, (unsigned long)ss);
   }
+  msp.sendCustomOsd(3, line);
 }
 
 // USB-Serial: alle JSON-Befehle

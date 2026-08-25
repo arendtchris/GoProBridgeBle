@@ -457,12 +457,6 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
         }
         break;
 
-      case 0x47:  // Internal Battery Bars (0–3)
-        if (valueLen == 1) {
-          batteryBars = data[i];
-          if (debugEnabled) Serial.printf("  → Battery Bars: %d\n", batteryBars);
-        }
-        break;
 
       case 0x0A:  // Encoding Active
         if (valueLen == 1) {
@@ -471,21 +465,39 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
         }
         break;
 
-      case 0x0D:  // Encoding duration (falls vorhanden)
-        if (valueLen == 1) {
-          encodingActive = (data[i] != 0);
-          if (debugEnabled) Serial.printf("  → Encoding (0x0D): %s\n", encodingActive ? "JA" : "NEIN");
+      case 0x0D: {  // Encoding Duration (Sekunden)
+        uint32_t v = 0;
+        if (valueLen == 4) {
+          v = (uint32_t)data[i] << 24 | (uint32_t)data[i+1] << 16 |
+              (uint32_t)data[i+2] << 8 | (uint32_t)data[i+3];
+        } else if (valueLen == 2) {
+          v = (uint32_t)data[i] << 8 | data[i+1];
+        } else if (valueLen == 1) {
+          v = data[i];
         }
+        encodingDurationSeconds = v;
+        if (debugEnabled) Serial.printf("  → Encoding Duration: %u s\n", encodingDurationSeconds);
         break;
+      }
 
-      case 0x0B:  // System Busy
-        if (valueLen == 1) {
-          systemBusy = (data[i] != 0);
-          if (debugEnabled) Serial.printf("  → System Busy: %s\n", systemBusy ? "JA" : "NEIN");
+      case 0x36: {  // SD card remaining
+        uint32_t v = 0;
+        if (valueLen == 4) {
+          v = (uint32_t)data[i] << 24 | (uint32_t)data[i+1] << 16 |
+              (uint32_t)data[i+2] << 8 | (uint32_t)data[i+3];
+        } else if (valueLen == 2) {
+          v = (uint32_t)data[i] << 8 | data[i+1];
+        } else if (valueLen == 1) {
+          v = data[i];
         }
+        sdRemaining = v;
+        if (debugEnabled) Serial.printf("  → SD remaining: %u\n", sdRemaining);
         break;
+      }
 
-      case 0x22:  // Remaining Video Time (Sekunden, big-endian)
+
+      case 0x22:  // legacy / alternate
+      case 0x23:  // Status 35: Remaining Video Time (Sekunden)
         if (valueLen == 4) {
           remainingVideoSeconds = (uint32_t)data[i] << 24 |
                                   (uint32_t)data[i + 1] << 16 |
@@ -495,6 +507,36 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
         }
         break;
 
+
+      case 0x02:
+        if (valueLen >= 1) {
+          if (queryId == 0x12) {
+            // Setting 2: Video Resolution
+            videoResolution = data[i];
+            if (debugEnabled) Serial.printf("  → Resolution ID: %u (%s)\n",
+                          videoResolution, videoResolutionLabel());
+          } else {
+            // Status 2: Internal Battery Bars
+            batteryBars = data[i];
+            if (debugEnabled) Serial.printf("  → Battery Bars: %u\n", batteryBars);
+          }
+        }
+        break;
+
+      case 0x03:
+        if (valueLen >= 1 && queryId == 0x12) {
+          framesPerSecond = data[i];
+          if (debugEnabled) Serial.printf("  → FPS ID: %u (%s)\n",
+                        framesPerSecond, framesPerSecondLabel());
+        }
+        break;
+
+      case 0x08:  // Status 8: System Busy
+        if (valueLen == 1) {
+          systemBusy = (data[i] != 0);
+          if (debugEnabled) Serial.printf("  → System Busy: %s\n", systemBusy ? "JA" : "NEIN");
+        }
+        break;
       default:
         if (debugEnabled) Serial.printf("  → Status ID 0x%02X (Len %d): ", statusId, valueLen);
         for (uint8_t j = 0; j < valueLen; j++) {
@@ -781,6 +823,7 @@ void Camera::update() {
     if (millis() - lastStatusQuery >= STATUS_QUERY_INTERVAL_MS) {
       lastStatusQuery = millis();
       queryStatus();
+      querySettings();
     }
   }
 }
@@ -934,6 +977,40 @@ bool Camera::shutter(bool on) {
   return ok;
 }
 
+
+const char* Camera::videoResolutionLabel() const {
+  // Open GoPro Setting 2 – gängige Optionen (nicht vollständig)
+  switch (videoResolution) {
+    case 1:  return "4K";
+    case 4:  return "2.7K";
+    case 6:  return "2.7K 4:3";
+    case 7:  return "1440";
+    case 9:  return "1080";
+    case 12: return "720";
+    case 18: return "4K 4:3";
+    case 27: return "5.3K";
+    case 28: return "5.3K 8:7";
+    case 100: return "5.3K";
+    default: return "?";
+  }
+}
+
+const char* Camera::framesPerSecondLabel() const {
+  // Open GoPro Setting 3 – gängige Optionen
+  switch (framesPerSecond) {
+    case 0:  return "240";
+    case 1:  return "120";
+    case 2:  return "100";
+    case 5:  return "60";
+    case 6:  return "50";
+    case 8:  return "30";
+    case 9:  return "25";
+    case 10: return "24";
+    case 13: return "200";
+    default: return "?";
+  }
+}
+
 bool Camera::queryStatus() {
   if (!connected || characteristics.empty()) return false;
 
@@ -943,21 +1020,47 @@ bool Camera::queryStatus() {
     return false;
   }
 
-  // [len][queryId][statusIds…]  len = Anzahl Bytes nach dem ersten Byte
+  // Open GoPro Status-IDs (Hero11+):
+  //  2=Bars  8=Busy  10=Encoding  13=EncDuration
+  // 35=RemVideo  54=SD Remaining(KB)  70=Battery%
   uint8_t data[] = {
-    0x06,  // 6 Bytes folgen
-    0x13,  // Get Status Values
-    0x46,  // Battery Percentage
-    0x47,  // Battery Bars
-    0x0A,  // Encoding Active
-    0x0B,  // System Busy
-    0x22   // Remaining Video Time
+    0x08,
+    0x13,
+    0x46,  // 70 Battery %
+    0x02,  //  2 Battery Bars
+    0x0A,  // 10 Encoding
+    0x0D,  // 13 Encoding Duration
+    0x08,  //  8 Busy
+    0x36,  // 54 SD Remaining KB
+    0x23   // 35 Remaining Video Time
   };
 
   return it->second->writeValue(data, sizeof(data), true);
 }
 
 // Open GoPro: Get Hardware Info (Command ID 0x3C) – Parse in handleCommandResponse
+
+bool Camera::querySettings() {
+  if (!connected || characteristics.empty()) return false;
+
+  auto it = characteristics.find(GoProBle::QUERY_REQ);
+  if (it == characteristics.end() || !it->second) {
+    Serial.println("Query Characteristic (76) nicht gefunden!");
+    return false;
+  }
+
+  // Get Setting Values (0x12): Resolution (2) + FPS (3)
+  // https://gopro.github.io/OpenGoPro/docs/ble/settings
+  uint8_t data[] = {
+    0x03,  // 3 Bytes folgen
+    0x12,  // Get Setting Values
+    0x02,  // Video Resolution
+    0x03   // Frames Per Second
+  };
+
+  return it->second->writeValue(data, sizeof(data), true);
+}
+
 bool Camera::queryHardwareInfo() {
   if (!connected || characteristics.empty()) return false;
 
@@ -1002,15 +1105,16 @@ bool Camera::querySingleStatus(const uint8_t queryId) {
 }
 
 bool Camera::querySingleSetting(const uint8_t queryId) {
-  auto it = characteristics.find(GoProBle::SETTINGS);
-  if (it == characteristics.end()) {
-    Serial.println("Query Characteristic (74) nicht gefunden!");
+  auto it = characteristics.find(GoProBle::QUERY_REQ);
+  if (it == characteristics.end() || !it->second) {
+    Serial.println("Query Characteristic (76) nicht gefunden!");
     return false;
   }
 
+  // Get Setting Values (0x12) für eine Setting-ID
   uint8_t data[] = {
     0x02,
-    0x12,  // Get Settings
+    0x12,
     queryId
   };
 

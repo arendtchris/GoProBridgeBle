@@ -79,6 +79,12 @@ public:
   bool     isEncoding() const               { return encodingActive; }
   bool     isSystemBusy() const             { return systemBusy; }
   uint32_t getRemainingVideoSeconds() const { return remainingVideoSeconds; }
+  uint32_t getEncodingDurationSeconds() const { return encodingDurationSeconds; }
+  uint32_t getSdRemaining() const            { return sdRemaining; }
+  uint8_t  getVideoResolution() const        { return videoResolution; }
+  uint8_t  getFramesPerSecond() const        { return framesPerSecond; }
+  const char* videoResolutionLabel() const;
+  const char* framesPerSecondLabel() const;
 
   // =========================================================================
   // Hardware-Info (Command 0x3C)
@@ -93,6 +99,7 @@ public:
   // =========================================================================
   bool shutter(bool on);
   bool queryStatus();
+  bool querySettings();  // Resolution + FPS (Setting 2/3)
   bool queryHardwareInfo();
   bool querySingleStatus(const uint8_t queryId);
   bool querySingleSetting(const uint8_t queryId);
@@ -183,6 +190,10 @@ private:
   bool     encodingActive = false;
   bool     systemBusy = false;
   uint32_t remainingVideoSeconds = 0;
+  uint32_t encodingDurationSeconds = 0;
+  uint32_t sdRemaining = 0;
+  uint8_t  videoResolution = 0;   // Setting 2 option ID
+  uint8_t  framesPerSecond = 0;   // Setting 3 option ID
 
   // =========================================================================
   // Hardware-Info
