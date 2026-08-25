@@ -6,6 +6,19 @@
 #include <string>
 
 /**
+ * Open GoPro BLE UUIDs (GP-XXXX → b5f9XXXX-aa8d-11e3-9046-0002a5d5c51b)
+ * Service FEA6 = Control & Query
+ */
+namespace GoProBle {
+  static constexpr const char* SERVICE   = "FEA6";
+  static constexpr const char* CMD_REQ   = "b5f90072-aa8d-11e3-9046-0002a5d5c51b";  // GP-0072
+  static constexpr const char* CMD_RSP   = "b5f90073-aa8d-11e3-9046-0002a5d5c51b";  // GP-0073
+  static constexpr const char* SETTINGS  = "b5f90074-aa8d-11e3-9046-0002a5d5c51b";  // GP-0074
+  static constexpr const char* QUERY_REQ = "b5f90076-aa8d-11e3-9046-0002a5d5c51b";  // GP-0076
+  static constexpr const char* QUERY_RSP = "b5f90077-aa8d-11e3-9046-0002a5d5c51b";  // GP-0077
+}
+
+/**
  * Camera – GoPro BLE Client (Open GoPro / Service FEA6)
  *
  * Verantwortlich für:
@@ -24,6 +37,10 @@ public:
 
   /** NimBLE initialisieren (einmal in setup()). */
   bool begin();
+
+  /** Verbose Serial (Notify/HEX, Assembler) – gekoppelt an appDebug. */
+  void setDebug(bool on) { debugEnabled = on; }
+  bool isDebug() const   { return debugEnabled; }
 
   // =========================================================================
   // Scan & Verbindung
@@ -146,16 +163,17 @@ private:
   // =========================================================================
   NimBLEAdvertisedDevice* device = nullptr;
   NimBLEClient*           client = nullptr;
-  NimBLEUUID              goproUUID = NimBLEUUID("FEA6");
+  NimBLEUUID              goproUUID = NimBLEUUID(GoProBle::SERVICE);
   std::map<std::string, NimBLERemoteCharacteristic*> characteristics;
 
   // =========================================================================
-  // Verbindungsflags
+  // Verbindungsflags / Debug
   // =========================================================================
   bool connected = false;
   bool encrypted = false;
   bool bonded    = false;
   bool wantConnected = false;  // Auto-Reconnect aktiv
+  bool debugEnabled = false;   // verbose BLE Serial (appDebug)
 
   // =========================================================================
   // Live-Status

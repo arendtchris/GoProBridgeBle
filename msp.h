@@ -105,8 +105,8 @@ private:
   MspParser       parser;
   MspFrame        last;
 
-  bool debugEnabled   = true;
-  bool rawDumpEnabled = true;
+  bool debugEnabled   = false;
+  bool rawDumpEnabled = false;
   bool forwardRaw     = false;
 
   FrameCallback frameCb = nullptr;

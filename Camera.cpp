@@ -10,6 +10,8 @@
 #include "config.h"
 #include "AppLog.h"
 #include <Preferences.h>
+#include <vector>
+#include <algorithm>
 
 static Preferences namePrefs;
 
@@ -72,12 +74,12 @@ bool Camera::MsgAssembler::feed(const uint8_t* pkt, size_t pktLen,
   // ---- Continuation: Bit7 = 1 ----
   if (b0 & 0x80) {
     if (!assembling) {
-      Serial.println("[Asm] Continuation ohne Start – verworfen");
+      if (Camera::instance && Camera::instance->isDebug()) Serial.println("[Asm] Continuation ohne Start – verworfen");
       return false;
     }
     const size_t chunk = pktLen - 1;
     if (got + chunk > kMax) {
-      Serial.println("[Asm] Buffer Overflow");
+      if (Camera::instance && Camera::instance->isDebug()) Serial.println("[Asm] Buffer Overflow");
       reset();
       return false;
     }
@@ -104,13 +106,13 @@ bool Camera::MsgAssembler::feed(const uint8_t* pkt, size_t pktLen,
       expected = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
       hdrLen = 3;
     } else {
-      Serial.println("[Asm] Unbekannter Header-Typ");
+      if (Camera::instance && Camera::instance->isDebug()) Serial.println("[Asm] Unbekannter Header-Typ");
       reset();
       return false;
     }
 
     if (expected > kMax) {
-      Serial.printf("[Asm] Message zu groß (%u)\n", (unsigned)expected);
+      if (Camera::instance && Camera::instance->isDebug()) Serial.printf("[Asm] Message zu groß (%u)\n", (unsigned)expected);
       reset();
       return false;
     }
@@ -144,25 +146,26 @@ bool Camera::MsgAssembler::feed(const uint8_t* pkt, size_t pktLen,
 //  Notify Callback
 // ============================================================
 void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool isNotify) {
-  Serial.print("\n[BLE NOTIFY] ");
-  Serial.print(characteristic->getUUID().toString().c_str());
-  Serial.printf("  LEN=%d\n", length);
-
-  Serial.print("HEX: ");
-  for (size_t i = 0; i < length; i++) {
-    if (data[i] < 0x10) Serial.print("0");
-    Serial.print(data[i], HEX);
-    Serial.print(" ");
-  }
-  Serial.println();
-
   if (!Camera::instance) return;
+
+  if (Camera::instance->isDebug()) {
+    Serial.print("\n[BLE NOTIFY] ");
+    Serial.print(characteristic->getUUID().toString().c_str());
+    Serial.printf("  LEN=%d\n", length);
+    Serial.print("HEX: ");
+    for (size_t i = 0; i < length; i++) {
+      if (data[i] < 0x10) Serial.print("0");
+      Serial.print(data[i], HEX);
+      Serial.print(" ");
+    }
+    Serial.println();
+  }
 
   uint8_t msg[Camera::MsgAssembler::kMax + 1];
   size_t  msgLen = 0;
 
   // Query Response (GP-0077)
-  if (characteristic->getUUID().equals(NimBLEUUID("b5f90077-aa8d-11e3-9046-0002a5d5c51b"))) {
+  if (characteristic->getUUID().equals(NimBLEUUID(GoProBle::QUERY_RSP))) {
     if (Camera::instance->queryAssembler.feed(data, length, msg, msgLen)) {
       Camera::instance->parseQueryResponse(msg, msgLen);
     }
@@ -170,7 +173,7 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
   }
 
   // Command Response (GP-0073)
-  if (characteristic->getUUID().equals(NimBLEUUID("b5f90073-aa8d-11e3-9046-0002a5d5c51b"))) {
+  if (characteristic->getUUID().equals(NimBLEUUID(GoProBle::CMD_RSP))) {
     if (Camera::instance->cmdAssembler.feed(data, length, msg, msgLen)) {
       Camera::instance->handleCommandResponse(msg, msgLen);
     }
@@ -186,7 +189,7 @@ void Camera::handleCommandResponse(uint8_t* data, size_t length) {
   lastCmdStatus = data[2];
   cmdResponseReceived = true;
 
-  Serial.printf("→ Cmd Response: ID=0x%02X  Status=0x%02X (%s) len=%u\n",
+  if (debugEnabled) Serial.printf("→ Cmd Response: ID=0x%02X  Status=0x%02X (%s) len=%u\n",
                 lastCmdId,
                 lastCmdStatus,
                 lastCmdStatus == 0x00 ? "SUCCESS" : "ERROR",
@@ -223,9 +226,9 @@ void Camera::handleCommandResponse(uint8_t* data, size_t length) {
       lastPeerName = modelName;
     }
 
-    Serial.printf("  → Modell : %s (nr %u)\n", modelName.c_str(), modelNumber);
-    Serial.printf("  → FW     : %s\n", firmwareVersion.c_str());
-    Serial.printf("  → Serial : %s\n", serialNumber.c_str());
+    if (debugEnabled) Serial.printf("  → Modell : %s (nr %u)\n", modelName.c_str(), modelNumber);
+    if (debugEnabled) Serial.printf("  → FW     : %s\n", firmwareVersion.c_str());
+    if (debugEnabled) Serial.printf("  → Serial : %s\n", serialNumber.c_str());
   }
 }
 
@@ -299,16 +302,79 @@ std::string Camera::getPeerName(const std::string& addr) const {
 bool Camera::connectAuto(uint32_t scanTimeoutMs) {
   printBonds();
 
-  int numBonds = NimBLEDevice::getNumBonds();
+  const int numBonds = NimBLEDevice::getNumBonds();
+
+  // 1–3) Kurzer Scan → Schnittmenge mit Bonds (RSSI absteigend) → verbinden
   if (numBonds > 0) {
-    Serial.printf("[Camera] Versuche alle Bonds (%d)…\n", numBonds);
+    const uint32_t shortMs = 2500;
+    Serial.printf("[Camera] Kurz-Scan %lu ms, Abgleich mit %d Bond(s)…\n",
+                  (unsigned long)shortMs, numBonds);
+
+    NimBLEScan* pScan = NimBLEDevice::getScan();
+    pScan->stop();
+    pScan->clearResults();
+    pScan->setActiveScan(true);
+    pScan->setInterval(45);
+    pScan->setWindow(45);
+    pScan->setDuplicateFilter(false);
+
+    NimBLEScanResults results = pScan->getResults(shortMs, false);
+
+    struct Hit {
+      int index;
+      int rssi;
+      std::string addr;
+    };
+    std::vector<Hit> hits;
+
+    for (int i = 0; i < results.getCount(); i++) {
+      const NimBLEAdvertisedDevice* dev = results.getDevice(i);
+      const std::string advAddr(dev->getAddress().toString().c_str());
+
+      for (int b = 0; b < numBonds; b++) {
+        const std::string bondAddr(
+            NimBLEDevice::getBondedAddress(b).toString().c_str());
+        if (advAddr == bondAddr) {
+          // stärkstes RSSI pro Bond-Index behalten
+          bool found = false;
+          for (auto& h : hits) {
+            if (h.index == b) {
+              if (dev->getRSSI() > h.rssi) h.rssi = dev->getRSSI();
+              found = true;
+              break;
+            }
+          }
+          if (!found) {
+            hits.push_back({b, dev->getRSSI(), advAddr});
+          }
+          break;
+        }
+      }
+    }
+    pScan->clearResults();
+
+    std::sort(hits.begin(), hits.end(),
+              [](const Hit& a, const Hit& b) { return a.rssi > b.rssi; });
+
+    Serial.printf("[Camera] %u Bond(s) in Reichweite\n", (unsigned)hits.size());
+    for (const auto& h : hits) {
+      Serial.printf("[Camera] Versuche Bond [%d] %s RSSI %d\n",
+                    h.index, h.addr.c_str(), h.rssi);
+      if (connectBonded(h.index)) {
+        Serial.printf("[Camera] >>> GoPro über Bond [%d] (Scan-Match)\n", h.index);
+        return true;
+      }
+      delay(200);
+    }
+
+    // 5) Kein Scan-Match (oder Connect fail) → alle Bonds der Reihe nach
+    Serial.println("[Camera] Scan-Match erfolglos → alle Bonds…");
     for (int i = 0; i < numBonds; i++) {
       Serial.printf("[Camera] Bond [%d]…\n", i);
       if (connectBonded(i)) {
         Serial.printf("[Camera] >>> GoPro über Bond [%d] verbunden\n", i);
         return true;
       }
-      Serial.printf("[Camera] Bond [%d] fehlgeschlagen\n", i);
       delay(200);
     }
     Serial.println("[Camera] Alle Bonds fehlgeschlagen → Fallback Scan");
@@ -316,6 +382,7 @@ bool Camera::connectAuto(uint32_t scanTimeoutMs) {
     Serial.println("[Camera] Keine Bonds → Scan starten");
   }
 
+  // Neues Gerät / kein Bond
   if (!scan(scanTimeoutMs)) {
     Serial.println("[Camera] Scan fehlgeschlagen – keine GoPro gefunden");
     return false;
@@ -360,14 +427,14 @@ bool Camera::waitForCommandResponse(uint32_t timeoutMs) {
 
 void Camera::parseQueryResponse(uint8_t* data, size_t length) {
   if (length < 3) {
-    Serial.println("Query Response zu kurz");
+    if (debugEnabled) Serial.println("Query Response zu kurz");
     return;
   }
 
   uint8_t queryId = data[1];
   uint8_t status  = data[2];
 
-  Serial.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n",
+  if (debugEnabled) Serial.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n",
                 queryId, status, status == 0x00 ? "SUCCESS" : "ERROR");
 
   if (status != 0x00) return;
@@ -378,7 +445,7 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
     uint8_t valueLen = data[i++];
 
     if (i + valueLen > length) {
-      Serial.println("Ungültige Value-Länge");
+      if (debugEnabled) Serial.println("Ungültige Value-Länge");
       break;
     }
 
@@ -386,35 +453,35 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
       case 0x46:  // Battery Percentage
         if (valueLen == 1) {
           batteryPercent = data[i];
-          Serial.printf("  → Battery: %d %%\n", batteryPercent);
+          if (debugEnabled) Serial.printf("  → Battery: %d %%\n", batteryPercent);
         }
         break;
 
       case 0x47:  // Internal Battery Bars (0–3)
         if (valueLen == 1) {
           batteryBars = data[i];
-          Serial.printf("  → Battery Bars: %d\n", batteryBars);
+          if (debugEnabled) Serial.printf("  → Battery Bars: %d\n", batteryBars);
         }
         break;
 
       case 0x0A:  // Encoding Active
         if (valueLen == 1) {
           encodingActive = (data[i] != 0);
-          Serial.printf("  → Encoding: %s\n", encodingActive ? "JA" : "NEIN");
+          if (debugEnabled) Serial.printf("  → Encoding: %s\n", encodingActive ? "JA" : "NEIN");
         }
         break;
 
       case 0x0D:  // Encoding duration (falls vorhanden)
         if (valueLen == 1) {
           encodingActive = (data[i] != 0);
-          Serial.printf("  → Encoding (0x0D): %s\n", encodingActive ? "JA" : "NEIN");
+          if (debugEnabled) Serial.printf("  → Encoding (0x0D): %s\n", encodingActive ? "JA" : "NEIN");
         }
         break;
 
       case 0x0B:  // System Busy
         if (valueLen == 1) {
           systemBusy = (data[i] != 0);
-          Serial.printf("  → System Busy: %s\n", systemBusy ? "JA" : "NEIN");
+          if (debugEnabled) Serial.printf("  → System Busy: %s\n", systemBusy ? "JA" : "NEIN");
         }
         break;
 
@@ -424,12 +491,12 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
                                   (uint32_t)data[i + 1] << 16 |
                                   (uint32_t)data[i + 2] << 8 |
                                   (uint32_t)data[i + 3];
-          Serial.printf("  → Remaining Video Time: %u s\n", remainingVideoSeconds);
+          if (debugEnabled) Serial.printf("  → Remaining Video Time: %u s\n", remainingVideoSeconds);
         }
         break;
 
       default:
-        Serial.printf("  → Status ID 0x%02X (Len %d): ", statusId, valueLen);
+        if (debugEnabled) Serial.printf("  → Status ID 0x%02X (Len %d): ", statusId, valueLen);
         for (uint8_t j = 0; j < valueLen; j++) {
           Serial.printf("%02X ", data[i + j]);
         }
@@ -511,8 +578,8 @@ bool Camera::finishConnect() {
   }
 
   // Pflicht-Chars prüfen
-  if (characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b") == characteristics.end() ||
-      characteristics.find("b5f90072-aa8d-11e3-9046-0002a5d5c51b") == characteristics.end()) {
+  if (characteristics.find(GoProBle::QUERY_REQ) == characteristics.end() ||
+      characteristics.find(GoProBle::CMD_REQ) == characteristics.end()) {
     Serial.println("Wichtige Characteristics fehlen (72/76) – Disconnect");
     characteristics.clear();
     if (client->isConnected()) client->disconnect();
@@ -534,6 +601,9 @@ bool Camera::finishConnect() {
   AppLog::printf("Connect OK  Name=\"%s\"  Addr=%s\n",
                  lastPeerName.empty() ? "-" : lastPeerName.c_str(),
                  lastPeerAddr.c_str());
+
+  // Einmalig nach Connect: Modell / FW / Serial
+  queryHardwareInfo();
 
   return true;
 }
@@ -780,8 +850,10 @@ bool Camera::setupNotifications() {
     auto* c = pair.second;
     if (c->canNotify()) {
       if (c->subscribe(true, cameraNotifyCallback, true)) {
-        Serial.print("Notify OK: ");
-        Serial.println(pair.first.c_str());
+        if (debugEnabled) {
+          Serial.print("Notify OK: ");
+          Serial.println(pair.first.c_str());
+        }
       } else {
         Serial.print("Notify FAILED: ");
         Serial.println(pair.first.c_str());
@@ -797,7 +869,7 @@ bool Camera::sendCommand(const uint8_t* data, size_t len) {
     return false;
   }
 
-  auto it = characteristics.find("b5f90072-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GoProBle::CMD_REQ);
   if (it == characteristics.end() || !it->second) {
     Serial.println("Command Characteristic (72) nicht gefunden!");
     return false;
@@ -865,7 +937,7 @@ bool Camera::shutter(bool on) {
 bool Camera::queryStatus() {
   if (!connected || characteristics.empty()) return false;
 
-  auto it = characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GoProBle::QUERY_REQ);
   if (it == characteristics.end() || !it->second) {
     Serial.println("Query Characteristic (76) nicht gefunden!");
     return false;
@@ -913,7 +985,7 @@ bool Camera::queryHardwareInfo() {
 }
 
 bool Camera::querySingleStatus(const uint8_t queryId) {
-  auto it = characteristics.find("b5f90076-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GoProBle::QUERY_REQ);
   if (it == characteristics.end()) {
     Serial.println("Query Characteristic (76) nicht gefunden!");
     return false;
@@ -930,7 +1002,7 @@ bool Camera::querySingleStatus(const uint8_t queryId) {
 }
 
 bool Camera::querySingleSetting(const uint8_t queryId) {
-  auto it = characteristics.find("b5f90074-aa8d-11e3-9046-0002a5d5c51b");
+  auto it = characteristics.find(GoProBle::SETTINGS);
   if (it == characteristics.end()) {
     Serial.println("Query Characteristic (74) nicht gefunden!");
     return false;

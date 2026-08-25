@@ -202,7 +202,7 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
  * Initializes member variables to safe defaults.
  */
 MSP::MSP()
-  : port(nullptr), debugEnabled(true), frameCb(nullptr) {}
+  : port(nullptr), debugEnabled(false), frameCb(nullptr) {}
 
 /**
  * Initialize the MSP interface.

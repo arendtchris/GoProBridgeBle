@@ -12,6 +12,10 @@
  *   AppLog        – Serial + optional Web-Spiegel
  *
  * Libraries: NimBLE-Arduino, AsyncTCP, ESPAsyncWebServer, ArduinoJson
+ *
+ * Arduino IDE → Tools → Partition Scheme:
+ *   „Huge APP (3MB No OTA)“ oder „Minimal SPIFFS (1.9MB APP)“
+ *   (default-Partition ist zu klein für NimBLE + WebServer)
  */
 
 #include "config.h"
@@ -20,6 +24,9 @@
 #include "CommandParser.h"
 #include "WebTerminal.h"
 #include "AppLog.h"
+
+// Runtime-Debug: true = BLE Notify/HEX + MSP Raw (kein #define)
+bool appDebug = false;
 
 HardwareSerial MSPSerial(1);  // UART1
 MSP msp;
@@ -257,8 +264,11 @@ void setup() {
   AppLog::setWeb(&web);
 
   camera.begin();
+  camera.setDebug(appDebug);
 
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+  msp.setDebug(appDebug);
+  msp.setRawDump(appDebug);
   msp.onFrame(onMspFrame);
 
   delay(50);
