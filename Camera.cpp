@@ -59,6 +59,88 @@ public:
 };
 
 // ============================================================
+//  Open GoPro Message-Assembler (Multi-Packet)
+//  https://gopro.github.io/OpenGoPro/docs/ble/protocol/data_protocol
+// ============================================================
+bool Camera::MsgAssembler::feed(const uint8_t* pkt, size_t pktLen,
+                                uint8_t* out, size_t& outLen) {
+  outLen = 0;
+  if (!pkt || pktLen == 0 || !out) return false;
+
+  const uint8_t b0 = pkt[0];
+
+  // ---- Continuation: Bit7 = 1 ----
+  if (b0 & 0x80) {
+    if (!assembling) {
+      Serial.println("[Asm] Continuation ohne Start – verworfen");
+      return false;
+    }
+    const size_t chunk = pktLen - 1;
+    if (got + chunk > kMax) {
+      Serial.println("[Asm] Buffer Overflow");
+      reset();
+      return false;
+    }
+    memcpy(buf + got, pkt + 1, chunk);
+    got += chunk;
+  }
+  // ---- Start-Paket: Bit7 = 0 ----
+  else {
+    const uint8_t hdrType = (b0 >> 5) & 0x03;  // Bits 6–5
+    size_t hdrLen = 0;
+
+    if (hdrType == 0x00) {
+      // General (5-bit): Länge in Bits 4–0
+      expected = b0 & 0x1F;
+      hdrLen = 1;
+    } else if (hdrType == 0x01) {
+      // Extended (13-bit): (b0 & 0x1F)<<8 | b1
+      if (pktLen < 2) return false;
+      expected = (static_cast<size_t>(b0 & 0x1F) << 8) | pkt[1];
+      hdrLen = 2;
+    } else if (hdrType == 0x02) {
+      // Extended (16-bit, nur RX): b1<<8 | b2
+      if (pktLen < 3) return false;
+      expected = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
+      hdrLen = 3;
+    } else {
+      Serial.println("[Asm] Unbekannter Header-Typ");
+      reset();
+      return false;
+    }
+
+    if (expected > kMax) {
+      Serial.printf("[Asm] Message zu groß (%u)\n", (unsigned)expected);
+      reset();
+      return false;
+    }
+
+    assembling = true;
+    got = 0;
+    const size_t chunk = pktLen - hdrLen;
+    if (chunk > kMax) {
+      reset();
+      return false;
+    }
+    memcpy(buf, pkt + hdrLen, chunk);
+    got = chunk;
+  }
+
+  // ---- Vollständig? ----
+  if (assembling && got >= expected) {
+    // Legacy-Format für bestehende Parser: [len-byte][message…]
+    // len-byte: 5-bit-kompatibel wenn möglich, sonst 0xFF (Parser nutzt outLen)
+    out[0] = (expected <= 0x1F) ? static_cast<uint8_t>(expected & 0x1F)
+                                : static_cast<uint8_t>(0xFF);
+    memcpy(out + 1, buf, expected);
+    outLen = expected + 1;
+    reset();
+    return true;
+  }
+  return false;
+}
+
+// ============================================================
 //  Notify Callback
 // ============================================================
 void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool isNotify) {
@@ -76,14 +158,23 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
 
   if (!Camera::instance) return;
 
+  uint8_t msg[Camera::MsgAssembler::kMax + 1];
+  size_t  msgLen = 0;
+
   // Query Response (GP-0077)
   if (characteristic->getUUID().equals(NimBLEUUID("b5f90077-aa8d-11e3-9046-0002a5d5c51b"))) {
-    Camera::instance->parseQueryResponse(data, length);
+    if (Camera::instance->queryAssembler.feed(data, length, msg, msgLen)) {
+      Camera::instance->parseQueryResponse(msg, msgLen);
+    }
+    return;
   }
 
   // Command Response (GP-0073)
   if (characteristic->getUUID().equals(NimBLEUUID("b5f90073-aa8d-11e3-9046-0002a5d5c51b"))) {
-    Camera::instance->handleCommandResponse(data, length);
+    if (Camera::instance->cmdAssembler.feed(data, length, msg, msgLen)) {
+      Camera::instance->handleCommandResponse(msg, msgLen);
+    }
+    return;
   }
 }
 
@@ -208,13 +299,19 @@ std::string Camera::getPeerName(const std::string& addr) const {
 bool Camera::connectAuto(uint32_t scanTimeoutMs) {
   printBonds();
 
-  if (NimBLEDevice::getNumBonds() > 0) {
-    Serial.println("[Camera] Versuche Verbindung über Bond...");
-    if (connectBonded(0)) {
-      Serial.println("[Camera] >>> GoPro über Bond verbunden");
-      return true;
+  int numBonds = NimBLEDevice::getNumBonds();
+  if (numBonds > 0) {
+    Serial.printf("[Camera] Versuche alle Bonds (%d)…\n", numBonds);
+    for (int i = 0; i < numBonds; i++) {
+      Serial.printf("[Camera] Bond [%d]…\n", i);
+      if (connectBonded(i)) {
+        Serial.printf("[Camera] >>> GoPro über Bond [%d] verbunden\n", i);
+        return true;
+      }
+      Serial.printf("[Camera] Bond [%d] fehlgeschlagen\n", i);
+      delay(200);
     }
-    Serial.println("[Camera] Bond-Connect fehlgeschlagen → Fallback auf Scan");
+    Serial.println("[Camera] Alle Bonds fehlgeschlagen → Fallback Scan");
   } else {
     Serial.println("[Camera] Keine Bonds → Scan starten");
   }
@@ -577,6 +674,8 @@ void Camera::disconnect() {
   }
   connected = encrypted = bonded = false;
   characteristics.clear();
+  cmdAssembler.reset();
+  queryAssembler.reset();
 }
 
 // ============================================================
@@ -590,8 +689,9 @@ void Camera::update() {
       Serial.println(">>> Auto-Reconnect Versuch...");
 
       bool ok = false;
-      if (NimBLEDevice::getNumBonds() > 0) {
-        ok = connectBonded(0);
+      int n = NimBLEDevice::getNumBonds();
+      for (int i = 0; i < n && !ok; i++) {
+        ok = connectBonded(i);
       }
       if (!ok && device) {
         ok = connect();

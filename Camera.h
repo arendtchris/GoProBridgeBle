@@ -120,6 +120,25 @@ private:
   void handleCommandResponse(uint8_t* data, size_t length);  // GP-0073 inkl. 0x3C
   bool finishConnect();  // gemeinsamer Teil nach client->connect()
 
+  /**
+   * Open GoPro Packetization (Start + Continuation).
+   * feed() liefert true, wenn die Message vollständig ist.
+   * out: Legacy-Format [len-byte][message…] wie bisherige Einzelpakete.
+   */
+  struct MsgAssembler {
+    static const size_t kMax = 512;
+    uint8_t  buf[kMax] = {};
+    size_t   expected = 0;
+    size_t   got = 0;
+    bool     assembling = false;
+
+    void reset() { expected = 0; got = 0; assembling = false; }
+    bool feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t& outLen);
+  };
+
+  MsgAssembler cmdAssembler;    // GP-0073
+  MsgAssembler queryAssembler;  // GP-0077
+
   static std::string uuidToStr(const NimBLEUUID& uuid);
 
   // =========================================================================

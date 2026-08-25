@@ -23,7 +23,7 @@
 // MSP RC → GoPro Shutter
 // Kanal-Index 0-basiert: 0=Roll … 3=Throttle, 4=AUX1, 5=AUX2, …
 // ---------------------------------------------------------------------------
-#define MSP_RC_SHUTTER_CH       4       // AUX1
+#define MSP_RC_SHUTTER_CH       5       // AUX1
 #define MSP_RC_HIGH_THRESHOLD   1700    // darüber = Aufnahme AN
 #define MSP_RC_LOW_THRESHOLD    1300    // darunter = Aufnahme AUS
 #define MSP_RC_POLL_MS          100     // MSP_RC abfragen
