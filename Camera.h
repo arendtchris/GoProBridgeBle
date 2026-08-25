@@ -14,6 +14,7 @@ namespace GoProBle {
   static constexpr const char* CMD_REQ   = "b5f90072-aa8d-11e3-9046-0002a5d5c51b";  // GP-0072
   static constexpr const char* CMD_RSP   = "b5f90073-aa8d-11e3-9046-0002a5d5c51b";  // GP-0073
   static constexpr const char* SETTINGS  = "b5f90074-aa8d-11e3-9046-0002a5d5c51b";  // GP-0074
+  static constexpr const char* SETTINGS_RSP = "b5f90075-aa8d-11e3-9046-0002a5d5c51b"; // GP-0075
   static constexpr const char* QUERY_REQ = "b5f90076-aa8d-11e3-9046-0002a5d5c51b";  // GP-0076
   static constexpr const char* QUERY_RSP = "b5f90077-aa8d-11e3-9046-0002a5d5c51b";  // GP-0077
 }
@@ -81,6 +82,7 @@ public:
   uint32_t getRemainingVideoSeconds() const { return remainingVideoSeconds; }
   uint32_t getEncodingDurationSeconds() const { return encodingDurationSeconds; }
   uint32_t getSdRemaining() const            { return sdRemaining; }
+  uint32_t getSdCapacity() const             { return sdCapacity; }
   uint8_t  getVideoResolution() const        { return videoResolution; }
   uint8_t  getFramesPerSecond() const        { return framesPerSecond; }
   const char* videoResolutionLabel() const;
@@ -103,6 +105,9 @@ public:
   bool queryHardwareInfo();
   bool querySingleStatus(const uint8_t queryId);
   bool querySingleSetting(const uint8_t queryId);
+  /** Generisches Setting setzen (Open GoPro Change Setting). statusOut: 0=OK */
+  bool setSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
+                  uint8_t* statusOut = nullptr, uint32_t timeoutMs = 3000);
 
   // =========================================================================
   // RC → Shutter
@@ -142,6 +147,7 @@ private:
   bool sendCommand(const uint8_t* data, size_t len);
   void parseQueryResponse(uint8_t* data, size_t length);
   void handleCommandResponse(uint8_t* data, size_t length);  // GP-0073 inkl. 0x3C
+  void handleSettingResponse(uint8_t* data, size_t length);  // GP-0075
   bool finishConnect();  // gemeinsamer Teil nach client->connect()
 
   /**
@@ -162,6 +168,7 @@ private:
 
   MsgAssembler cmdAssembler;    // GP-0073
   MsgAssembler queryAssembler;  // GP-0077
+  MsgAssembler settingAssembler; // GP-0075
 
   static std::string uuidToStr(const NimBLEUUID& uuid);
 
@@ -192,6 +199,7 @@ private:
   uint32_t remainingVideoSeconds = 0;
   uint32_t encodingDurationSeconds = 0;
   uint32_t sdRemaining = 0;
+  uint32_t sdCapacity = 0;   // Status 117, KB
   uint8_t  videoResolution = 0;   // Setting 2 option ID
   uint8_t  framesPerSecond = 0;   // Setting 3 option ID
 
@@ -230,6 +238,12 @@ private:
   volatile bool    cmdResponseReceived = false;
   volatile uint8_t lastCmdId = 0;
   volatile uint8_t lastCmdStatus = 0xFF;
+
+  // Setting Change Response (GP-0075)
+  volatile bool    settingResponseReceived = false;
+  volatile uint8_t lastSettingId = 0;
+  volatile uint8_t lastSettingStatus = 0xFF;
+  volatile bool    settingsQueryReceived = false;  // Query 0x12 fertig
 
   // =========================================================================
   // Callback-Zugriff

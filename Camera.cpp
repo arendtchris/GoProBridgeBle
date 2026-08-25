@@ -179,6 +179,14 @@ void cameraNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
     }
     return;
   }
+
+  // Settings Response (GP-0075)
+  if (characteristic->getUUID().equals(NimBLEUUID(GoProBle::SETTINGS_RSP))) {
+    if (Camera::instance->settingAssembler.feed(data, length, msg, msgLen)) {
+      Camera::instance->handleSettingResponse(msg, msgLen);
+    }
+    return;
+  }
 }
 
 void Camera::handleCommandResponse(uint8_t* data, size_t length) {
@@ -439,6 +447,8 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
 
   if (status != 0x00) return;
 
+  if (queryId == 0x12) settingsQueryReceived = true;
+
   size_t i = 3;
   while (i + 1 < length) {
     uint8_t statusId = data[i++];
@@ -480,21 +490,42 @@ void Camera::parseQueryResponse(uint8_t* data, size_t length) {
         break;
       }
 
-      case 0x36: {  // SD card remaining
-        uint32_t v = 0;
-        if (valueLen == 4) {
-          v = (uint32_t)data[i] << 24 | (uint32_t)data[i+1] << 16 |
-              (uint32_t)data[i+2] << 8 | (uint32_t)data[i+3];
-        } else if (valueLen == 2) {
-          v = (uint32_t)data[i] << 8 | data[i+1];
-        } else if (valueLen == 1) {
-          v = data[i];
+      case 0x36: {  // Status 54: SD remaining (KB)
+        // Roh-Bytes immer loggen (Debug SD)
+        Serial.printf("  → SD rem raw len=%u HEX:", valueLen);
+        for (uint8_t j = 0; j < valueLen && j < 8; j++)
+          Serial.printf(" %02X", data[i + j]);
+        Serial.println();
+
+        uint32_t be = 0, le = 0;
+        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
+          be = (be << 8) | data[i + j];
+          le |= (uint32_t)data[i + j] << (8 * j);
         }
-        sdRemaining = v;
-        if (debugEnabled) Serial.printf("  → SD remaining: %u\n", sdRemaining);
+        // Hero11: oft 4-Byte BE; falls 0 → LE versuchen
+        sdRemaining = (be != 0) ? be : le;
+        Serial.printf("  → SD remaining: %lu KB (%lu MB) be=%lu le=%lu\n",
+                      (unsigned long)sdRemaining, (unsigned long)(sdRemaining / 1024),
+                      (unsigned long)be, (unsigned long)le);
         break;
       }
 
+      case 0x75: {  // Status 117: SD capacity (KB)
+        Serial.printf("  → SD cap raw len=%u HEX:", valueLen);
+        for (uint8_t j = 0; j < valueLen && j < 8; j++)
+          Serial.printf(" %02X", data[i + j]);
+        Serial.println();
+
+        uint32_t be = 0, le = 0;
+        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
+          be = (be << 8) | data[i + j];
+          le |= (uint32_t)data[i + j] << (8 * j);
+        }
+        sdCapacity = (be != 0) ? be : le;
+        Serial.printf("  → SD capacity: %lu KB (%lu MB)\n",
+                      (unsigned long)sdCapacity, (unsigned long)(sdCapacity / 1024));
+        break;
+      }
 
       case 0x22:  // legacy / alternate
       case 0x23:  // Status 35: Remaining Video Time (Sekunden)
@@ -788,6 +819,7 @@ void Camera::disconnect() {
   characteristics.clear();
   cmdAssembler.reset();
   queryAssembler.reset();
+  settingAssembler.reset();
 }
 
 // ============================================================
@@ -1022,9 +1054,9 @@ bool Camera::queryStatus() {
 
   // Open GoPro Status-IDs (Hero11+):
   //  2=Bars  8=Busy  10=Encoding  13=EncDuration
-  // 35=RemVideo  54=SD Remaining(KB)  70=Battery%
+  // 35=RemVideo  54=SD Remaining(KB)  70=Battery%  117=SD Capacity(KB)
   uint8_t data[] = {
-    0x08,
+    0x09,
     0x13,
     0x46,  // 70 Battery %
     0x02,  //  2 Battery Bars
@@ -1032,6 +1064,7 @@ bool Camera::queryStatus() {
     0x0D,  // 13 Encoding Duration
     0x08,  //  8 Busy
     0x36,  // 54 SD Remaining KB
+    0x75,  //117 SD Capacity KB
     0x23   // 35 Remaining Video Time
   };
 
@@ -1039,6 +1072,59 @@ bool Camera::queryStatus() {
 }
 
 // Open GoPro: Get Hardware Info (Command ID 0x3C) – Parse in handleCommandResponse
+
+
+bool Camera::setSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
+                        uint8_t* statusOut, uint32_t timeoutMs) {
+  if (statusOut) *statusOut = 2;  // BUSY default
+  if (!connected || !client || !client->isConnected()) return false;
+  if (!value || valueLen == 0 || valueLen > 16) {
+    if (statusOut) *statusOut = 3;
+    return false;
+  }
+
+  auto it = characteristics.find(GoProBle::SETTINGS);
+  if (it == characteristics.end() || !it->second) {
+    Serial.println("Settings Characteristic (74) nicht gefunden!");
+    if (statusOut) *statusOut = 1;
+    return false;
+  }
+
+  // Open GoPro Change Setting: [len][setting_id][value_len][value…]
+  uint8_t buf[20];
+  uint8_t body = 2 + valueLen;  // id + val_len + value
+  if (body > 18) {
+    if (statusOut) *statusOut = 3;
+    return false;
+  }
+  buf[0] = body;
+  buf[1] = settingId;
+  buf[2] = valueLen;
+  memcpy(&buf[3], value, valueLen);
+
+  settingResponseReceived = false;
+  lastSettingStatus = 0xFF;
+  lastSettingId = settingId;
+
+  if (!it->second->writeValue(buf, (size_t)(body + 1), false)) {
+    Serial.println("setSetting: write failed");
+    if (statusOut) *statusOut = 1;
+    return false;
+  }
+
+  uint32_t start = millis();
+  while (!settingResponseReceived) {
+    if (millis() - start > timeoutMs) {
+      Serial.println("setSetting: timeout");
+      if (statusOut) *statusOut = 4;
+      return false;
+    }
+    delay(10);
+  }
+
+  if (statusOut) *statusOut = (lastSettingStatus == 0x00) ? 0 : 1;
+  return lastSettingStatus == 0x00;
+}
 
 bool Camera::querySettings() {
   if (!connected || characteristics.empty()) return false;

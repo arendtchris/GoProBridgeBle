@@ -25,6 +25,12 @@
 #define MSP_DP_SYS                 6
 
 #define MSP2_SET_TEXT              0x3007
+
+// GoPro Bridge ↔ FC (Custom, Request/Answer)
+#define MSP2_GP_SET_SETTING         0x4001  // FC→ESP: generisches Setting setzen
+#define MSP2_GP_SET_RESULT          0x4002  // ESP→FC: Ergebnis
+#define MSP2_GP_GET_SETTINGS        0x4003  // FC→ESP: Settings anfordern
+#define MSP2_GP_SETTINGS_REPORT     0x4004  // ESP→FC: Setting-Werte
 #define MSP2TEXT_CUSTOM_MSG_0      7
 #define CUSTOM_MSG_MAX_NUM         4   // Betaflight OSD_CUSTOM_MSG_COUNT
 

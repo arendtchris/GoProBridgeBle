@@ -63,6 +63,34 @@ static void handleMspStatus(const MspFrame& f) {
   }
 }
 
+// MSP2 GoPro Settings: SET_RESULT an FC
+static void mspSendSetResult(uint8_t settingId, uint8_t status,
+                             const uint8_t* value, uint8_t valueLen) {
+  uint8_t pl[20];
+  if (valueLen > 16) valueLen = 16;
+  pl[0] = settingId;
+  pl[1] = status;
+  pl[2] = valueLen;
+  if (value && valueLen) memcpy(&pl[3], value, valueLen);
+  msp.sendV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
+}
+
+// MSP2 GoPro Settings: REPORT (Res + FPS) an FC
+static void mspSendSettingsReport() {
+  uint8_t pl[16];
+  uint8_t n = 0;
+  pl[n++] = 2;  // count
+  // Setting 2 Resolution
+  pl[n++] = 0x02;
+  pl[n++] = 1;
+  pl[n++] = camera.getVideoResolution();
+  // Setting 3 FPS
+  pl[n++] = 0x03;
+  pl[n++] = 1;
+  pl[n++] = camera.getFramesPerSecond();
+  msp.sendV2(MSP2_GP_SETTINGS_REPORT, pl, n);
+}
+
 void onMspFrame(const MspFrame& f) {
   if (!f.valid) return;
 
@@ -79,6 +107,56 @@ void onMspFrame(const MspFrame& f) {
     uint16_t val = f.payload[MSP_RC_SHUTTER_CH * 2] |
                    (f.payload[MSP_RC_SHUTTER_CH * 2 + 1] << 8);
     camera.applyRcShutter(val);
+    return;
+  }
+
+  // ----- GoPro Settings Bridge (kein Einfluss auf 101/105) -----
+
+  // 0x4001 SET_SETTING: [id][len][value…]
+  if (f.cmd == MSP2_GP_SET_SETTING) {
+    if (f.size < 2) {
+      mspSendSetResult(0, 3, nullptr, 0);
+      return;
+    }
+    const uint8_t id  = f.payload[0];
+    const uint8_t len = f.payload[1];
+    if (len == 0 || (uint16_t)(2 + len) > f.size) {
+      mspSendSetResult(id, 3, nullptr, 0);
+      return;
+    }
+    if (!camera.isConnected()) {
+      mspSendSetResult(id, 2, nullptr, 0);
+      return;
+    }
+    uint8_t st = 2;
+    const uint8_t* val = &f.payload[2];
+    camera.setSetting(id, val, len, &st, 3000);
+    mspSendSetResult(id, st, val, len);
+    Serial.printf("[MSP] SET setting=0x%02X len=%u → status=%u\n", id, len, st);
+    return;
+  }
+
+  // 0x4003 GET_SETTINGS → query + 0x4004 REPORT
+  if (f.cmd == MSP2_GP_GET_SETTINGS) {
+    if (!camera.isConnected()) {
+      // leerer Report
+      uint8_t z = 0;
+      msp.sendV2(MSP2_GP_SETTINGS_REPORT, &z, 1);
+      return;
+    }
+    camera.querySettings();
+    // kurz warten bis Notify (settingsQueryReceived / Werte)
+    uint32_t t0 = millis();
+    while (millis() - t0 < 1500) {
+      delay(20);
+      // Werte kommen asynchron; 1.5s reichen meist
+      if (camera.getVideoResolution() != 0 || camera.getFramesPerSecond() != 0)
+        break;
+    }
+    mspSendSettingsReport();
+    Serial.printf("[MSP] GET_SETTINGS → Res=%u FPS=%u\n",
+                  camera.getVideoResolution(), camera.getFramesPerSecond());
+    return;
   }
 }
 
@@ -92,7 +170,9 @@ void updateOsdFromCamera() {
   const uint32_t remSec = camera.getRemainingVideoSeconds();
   const uint32_t encSec = camera.getEncodingDurationSeconds();
   const uint32_t sdKb = camera.getSdRemaining();  // Status 54: KB
+  const uint32_t sdCapKb = camera.getSdCapacity(); // Status 117: KB
   const uint32_t sdMb = sdKb / 1024;
+  const uint32_t sdCapMb = sdCapKb / 1024;
   const bool link = camera.isConnected();
   const int8_t rcSt = camera.getLastRcShutterState();
   const uint16_t rcVal = camera.getLastRcValue();
@@ -108,8 +188,9 @@ void updateOsdFromCamera() {
   Serial.printf("  Bat=%u%% Bars=%u\n", bat, bars);
   Serial.printf("  EncDur=%lus  RemVideo=%lus\n",
                 (unsigned long)encSec, (unsigned long)remSec);
-  Serial.printf("  SD=%lu KB (%lu MB)\n",
-                (unsigned long)sdKb, (unsigned long)sdMb);
+  Serial.printf("  SD free=%lu KB (%lu MB)  cap=%lu KB (%lu MB)\n",
+                (unsigned long)sdKb, (unsigned long)sdMb,
+                (unsigned long)sdCapKb, (unsigned long)sdCapMb);
   Serial.printf("  Res=%s (id %u)  FPS=%s (id %u)\n",
                 res, camera.getVideoResolution(),
                 fps, camera.getFramesPerSecond());
@@ -134,6 +215,8 @@ void updateOsdFromCamera() {
     snprintf(line, sizeof(line), "NoLink");
   } else if (sdMb > 0) {
     snprintf(line, sizeof(line), "SD %luMB", (unsigned long)sdMb);
+  } else if (sdCapMb > 0) {
+    snprintf(line, sizeof(line), "SDcap%luMB", (unsigned long)sdCapMb);
   } else if (rcSt == 1) {
     snprintf(line, sizeof(line), "RC%u HI", rcVal);
   } else if (rcSt == 0) {
