@@ -104,62 +104,63 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
       if (!frame.isV2) {
         // MSP v1: size is a single byte
         frame.size = b;
-        checksum = b;  // Start XOR checksum with size
+        checksum = b;
         state = HEADER_SIZE;
       } else {
-        // MSP v2: flags byte, start CRC-8 calculation
+        // MSP v2: flags, then cmd (u16 LE), then size (u16 LE)
         checksum = crc8_dvb_s2(0, b);
-        state = HEADER_SIZE;
+        state = HEADER_CMD;
       }
       break;
 
     // ----------------------------------------------------------------------
-    // Size handling
-    //   v1 → command byte follows
-    //   v2 → size is 16-bit (low byte first)
+    // v1: command byte after size
+    // v2: not used for size (v2 size is HEADER_SIZE_H path)
     // ----------------------------------------------------------------------
     case HEADER_SIZE:
       if (!frame.isV2) {
-        // MSP v1: this byte is the command ID
         frame.cmd = b;
         checksum ^= b;
         idx = 0;
-        // Skip payload state if size == 0
         state = (frame.size > 0) ? PAYLOAD : CHECKSUM;
       } else {
-        // MSP v2: low byte of size
-        frame.size = b;
-        checksum = crc8_dvb_s2(checksum, b);
-        state = HEADER_SIZE_H;
+        // should not reach for pure v2 path
+        state = IDLE;
       }
       break;
 
     // ----------------------------------------------------------------------
-    // MSP v2 only: high byte of size
-    // ----------------------------------------------------------------------
-    case HEADER_SIZE_H:
-      frame.size |= (uint16_t)b << 8;
-      checksum = crc8_dvb_s2(checksum, b);
-      state = HEADER_CMD;
-      break;
-
-    // ----------------------------------------------------------------------
-    // MSP v2 only: low byte of command ID
+    // MSP v2: cmd low / cmd high / size low / size high
     // ----------------------------------------------------------------------
     case HEADER_CMD:
+      // cmd low
       frame.cmd = b;
       checksum = crc8_dvb_s2(checksum, b);
       state = HEADER_CMD_H;
       break;
 
-    // ----------------------------------------------------------------------
-    // MSP v2 only: high byte of command ID
-    // ----------------------------------------------------------------------
     case HEADER_CMD_H:
+      // cmd high
       frame.cmd |= (uint16_t)b << 8;
       checksum = crc8_dvb_s2(checksum, b);
-      idx = 0;
-      state = (frame.size > 0) ? PAYLOAD : CHECKSUM;
+      state = HEADER_SIZE_H;  // next byte = size low
+      idx = 0;                // 0 = expect size low
+      break;
+
+    case HEADER_SIZE_H:
+      if (idx == 0) {
+        // size low
+        frame.size = b;
+        checksum = crc8_dvb_s2(checksum, b);
+        idx = 1;
+        // stay in HEADER_SIZE_H for size high
+      } else {
+        // size high
+        frame.size |= (uint16_t)b << 8;
+        checksum = crc8_dvb_s2(checksum, b);
+        idx = 0;
+        state = (frame.size > 0) ? PAYLOAD : CHECKSUM;
+      }
       break;
 
     // ----------------------------------------------------------------------
@@ -317,13 +318,20 @@ void MSP::sendV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
 void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   if (!port) return;
 
+  // MSP v2: $ X < flags cmdL cmdH sizeL sizeH payload crc8
   uint8_t checksum = 0;
 
   port->write('$');
   port->write('X');
   port->write('<');       // Direction: request to FC
-  port->write(0);         // flags (normally 0)
-  checksum = crc8(0, 0);  // Start CRC with flags
+  port->write(0);         // flags
+  checksum = crc8(0, 0);
+
+  // Command (little-endian) – vor der Size!
+  port->write(cmd & 0xFF);
+  checksum = crc8(checksum, cmd & 0xFF);
+  port->write(cmd >> 8);
+  checksum = crc8(checksum, cmd >> 8);
 
   // Size (little-endian)
   port->write(size & 0xFF);
@@ -331,13 +339,6 @@ void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   port->write(size >> 8);
   checksum = crc8(checksum, size >> 8);
 
-  // Command (little-endian)
-  port->write(cmd & 0xFF);
-  checksum = crc8(checksum, cmd & 0xFF);
-  port->write(cmd >> 8);
-  checksum = crc8(checksum, cmd >> 8);
-
-  // Payload
   for (uint16_t i = 0; i < size; i++) {
     port->write(payload[i]);
     checksum = crc8(checksum, payload[i]);
@@ -358,14 +359,17 @@ void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
 void MSP::sendCustomOsd(uint8_t index, const char* text) {
   if (index >= CUSTOM_MSG_MAX_NUM || !text) return;
 
-  uint8_t payload[17];
+  // Betaflight MSP2_SET_TEXT:
+  //   [type][length][chars…]  type = MSP2TEXT_CUSTOM_MSG_0 + index
+  uint8_t payload[18];
   uint8_t len = strlen(text);
-  if (len > 16) len = 16;  // Hard limit of Betaflight
+  if (len > 16) len = 16;
 
   payload[0] = MSP2TEXT_CUSTOM_MSG_0 + index;
-  memcpy(&payload[1], text, len);
+  payload[1] = len;
+  memcpy(&payload[2], text, len);
 
-  sendV2(MSP2_SET_TEXT, payload, len + 1);
+  sendV2(MSP2_SET_TEXT, payload, (uint16_t)(len + 2));
 }
 
 /**

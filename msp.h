@@ -8,7 +8,7 @@
  * msp.h – Betaflight/iNav MSP v1 + v2
  *
  * MspParser: non-blocking Byte-Parser
- * MSP: UART-IO, Custom-OSD (MSP2_SET_TEXT), Frame-Callback
+ * MSP: UART-IO, Custom-OSD (MSP2_SET_TEXT: type, len, text), Frame-Callback
  */
 
 // ---------------------------------------------------------------------------
@@ -26,7 +26,7 @@
 
 #define MSP2_SET_TEXT              0x3007
 #define MSP2TEXT_CUSTOM_MSG_0      7
-#define CUSTOM_MSG_MAX_NUM         8
+#define CUSTOM_MSG_MAX_NUM         4   // Betaflight OSD_CUSTOM_MSG_COUNT
 
 // ---------------------------------------------------------------------------
 // Frame
