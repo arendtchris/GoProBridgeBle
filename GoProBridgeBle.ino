@@ -163,67 +163,78 @@ void onMspFrame(const MspFrame& f) {
 void updateOsdFromCamera() {
   char line[20];
 
+  const bool link = camera.isConnected();
   const bool enc = camera.isEncoding();
   const uint8_t bat = camera.getBatteryPercent();
-  const uint8_t bars = camera.getBatteryBars();
-  const bool busy = camera.isSystemBusy();
   const uint32_t remSec = camera.getRemainingVideoSeconds();
   const uint32_t encSec = camera.getEncodingDurationSeconds();
-  const uint32_t sdKb = camera.getSdRemaining();  // Status 54: KB
-  const uint32_t sdCapKb = camera.getSdCapacity(); // Status 117: KB
-  const uint32_t sdMb = sdKb / 1024;
-  const uint32_t sdCapMb = sdCapKb / 1024;
-  const bool link = camera.isConnected();
-  const int8_t rcSt = camera.getLastRcShutterState();
-  const uint16_t rcVal = camera.getLastRcValue();
   const char* res = camera.videoResolutionLabel();
   const char* fps = camera.framesPerSecondLabel();
 
-  // Serial: alle Werte (Test)
-  Serial.println(F("--- OSD/Status ---"));
-  Serial.printf("  Link=%s Enc=%s Busy=%s\n",
-                link ? "ja" : "nein",
-                enc ? "ON" : "OFF",
-                busy ? "ja" : "nein");
-  Serial.printf("  Bat=%u%% Bars=%u\n", bat, bars);
-  Serial.printf("  EncDur=%lus  RemVideo=%lus\n",
-                (unsigned long)encSec, (unsigned long)remSec);
-  Serial.printf("  SD free=%lu KB (%lu MB)  cap=%lu KB (%lu MB)\n",
-                (unsigned long)sdKb, (unsigned long)sdMb,
-                (unsigned long)sdCapKb, (unsigned long)sdCapMb);
-  Serial.printf("  Res=%s (id %u)  FPS=%s (id %u)\n",
-                res, camera.getVideoResolution(),
-                fps, camera.getFramesPerSecond());
-  Serial.printf("  RC state=%d val=%u\n", (int)rcSt, rcVal);
+  // --- Serial (Debug) ---
+  Serial.println(F("--- OSD ---"));
+  Serial.printf("  %s | Bat %u%% | Rem %lus | %s %sfps | %s\n",
+                enc ? "REC" : (link ? "IDLE" : "NoLink"),
+                bat, (unsigned long)remSec, res, fps,
+                camera.getModelName().c_str());
 
-  // OSD Custom Msg 0…3
-  if (enc) {
+  // ============================================================
+  // CAMLINK-ähnliches 4-Zeilen-Format (Custom Msg 0…3)
+  //   REC 3:23
+  //   85% 1H50M
+  //   5.3K 25
+  //   GP11
+  // ============================================================
+
+  // Zeile 0: REC mm:ss | IDLE | NoLink
+  if (!link) {
+    snprintf(line, sizeof(line), "NoLink");
+  } else if (enc) {
     uint32_t mm = encSec / 60, ss = encSec % 60;
-    snprintf(line, sizeof(line), "REC %02lu:%02lu", (unsigned long)mm, (unsigned long)ss);
+    snprintf(line, sizeof(line), "REC %lu:%02lu",
+             (unsigned long)mm, (unsigned long)ss);
   } else {
     snprintf(line, sizeof(line), "REC OFF");
   }
   msp.sendCustomOsd(0, line);
 
-  snprintf(line, sizeof(line), "Bat%u%% B%u", bat, bars);
+  // Zeile 1: 85% 1H50M  (Akku + Rest-Aufnahmezeit)
+  if (!link) {
+    snprintf(line, sizeof(line), "--%% --");
+  } else {
+    uint32_t h = remSec / 3600;
+    uint32_t m = (remSec % 3600) / 60;
+    if (remSec == 0) {
+      snprintf(line, sizeof(line), "%u%% --", bat);
+    } else if (h > 0) {
+      snprintf(line, sizeof(line), "%u%% %luH%02luM",
+               bat, (unsigned long)h, (unsigned long)m);
+    } else {
+      snprintf(line, sizeof(line), "%u%% %luM",
+               bat, (unsigned long)m);
+    }
+  }
   msp.sendCustomOsd(1, line);
 
-  snprintf(line, sizeof(line), "%s/%sfps", res, fps);
+  // Zeile 2: 5.3K 25  (Resolution + FPS)
+  if (!link || (res[0] == '?' && fps[0] == '?')) {
+    snprintf(line, sizeof(line), "-- --");
+  } else {
+    snprintf(line, sizeof(line), "%s %s", res, fps);
+  }
   msp.sendCustomOsd(2, line);
 
+  // Zeile 3: kurzer Modellname (z.B. GP11 / HERO11)
   if (!link) {
-    snprintf(line, sizeof(line), "NoLink");
-  } else if (sdMb > 0) {
-    snprintf(line, sizeof(line), "SD %luMB", (unsigned long)sdMb);
-  } else if (sdCapMb > 0) {
-    snprintf(line, sizeof(line), "SDcap%luMB", (unsigned long)sdCapMb);
-  } else if (rcSt == 1) {
-    snprintf(line, sizeof(line), "RC%u HI", rcVal);
-  } else if (rcSt == 0) {
-    snprintf(line, sizeof(line), "RC%u LO", rcVal);
+    snprintf(line, sizeof(line), "----");
   } else {
-    uint32_t mm = remSec / 60, ss = remSec % 60;
-    snprintf(line, sizeof(line), "Rem %02lu:%02lu", (unsigned long)mm, (unsigned long)ss);
+    const std::string& mod = camera.getModelName();
+    if (mod.empty()) {
+      snprintf(line, sizeof(line), "GoPro");
+    } else {
+      // "Hero 11 Black" / "GoPro 1864" → möglichst kurz
+      snprintf(line, sizeof(line), "%.15s", mod.c_str());
+    }
   }
   msp.sendCustomOsd(3, line);
 }

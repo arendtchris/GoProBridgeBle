@@ -240,6 +240,21 @@ void Camera::handleCommandResponse(uint8_t* data, size_t length) {
   }
 }
 
+
+void Camera::handleSettingResponse(uint8_t* data, size_t length) {
+  // GP-0075 Settings Response – Legacy [len][settingId][status][…]
+  if (!data || length < 3) return;
+  lastSettingId     = data[1];
+  lastSettingStatus = data[2];
+  settingResponseReceived = true;
+  if (debugEnabled) {
+    Serial.printf("→ Setting Response: ID=0x%02X Status=0x%02X (%s)\n",
+                  lastSettingId,
+                  lastSettingStatus,
+                  lastSettingStatus == 0x00 ? "SUCCESS" : "ERROR");
+  }
+}
+
 // ============================================================
 //  Camera Implementierung
 // ============================================================
