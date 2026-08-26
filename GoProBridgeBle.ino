@@ -19,6 +19,7 @@
  */
 
 #include "config.h"
+#include <Preferences.h>
 #include "msp.h"
 #include "Camera.h"
 #include "CommandParser.h"
@@ -35,6 +36,27 @@ CommandParser parser;
 WebTerminal web;
 
 static bool droneArmed = false;
+
+// RC → Shutter Kanal (0-basiert), Default aus config.h, persistent in NVS
+static uint8_t rcShutterChannel = MSP_RC_SHUTTER_CH;
+static Preferences rcPrefs;
+
+static void loadRcShutterChannel() {
+  if (rcPrefs.begin("goprobridge", true)) {
+    rcShutterChannel = rcPrefs.getUChar("rc_ch", MSP_RC_SHUTTER_CH);
+    rcPrefs.end();
+  }
+  if (rcShutterChannel > 15) rcShutterChannel = MSP_RC_SHUTTER_CH;
+}
+
+static void saveRcShutterChannel(uint8_t ch) {
+  rcShutterChannel = ch;
+  if (rcPrefs.begin("goprobridge", false)) {
+    rcPrefs.putUChar("rc_ch", ch);
+    rcPrefs.end();
+  }
+}
+
 
 // MSP_STATUS (101): flightModeFlags Bit0 = ARMED (Betaflight)
 static void handleMspStatus(const MspFrame& f) {
@@ -100,12 +122,12 @@ void onMspFrame(const MspFrame& f) {
     return;
   }
 
-  // MSP_RC → Camera Shutter
+  // MSP_RC → Camera Shutter (Kanal konfigurierbar: rcShutterChannel)
   if (f.cmd == 105 && f.size >= 2) {
     uint8_t channels = f.size / 2;
-    if (MSP_RC_SHUTTER_CH >= channels) return;
-    uint16_t val = f.payload[MSP_RC_SHUTTER_CH * 2] |
-                   (f.payload[MSP_RC_SHUTTER_CH * 2 + 1] << 8);
+    if (rcShutterChannel >= channels) return;
+    uint16_t val = f.payload[rcShutterChannel * 2] |
+                   (f.payload[rcShutterChannel * 2 + 1] << 8);
     camera.applyRcShutter(val);
     return;
   }
@@ -171,24 +193,24 @@ void updateOsdFromCamera() {
   const char* res = camera.videoResolutionLabel();
   const char* fps = camera.framesPerSecondLabel();
 
-  // --- Serial (Debug) ---
+  auto toUpper = [](char* s) {
+    for (; *s; ++s) {
+      if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 'a' + 'A');
+    }
+  };
+
+  // Hilfsfunktion: gleiche Zeile → Serial + Custom OSD
+  auto sendLine = [&](uint8_t idx, char* text) {
+    toUpper(text);
+    Serial.printf("  MSG%u: %s\n", idx, text);
+    msp.sendCustomOsd(idx, text);
+  };
+
   Serial.println(F("--- OSD ---"));
-  Serial.printf("  %s | Bat %u%% | Rem %lus | %s %sfps | %s\n",
-                enc ? "REC" : (link ? "IDLE" : "NoLink"),
-                bat, (unsigned long)remSec, res, fps,
-                camera.getModelName().c_str());
 
-  // ============================================================
-  // CAMLINK-ähnliches 4-Zeilen-Format (Custom Msg 0…3)
-  //   REC 3:23
-  //   85% 1H50M
-  //   5.3K 25
-  //   GP11
-  // ============================================================
-
-  // Zeile 0: REC mm:ss | IDLE | NoLink
+  // Zeile 0: REC mm:ss | REC OFF | NOLINK
   if (!link) {
-    snprintf(line, sizeof(line), "NoLink");
+    snprintf(line, sizeof(line), "NOLINK");
   } else if (enc) {
     uint32_t mm = encSec / 60, ss = encSec % 60;
     snprintf(line, sizeof(line), "REC %lu:%02lu",
@@ -196,9 +218,9 @@ void updateOsdFromCamera() {
   } else {
     snprintf(line, sizeof(line), "REC OFF");
   }
-  msp.sendCustomOsd(0, line);
+  sendLine(0, line);
 
-  // Zeile 1: 85% 1H50M  (Akku + Rest-Aufnahmezeit)
+  // Zeile 1: 85% 1H50M
   if (!link) {
     snprintf(line, sizeof(line), "--%% --");
   } else {
@@ -214,29 +236,36 @@ void updateOsdFromCamera() {
                bat, (unsigned long)m);
     }
   }
-  msp.sendCustomOsd(1, line);
+  sendLine(1, line);
 
-  // Zeile 2: 5.3K 25  (Resolution + FPS)
+  // Zeile 2: 5.3K 25
   if (!link || (res[0] == '?' && fps[0] == '?')) {
     snprintf(line, sizeof(line), "-- --");
   } else {
     snprintf(line, sizeof(line), "%s %s", res, fps);
   }
-  msp.sendCustomOsd(2, line);
+  sendLine(2, line);
 
-  // Zeile 3: kurzer Modellname (z.B. GP11 / HERO11)
+  // Zeile 3: Modell max. 6 Zeichen, GROSS
   if (!link) {
-    snprintf(line, sizeof(line), "----");
+    snprintf(line, sizeof(line), "------");
   } else {
     const std::string& mod = camera.getModelName();
     if (mod.empty()) {
-      snprintf(line, sizeof(line), "GoPro");
+      snprintf(line, sizeof(line), "GOPRO");
     } else {
-      // "Hero 11 Black" / "GoPro 1864" → möglichst kurz
-      snprintf(line, sizeof(line), "%.15s", mod.c_str());
+      char tmp[32];
+      size_t j = 0;
+      for (size_t i = 0; i < mod.size() && j < 6; ++i) {
+        char c = mod[i];
+        if (c == ' ') continue;
+        tmp[j++] = c;
+      }
+      tmp[j] = '\0';
+      snprintf(line, sizeof(line), "%s", tmp);
     }
   }
-  msp.sendCustomOsd(3, line);
+  sendLine(3, line);
 }
 
 // USB-Serial: alle JSON-Befehle
@@ -345,6 +374,26 @@ void handleBleConfigCommand(const String& cmd) {
     AppLog::println(ok ? "Shutter OFF OK" : "Shutter OFF FAILED");
     return;
   }
+
+  // AUX / RC-Kanal für Recording (0-basiert: 4=AUX1, 5=AUX2, …)
+  if (c.equalsIgnoreCase("aux") || c.equalsIgnoreCase("channel")) {
+    AppLog::printf("RC Shutter-Kanal: %u  (0=Roll … 4=AUX1, 5=AUX2)\n",
+                   (unsigned)rcShutterChannel);
+    AppLog::println("Setzen: aux <n>   z.B. aux 5");
+    return;
+  }
+  if (c.startsWith("aux ") || c.startsWith("AUX ") ||
+      c.startsWith("channel ") || c.startsWith("CHANNEL ")) {
+    int sp = c.indexOf(' ');
+    int n = c.substring(sp + 1).toInt();
+    if (n < 0 || n > 15) {
+      AppLog::println("Kanal 0…15 erwartet");
+      return;
+    }
+    saveRcShutterChannel((uint8_t)n);
+    AppLog::printf("RC Shutter-Kanal jetzt: %u (gespeichert)\n", (unsigned)rcShutterChannel);
+    return;
+  }
   if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?")) {
     AppLog::println("Web-Befehle:");
     AppLog::println("  rec | start | 1  Aufnahme START");
@@ -354,6 +403,7 @@ void handleBleConfigCommand(const String& cmd) {
     AppLog::println("  reconnect | 8    Neu verbinden");
     AppLog::println("  channels | 9     Characteristics");
     AppLog::println("  scan             Scan + Connect");
+    AppLog::println("  aux | aux <n>    RC-Kanal anzeigen/setzen");
     AppLog::println("  status | 2       Status (Akku/Rec)");
     AppLog::println("  hw | info | 10   Hardware-Info");
     AppLog::println("  help             Diese Hilfe");
@@ -378,6 +428,7 @@ void handleBleConfigCommand(const String& cmd) {
 void setup() {
   Serial.begin(115200);
   delay(300);
+  loadRcShutterChannel();
 
   Serial.println();
   Serial.println("========================================");
@@ -407,7 +458,7 @@ void setup() {
   }
 
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",
-                MSP_RC_SHUTTER_CH, MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
+                rcShutterChannel, MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
   Serial.println("\nUSB-Serial: alle JSON-Befehle");
   Serial.println("Web-Terminal: nur BLE-Config (bonds, clear, reconnect, scan, help)");
   Serial.print("Web URL: http://");

@@ -41,8 +41,10 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
   button.rec:hover{background:#f85149}
   button.stop{background:#6e7681}
   button.stop:hover{background:#8b949e}
+  button.ble{background:#1f6feb}
+  button.ble:hover{background:#388bfd}
   .status{font-size:12px;opacity:.7}
-  .recbar{display:flex;gap:8px}
+  .recbar{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -51,6 +53,8 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
   <div class="recbar">
     <button type="button" class="rec" id="btnRec">● REC</button>
     <button type="button" class="stop" id="btnStop">■ STOP</button>
+    <button type="button" class="ble" id="btnScan">Scan</button>
+    <button type="button" class="ble" id="btnReconnect">Reconnect</button>
   </div>
   <div class="status" id="st">Connecting…</div>
 </header>
@@ -86,6 +90,8 @@ document.getElementById('f').onsubmit=(e)=>{
 };
 document.getElementById('btnRec').onclick=()=>send('rec');
 document.getElementById('btnStop').onclick=()=>send('stop');
+document.getElementById('btnScan').onclick=()=>send('scan');
+document.getElementById('btnReconnect').onclick=()=>send('reconnect');
 connect();
 </script>
 </body>
