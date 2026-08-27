@@ -18,6 +18,9 @@
  *   (default-Partition ist zu klein für NimBLE + WebServer)
  */
 
+#include <Arduino.h>
+#include <iterator>
+
 #include "config.h"
 #include <Preferences.h>
 #include "msp.h"
@@ -25,6 +28,8 @@
 #include "CommandParser.h"
 #include "WebTerminal.h"
 #include "AppLog.h"
+#include "esp_system.h"
+
 
 // Runtime-Debug: true = BLE Notify/HEX + MSP Raw (kein #define)
 bool appDebug = false;
@@ -36,10 +41,36 @@ CommandParser parser;
 WebTerminal web;
 
 static bool droneArmed = false;
+bool isLicensed = false;
 
 // RC → Shutter Kanal (0-basiert), Default aus config.h, persistent in NVS
 static uint8_t rcShutterChannel = MSP_RC_SHUTTER_CH;
 static Preferences rcPrefs;
+
+
+
+static const uint64_t LICENSED_DEVICES[] = {
+  0x7850D0AD4F7C
+};
+
+static bool isDeviceLicensed() {
+  const uint64_t chipId = ESP.getEfuseMac();
+
+  for (size_t i = 0; i < std::size(LICENSED_DEVICES); i++) {
+    if (chipId == LICENSED_DEVICES[i]) {
+      return true;
+    }
+  }
+
+  Serial.printf("Serial number: 0x%012llX   is not valid you need a licence\n", chipId);
+
+  return false;
+}
+
+
+void printHex(uint64_t value) {
+  Serial.printf("0x%012llX\n", value);
+}
 
 static void loadRcShutterChannel() {
   if (rcPrefs.begin("goprobridge", true)) {
@@ -48,6 +79,7 @@ static void loadRcShutterChannel() {
   }
   if (rcShutterChannel > 15) rcShutterChannel = MSP_RC_SHUTTER_CH;
 }
+
 
 static void saveRcShutterChannel(uint8_t ch) {
   rcShutterChannel = ch;
@@ -58,6 +90,12 @@ static void saveRcShutterChannel(uint8_t ch) {
 }
 
 
+
+
+
+
+
+
 // MSP_STATUS (101): flightModeFlags Bit0 = ARMED (Betaflight)
 static void handleMspStatus(const MspFrame& f) {
   if (f.size < 7) return;
@@ -66,10 +104,7 @@ static void handleMspStatus(const MspFrame& f) {
   // BF: ab Offset 6 oft uint32 flags; mindestens 1 Byte flags
   uint32_t flags = f.payload[6];
   if (f.size >= 10) {
-    flags = (uint32_t)f.payload[6] |
-            ((uint32_t)f.payload[7] << 8) |
-            ((uint32_t)f.payload[8] << 16) |
-            ((uint32_t)f.payload[9] << 24);
+    flags = (uint32_t)f.payload[6] | ((uint32_t)f.payload[7] << 8) | ((uint32_t)f.payload[8] << 16) | ((uint32_t)f.payload[9] << 24);
   }
 
   bool armed = (flags & 0x01) != 0;
@@ -126,8 +161,7 @@ void onMspFrame(const MspFrame& f) {
   if (f.cmd == 105 && f.size >= 2) {
     uint8_t channels = f.size / 2;
     if (rcShutterChannel >= channels) return;
-    uint16_t val = f.payload[rcShutterChannel * 2] |
-                   (f.payload[rcShutterChannel * 2 + 1] << 8);
+    uint16_t val = f.payload[rcShutterChannel * 2] | (f.payload[rcShutterChannel * 2 + 1] << 8);
     camera.applyRcShutter(val);
     return;
   }
@@ -140,7 +174,7 @@ void onMspFrame(const MspFrame& f) {
       mspSendSetResult(0, 3, nullptr, 0);
       return;
     }
-    const uint8_t id  = f.payload[0];
+    const uint8_t id = f.payload[0];
     const uint8_t len = f.payload[1];
     if (len == 0 || (uint16_t)(2 + len) > f.size) {
       mspSendSetResult(id, 3, nullptr, 0);
@@ -343,8 +377,7 @@ void handleBleConfigCommand(const String& cmd) {
     }
     return;
   }
-  if (c.equalsIgnoreCase("hw") || c.equalsIgnoreCase("info") ||
-      c.equalsIgnoreCase("10") || c.equalsIgnoreCase("hardware")) {
+  if (c.equalsIgnoreCase("hw") || c.equalsIgnoreCase("info") || c.equalsIgnoreCase("10") || c.equalsIgnoreCase("hardware")) {
     if (!camera.isConnected()) {
       AppLog::println("Nicht verbunden");
       return;
@@ -353,8 +386,7 @@ void handleBleConfigCommand(const String& cmd) {
     return;
   }
   // Aufnahme Start / Stop
-  if (c.equalsIgnoreCase("rec") || c.equalsIgnoreCase("record") ||
-      c.equalsIgnoreCase("start") || c.equalsIgnoreCase("1")) {
+  if (c.equalsIgnoreCase("rec") || c.equalsIgnoreCase("record") || c.equalsIgnoreCase("start") || c.equalsIgnoreCase("1")) {
     if (!camera.isConnected()) {
       AppLog::println("Nicht verbunden – kein REC");
       return;
@@ -382,8 +414,7 @@ void handleBleConfigCommand(const String& cmd) {
     AppLog::println("Setzen: aux <n>   z.B. aux 5");
     return;
   }
-  if (c.startsWith("aux ") || c.startsWith("AUX ") ||
-      c.startsWith("channel ") || c.startsWith("CHANNEL ")) {
+  if (c.startsWith("aux ") || c.startsWith("AUX ") || c.startsWith("channel ") || c.startsWith("CHANNEL ")) {
     int sp = c.indexOf(' ');
     int n = c.substring(sp + 1).toInt();
     if (n < 0 || n > 15) {
@@ -435,6 +466,13 @@ void setup() {
   Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
   Serial.println("========================================");
 
+
+  isLicensed = isDeviceLicensed();
+
+  if (!isLicensed) {
+    return;
+  }
+
   // Web nur BLE-Config
   web.begin();
   web.onMessage(handleBleConfigCommand);
@@ -466,6 +504,12 @@ void setup() {
 }
 
 void loop() {
+
+
+  if (!isLicensed) {
+    return;
+  }
+
   msp.update();
   camera.update();
   web.update();
