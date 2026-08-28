@@ -215,10 +215,7 @@ void onMspFrame(const MspFrame& f) {
 }
 
 void updateOsdFromCamera() {
-  Serial.println(F("--- OSD ---"));
-
   if (!bridge.isConnected()) {
-    Serial.println(F("  MSG0: OFFLINE"));
     msp.sendCustomOsd(0, "OFFLINE");
     return;
   }
@@ -226,21 +223,18 @@ void updateOsdFromCamera() {
   char line[32];
 
   bridge.camera().getCustomOsdMsg1(line, sizeof(line));
-  Serial.printf("  MSG0: %s\n", line);
   msp.sendCustomOsd(0, line);
 
   bridge.camera().getCustomOsdMsg2(line, sizeof(line));
-  Serial.printf("  MSG1: %s\n", line);
   msp.sendCustomOsd(1, line);
 
   bridge.camera().getCustomOsdMsg3(line, sizeof(line));
-  Serial.printf("  MSG2: %s\n", line);
   msp.sendCustomOsd(2, line);
 
   bridge.camera().getCustomOsdMsg4(line, sizeof(line));
-  Serial.printf("  MSG3: %s\n", line);
   msp.sendCustomOsd(3, line);
 }
+
 
 
 
@@ -359,7 +353,25 @@ void handleUserCommand(const String& cmd) {
     AppLog::printf("RC Shutter-Kanal jetzt: %u (gespeichert)\n", (unsigned)rcShutterChannel);
     return;
   }
+  if (c.equalsIgnoreCase("osd")) {
+    AppLog::println("--- OSD ---");
+    if (!bridge.isConnected()) {
+      AppLog::println("  MSG1: OFFLINE");
+      return;
+    }
+    char line[32];
+    bridge.camera().getCustomOsdMsg1(line, sizeof(line));
+    AppLog::printf("  MSG1: %s\n", line);
+    bridge.camera().getCustomOsdMsg2(line, sizeof(line));
+    AppLog::printf("  MSG2: %s\n", line);
+    bridge.camera().getCustomOsdMsg3(line, sizeof(line));
+    AppLog::printf("  MSG3: %s\n", line);
+    bridge.camera().getCustomOsdMsg4(line, sizeof(line));
+    AppLog::printf("  MSG4: %s\n", line);
+    return;
+  }
   if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?")) {
+
     AppLog::println("Befehle (Serial = Web):");
     AppLog::println("  rec | start | 1  Aufnahme START");
     AppLog::println("  stop | 0         Aufnahme STOP");
@@ -371,6 +383,7 @@ void handleUserCommand(const String& cmd) {
     AppLog::println("  aux | aux <n>    RC-Kanal anzeigen/setzen");
     AppLog::println("  status | 2       Status (Akku/Rec)");
     AppLog::println("  hw | info | 10   Hardware-Info");
+    AppLog::println("  osd              OSD-Zeilen anzeigen");
     AppLog::println("  help             Diese Hilfe");
     return;
   }
