@@ -8,7 +8,7 @@
  *   Camera        – BLE Client, Shutter, Status, Hardware-Info
  *   MSP           – UART MSP v1/v2, Custom OSD
  *   WebTerminal   – SoftAP, nur BLE-Config (bei Armed aus)
- *   CommandParser – JSON über USB-Serial
+ *   User-Commands: Text Serial = Web
  *   AppLog        – Serial + optional Web-Spiegel
  *
  * Libraries: NimBLE-Arduino, AsyncTCP, ESPAsyncWebServer, ArduinoJson
@@ -24,8 +24,7 @@
 #include "config.h"
 #include <Preferences.h>
 #include "msp.h"
-#include "Camera.h"
-#include "CommandParser.h"
+#include "Esp32CamBridge.h"
 #include "WebTerminal.h"
 #include "AppLog.h"
 #include "esp_system.h"
@@ -36,8 +35,7 @@ bool appDebug = false;
 
 HardwareSerial MSPSerial(1);  // UART1
 MSP msp;
-Camera camera;
-CommandParser parser;
+Esp32CamBridge bridge;
 WebTerminal web;
 
 static bool droneArmed = false;
@@ -140,11 +138,11 @@ static void mspSendSettingsReport() {
   // Setting 2 Resolution
   pl[n++] = 0x02;
   pl[n++] = 1;
-  pl[n++] = camera.getVideoResolution();
+  pl[n++] = bridge.camera().getVideoResolution();
   // Setting 3 FPS
   pl[n++] = 0x03;
   pl[n++] = 1;
-  pl[n++] = camera.getFramesPerSecond();
+  pl[n++] = bridge.camera().getFramesPerSecond();
   msp.sendV2(MSP2_GP_SETTINGS_REPORT, pl, n);
 }
 
@@ -162,7 +160,7 @@ void onMspFrame(const MspFrame& f) {
     uint8_t channels = f.size / 2;
     if (rcShutterChannel >= channels) return;
     uint16_t val = f.payload[rcShutterChannel * 2] | (f.payload[rcShutterChannel * 2 + 1] << 8);
-    camera.applyRcShutter(val);
+    bridge.applyRcShutter(val);
     return;
   }
 
@@ -180,13 +178,13 @@ void onMspFrame(const MspFrame& f) {
       mspSendSetResult(id, 3, nullptr, 0);
       return;
     }
-    if (!camera.isConnected()) {
+    if (!bridge.isConnected()) {
       mspSendSetResult(id, 2, nullptr, 0);
       return;
     }
     uint8_t st = 2;
     const uint8_t* val = &f.payload[2];
-    camera.setSetting(id, val, len, &st, 3000);
+    bridge.setSetting(id, val, len, &st, 3000);
     mspSendSetResult(id, st, val, len);
     Serial.printf("[MSP] SET setting=0x%02X len=%u → status=%u\n", id, len, st);
     return;
@@ -194,157 +192,93 @@ void onMspFrame(const MspFrame& f) {
 
   // 0x4003 GET_SETTINGS → query + 0x4004 REPORT
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
-    if (!camera.isConnected()) {
+    if (!bridge.isConnected()) {
       // leerer Report
       uint8_t z = 0;
       msp.sendV2(MSP2_GP_SETTINGS_REPORT, &z, 1);
       return;
     }
-    camera.querySettings();
+    bridge.querySettings();
     // kurz warten bis Notify (settingsQueryReceived / Werte)
     uint32_t t0 = millis();
     while (millis() - t0 < 1500) {
       delay(20);
       // Werte kommen asynchron; 1.5s reichen meist
-      if (camera.getVideoResolution() != 0 || camera.getFramesPerSecond() != 0)
+      if (bridge.camera().getVideoResolution() != 0 || bridge.camera().getFramesPerSecond() != 0)
         break;
     }
     mspSendSettingsReport();
     Serial.printf("[MSP] GET_SETTINGS → Res=%u FPS=%u\n",
-                  camera.getVideoResolution(), camera.getFramesPerSecond());
+                  bridge.camera().getVideoResolution(), bridge.camera().getFramesPerSecond());
     return;
   }
 }
 
 void updateOsdFromCamera() {
-  char line[20];
-
-  const bool link = camera.isConnected();
-  const bool enc = camera.isEncoding();
-  const uint8_t bat = camera.getBatteryPercent();
-  const uint32_t remSec = camera.getRemainingVideoSeconds();
-  const uint32_t encSec = camera.getEncodingDurationSeconds();
-  const char* res = camera.videoResolutionLabel();
-  const char* fps = camera.framesPerSecondLabel();
-
-  auto toUpper = [](char* s) {
-    for (; *s; ++s) {
-      if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 'a' + 'A');
-    }
-  };
-
-  // Hilfsfunktion: gleiche Zeile → Serial + Custom OSD
-  auto sendLine = [&](uint8_t idx, char* text) {
-    toUpper(text);
-    Serial.printf("  MSG%u: %s\n", idx, text);
-    msp.sendCustomOsd(idx, text);
-  };
-
   Serial.println(F("--- OSD ---"));
 
-  // Zeile 0: REC mm:ss | REC OFF | NOLINK
-  if (!link) {
-    snprintf(line, sizeof(line), "NOLINK");
-  } else if (enc) {
-    uint32_t mm = encSec / 60, ss = encSec % 60;
-    snprintf(line, sizeof(line), "REC %lu:%02lu",
-             (unsigned long)mm, (unsigned long)ss);
-  } else {
-    snprintf(line, sizeof(line), "REC OFF");
+  if (!bridge.isConnected()) {
+    Serial.println(F("  MSG0: OFFLINE"));
+    msp.sendCustomOsd(0, "OFFLINE");
+    return;
   }
-  sendLine(0, line);
 
-  // Zeile 1: 85% 1H50M
-  if (!link) {
-    snprintf(line, sizeof(line), "--%% --");
-  } else {
-    uint32_t h = remSec / 3600;
-    uint32_t m = (remSec % 3600) / 60;
-    if (remSec == 0) {
-      snprintf(line, sizeof(line), "%u%% --", bat);
-    } else if (h > 0) {
-      snprintf(line, sizeof(line), "%u%% %luH%02luM",
-               bat, (unsigned long)h, (unsigned long)m);
-    } else {
-      snprintf(line, sizeof(line), "%u%% %luM",
-               bat, (unsigned long)m);
-    }
-  }
-  sendLine(1, line);
+  char line[32];
 
-  // Zeile 2: 5.3K 25
-  if (!link || (res[0] == '?' && fps[0] == '?')) {
-    snprintf(line, sizeof(line), "-- --");
-  } else {
-    snprintf(line, sizeof(line), "%s %s", res, fps);
-  }
-  sendLine(2, line);
+  bridge.camera().getCustomOsdMsg1(line, sizeof(line));
+  Serial.printf("  MSG0: %s\n", line);
+  msp.sendCustomOsd(0, line);
 
-  // Zeile 3: Modell max. 6 Zeichen, GROSS
-  if (!link) {
-    snprintf(line, sizeof(line), "------");
-  } else {
-    const std::string& mod = camera.getModelName();
-    if (mod.empty()) {
-      snprintf(line, sizeof(line), "GOPRO");
-    } else {
-      char tmp[32];
-      size_t j = 0;
-      for (size_t i = 0; i < mod.size() && j < 6; ++i) {
-        char c = mod[i];
-        if (c == ' ') continue;
-        tmp[j++] = c;
-      }
-      tmp[j] = '\0';
-      snprintf(line, sizeof(line), "%s", tmp);
-    }
-  }
-  sendLine(3, line);
+  bridge.camera().getCustomOsdMsg2(line, sizeof(line));
+  Serial.printf("  MSG1: %s\n", line);
+  msp.sendCustomOsd(1, line);
+
+  bridge.camera().getCustomOsdMsg3(line, sizeof(line));
+  Serial.printf("  MSG2: %s\n", line);
+  msp.sendCustomOsd(2, line);
+
+  bridge.camera().getCustomOsdMsg4(line, sizeof(line));
+  Serial.printf("  MSG3: %s\n", line);
+  msp.sendCustomOsd(3, line);
 }
 
-// USB-Serial: alle JSON-Befehle
-void handleSerialCommand(const String& cmd) {
+
+
+
+// Serial + Web: gleiche Text-Befehle
+void handleUserCommand(const String& cmd) {
   String c = cmd;
   c.trim();
   if (c.length() == 0) return;
+
   Serial.print("> ");
   Serial.println(c);
-  parser.handle(camera, msp, c);
-}
 
-// Web: nur BLE-Konfiguration (Bonds / Connect / Channels)
-void handleBleConfigCommand(const String& cmd) {
-  String c = cmd;
-  c.trim();
-  if (c.length() == 0) return;
-
-
-  // Einfache Text-Befehle (ohne JSON)
   if (c.equalsIgnoreCase("bonds") || c.equalsIgnoreCase("5")) {
-    camera.printBonds();
+    bridge.printBonds();
     return;
   }
   if (c.equalsIgnoreCase("clear") || c.equalsIgnoreCase("6")) {
-    camera.deleteAllBonds();
+    bridge.deleteAllBonds();
     AppLog::println("Alle Bonds gelöscht");
     return;
   }
   if (c.equalsIgnoreCase("channels") || c.equalsIgnoreCase("9")) {
-    if (!camera.isConnected()) {
+    if (!bridge.isConnected()) {
       AppLog::println("Nicht verbunden");
       return;
     }
-    camera.printChannels();
+    bridge.printChannels();
     return;
   }
   if (c.equalsIgnoreCase("reconnect") || c.equalsIgnoreCase("8")) {
     AppLog::println("Reconnect (bis 10s)…");
-    camera.disconnect();
+    bridge.disconnect();
     delay(300);
-    if (camera.connectAuto(8000)) {
+    if (bridge.connectAuto(8000)) {
       AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
-                     camera.getLastPeerName().empty() ? "-" : camera.getLastPeerName().c_str(),
-                     camera.isEncrypted() ? "ja" : "nein");
+                     bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
+                     bridge.isEncrypted() ? "ja" : "nein");
     } else {
       AppLog::println("Connect fehlgeschlagen – scan / Pairing?");
     }
@@ -352,57 +286,57 @@ void handleBleConfigCommand(const String& cmd) {
   }
   if (c.equalsIgnoreCase("scan")) {
     AppLog::println("Scan 8s (FEA6 oder Name GoPro)…");
-    if (!camera.scan(8000)) {
+    if (!bridge.scan(8000)) {
       return;
     }
     AppLog::println("Gefunden, verbinde…");
-    if (camera.connect()) {
+    if (bridge.connect()) {
       AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
-                     camera.getLastPeerName().empty() ? "-" : camera.getLastPeerName().c_str(),
-                     camera.isEncrypted() ? "ja" : "nein");
+                     bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
+                     bridge.isEncrypted() ? "ja" : "nein");
     } else {
       AppLog::println("Connect/GATT fehlgeschlagen – erneut scan");
     }
     return;
   }
-  // Nur gecachte Werte – queryStatus läuft periodisch in camera.update()
+  // Nur gecachte Werte – queryStatus läuft periodisch in bridge.update()
   if (c.equalsIgnoreCase("status") || c.equalsIgnoreCase("2")) {
     AppLog::printf("Link: %s  Enc: %s\n",
-                   camera.isConnected() ? "ja" : "nein",
-                   camera.isEncrypted() ? "ja" : "nein");
-    if (camera.isConnected()) {
+                   bridge.isConnected() ? "ja" : "nein",
+                   bridge.isEncrypted() ? "ja" : "nein");
+    if (bridge.isConnected()) {
       AppLog::printf("Bat %u%%  Rec %s\n",
-                     camera.getBatteryPercent(),
-                     camera.isEncoding() ? "ON" : "OFF");
+                     bridge.camera().getBatteryPercent(),
+                     bridge.camera().isEncoding() ? "ON" : "OFF");
     }
     return;
   }
   if (c.equalsIgnoreCase("hw") || c.equalsIgnoreCase("info") || c.equalsIgnoreCase("10") || c.equalsIgnoreCase("hardware")) {
-    if (!camera.isConnected()) {
+    if (!bridge.isConnected()) {
       AppLog::println("Nicht verbunden");
       return;
     }
-    camera.queryHardwareInfo();
+    bridge.queryHardwareInfo();
     return;
   }
   // Aufnahme Start / Stop
   if (c.equalsIgnoreCase("rec") || c.equalsIgnoreCase("record") || c.equalsIgnoreCase("start") || c.equalsIgnoreCase("1")) {
-    if (!camera.isConnected()) {
+    if (!bridge.isConnected()) {
       AppLog::println("Nicht verbunden – kein REC");
       return;
     }
     AppLog::println(">>> REC START");
-    bool ok = camera.shutter(true);
+    bool ok = bridge.shutter(true);
     AppLog::println(ok ? "Shutter ON OK" : "Shutter ON FAILED");
     return;
   }
   if (c.equalsIgnoreCase("stop") || c.equalsIgnoreCase("0")) {
-    if (!camera.isConnected()) {
+    if (!bridge.isConnected()) {
       AppLog::println("Nicht verbunden – kein STOP");
       return;
     }
     AppLog::println(">>> REC STOP");
-    bool ok = camera.shutter(false);
+    bool ok = bridge.shutter(false);
     AppLog::println(ok ? "Shutter OFF OK" : "Shutter OFF FAILED");
     return;
   }
@@ -426,7 +360,7 @@ void handleBleConfigCommand(const String& cmd) {
     return;
   }
   if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?")) {
-    AppLog::println("Web-Befehle:");
+    AppLog::println("Befehle (Serial = Web):");
     AppLog::println("  rec | start | 1  Aufnahme START");
     AppLog::println("  stop | 0         Aufnahme STOP");
     AppLog::println("  bonds | 5        Bonds + Name");
@@ -438,18 +372,6 @@ void handleBleConfigCommand(const String& cmd) {
     AppLog::println("  status | 2       Status (Akku/Rec)");
     AppLog::println("  hw | info | 10   Hardware-Info");
     AppLog::println("  help             Diese Hilfe");
-    return;
-  }
-
-  // JSON: Shutter (0/1) und BLE-Optionen erlaubt; MSP 3/4 nur Serial
-  if (c.startsWith("{")) {
-    if (c.indexOf("\"option\":3") >= 0 || c.indexOf("\"option\":4") >= 0) {
-      AppLog::println("MSP-Befehle nur über USB-Serial");
-      return;
-    }
-    AppLog::printf("[Web] %s\n", c.c_str());
-    parser.handle(camera, msp, c);
-    AppLog::println("OK");
     return;
   }
 
@@ -475,11 +397,11 @@ void setup() {
 
   // Web nur BLE-Config
   web.begin();
-  web.onMessage(handleBleConfigCommand);
+  web.onMessage(handleUserCommand);
   AppLog::setWeb(&web);
 
-  camera.begin();
-  camera.setDebug(appDebug);
+  bridge.begin();
+  bridge.setDebug(appDebug);
 
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
   msp.setDebug(appDebug);
@@ -489,16 +411,16 @@ void setup() {
   delay(50);
   msp.sendV1(1);  // API_VERSION
 
-  if (!camera.connectAuto(5000)) {
+  if (!bridge.connectAuto(5000)) {
     Serial.println("!!! GoPro nicht verbunden – MSP aktiv, BLE-Config über Web");
   } else {
-    camera.printChannels();
+    bridge.printChannels();
   }
 
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",
                 rcShutterChannel, MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
-  Serial.println("\nUSB-Serial: alle JSON-Befehle");
-  Serial.println("Web-Terminal: nur BLE-Config (bonds, clear, reconnect, scan, help)");
+  Serial.println("\nSerial + Web: gleiche Text-Befehle (help)");
+  Serial.println("Web-Terminal: gleiche Befehle wie Serial");
   Serial.print("Web URL: http://");
   Serial.println(web.localIP());
 }
@@ -511,7 +433,7 @@ void loop() {
   }
 
   msp.update();
-  camera.update();
+  bridge.update();
   web.update();
 
   static uint32_t lastRcPoll = 0;
@@ -528,7 +450,7 @@ void loop() {
 
   if (Serial.available()) {
     String cmd = Serial.readStringUntil('\n');
-    handleSerialCommand(cmd);
+    handleUserCommand(cmd);
   }
 
   static uint32_t lastOsd = 0;
