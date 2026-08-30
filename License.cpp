@@ -20,8 +20,7 @@ uint64_t License::chipId() const {
 
 String License::deviceId() const {
   char buf[64];
-  snprintf(buf, sizeof(buf), "CB-ESP32-C3(REVISION4)-%012llX",
-           (unsigned long long)chipId());
+  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-%012llX", (unsigned long long)chipId());
   return String(buf);
 }
 
@@ -65,8 +64,7 @@ bool License::isStoredLicensed() const {
 bool License::check() {
   active_ = isFactoryLicensed() || isStoredLicensed();
   if (!active_) {
-    Serial.printf("Serial: 0x%012llX  Device: %s\n",
-                  (unsigned long long)chipId(), deviceId().c_str());
+    Serial.printf("Serial: 0x%012llX  Device: %s\n", (unsigned long long)chipId(), deviceId().c_str());
     Serial.println(F("Not licensed – send: LICENSE:<hash>"));
   }
   return active_;

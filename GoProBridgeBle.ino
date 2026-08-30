@@ -29,6 +29,7 @@
 #include "WebTerminal.h"
 #include "AppLog.h"
 #include "esp_system.h"
+#include <ArduinoJson.h>
 
 
 // Runtime-Debug: true = BLE Notify/HEX + MSP Raw (kein #define)
@@ -117,7 +118,7 @@ void onMspFrame(const MspFrame& f) {
         break;
     }
     msp.sendSettingsReport(bridge.camera().getVideoResolution(),
-                         bridge.camera().getFramesPerSecond());
+                           bridge.camera().getFramesPerSecond());
     Serial.printf("[MSP] GET_SETTINGS → Res=%u FPS=%u\n",
                   bridge.camera().getVideoResolution(), bridge.camera().getFramesPerSecond());
     return;
@@ -147,6 +148,20 @@ void updateOsdFromCamera() {
 
 
 
+// Serial + Web: gleiche Text-Befehle
+void checkLicense( String cmd) {
+
+  StaticJsonDocument<8192> jsonDoc;
+  cmd.trim();
+  deserializeJson(jsonDoc, cmd);
+
+  if (cmd.length() == 0) return;
+
+  if (license.activate(jsonDoc["hash"])) {
+    if (!bridgeStarted) startBridge();
+  }
+}
+
 
 
 // Serial + Web: gleiche Text-Befehle
@@ -158,14 +173,7 @@ void handleUserCommand(const String& cmd) {
   Serial.print("> ");
   Serial.println(c);
 
-  if (c.startsWith("LICENSE:") || c.startsWith("license:")) {
-    String hash = c.substring(c.indexOf(':') + 1);
-    hash.trim();
-    if (license.activate(hash)) {
-      if (!bridgeStarted) startBridge();
-    }
-    return;
-  }
+
   if (c.equalsIgnoreCase("device") || c.equalsIgnoreCase("deviceid")) {
     license.printStatus();
     return;
@@ -208,8 +216,7 @@ void handleUserCommand(const String& cmd) {
   }
 
   // Connect über Bond-Store: "bonded" / "bond" = alle, "bonded 0" = Index
-  if (c.equalsIgnoreCase("bonded") || c.equalsIgnoreCase("bond") ||
-      c.equalsIgnoreCase("connect bonded") || c.equalsIgnoreCase("connect bond")) {
+  if (c.equalsIgnoreCase("bonded") || c.equalsIgnoreCase("bond") || c.equalsIgnoreCase("connect bonded") || c.equalsIgnoreCase("connect bond")) {
     AppLog::println("Connect bonded (alle Indices)…");
     bridge.disconnect();
     delay(300);
@@ -423,7 +430,7 @@ void loop() {
   if (!license.isActive()) {
     if (Serial.available()) {
       String cmd = Serial.readStringUntil('\n');
-      handleUserCommand(cmd);
+      checkLicense(cmd);
     }
     delay(10);
     return;
