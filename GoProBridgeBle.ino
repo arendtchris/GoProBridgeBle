@@ -45,10 +45,9 @@ bool isLicensed = false;
 static uint8_t rcShutterChannel = MSP_RC_SHUTTER_CH;
 static Preferences rcPrefs;
 
-
-
 static const uint64_t LICENSED_DEVICES[] = {
-  0x7850D0AD4F7C
+  0x7850D0AD4F7C,
+  0xB414FE3F1FB8
 };
 
 static bool isDeviceLicensed() {
@@ -66,10 +65,6 @@ static bool isDeviceLicensed() {
 }
 
 
-void printHex(uint64_t value) {
-  Serial.printf("0x%012llX\n", value);
-}
-
 static void loadRcShutterChannel() {
   if (rcPrefs.begin("goprobridge", true)) {
     rcShutterChannel = rcPrefs.getUChar("rc_ch", MSP_RC_SHUTTER_CH);
@@ -78,43 +73,11 @@ static void loadRcShutterChannel() {
   if (rcShutterChannel > 15) rcShutterChannel = MSP_RC_SHUTTER_CH;
 }
 
-
 static void saveRcShutterChannel(uint8_t ch) {
   rcShutterChannel = ch;
   if (rcPrefs.begin("goprobridge", false)) {
     rcPrefs.putUChar("rc_ch", ch);
     rcPrefs.end();
-  }
-}
-
-
-
-
-
-
-
-
-// MSP_STATUS (101): flightModeFlags Bit0 = ARMED (Betaflight)
-static void handleMspStatus(const MspFrame& f) {
-  if (f.size < 7) return;
-
-  // payload: cycleTime(2) i2cErr(2) sensor(2) flags(1 oder 4) …
-  // BF: ab Offset 6 oft uint32 flags; mindestens 1 Byte flags
-  uint32_t flags = f.payload[6];
-  if (f.size >= 10) {
-    flags = (uint32_t)f.payload[6] | ((uint32_t)f.payload[7] << 8) | ((uint32_t)f.payload[8] << 16) | ((uint32_t)f.payload[9] << 24);
-  }
-
-  bool armed = (flags & 0x01) != 0;
-  if (armed == droneArmed) return;
-  droneArmed = armed;
-
-  if (droneArmed) {
-    Serial.println("[MSP] ARMED → WiFi aus");
-    web.stop();
-  } else {
-    Serial.println("[MSP] DISARMED → WiFi SoftAP an");
-    web.begin();
   }
 }
 
@@ -149,18 +112,26 @@ static void mspSendSettingsReport() {
 void onMspFrame(const MspFrame& f) {
   if (!f.valid) return;
 
-  // MSP_STATUS → Armed
-  if (f.cmd == 101) {
-    handleMspStatus(f);
+  // MSP_STATUS → Armed (WiFi SoftAP)
+  if (msp.isStatusFrame(f)) {
+    const bool armed = msp.isArmed(f);
+    if (armed != droneArmed) {
+      droneArmed = armed;
+      if (droneArmed) {
+        Serial.println("[MSP] ARMED → WiFi aus");
+        web.stop();
+      } else {
+        Serial.println("[MSP] DISARMED → WiFi SoftAP an");
+        web.begin();
+      }
+    }
     return;
   }
 
-  // MSP_RC → Camera Shutter (Kanal konfigurierbar: rcShutterChannel)
-  if (f.cmd == 105 && f.size >= 2) {
-    uint8_t channels = f.size / 2;
-    if (rcShutterChannel >= channels) return;
-    uint16_t val = f.payload[rcShutterChannel * 2] | (f.payload[rcShutterChannel * 2 + 1] << 8);
-    bridge.applyRcShutter(val);
+  // MSP_RC → Shutter (Kanal via msp.setRcChannel)
+  uint16_t rcVal = 0;
+  if (msp.isRcFrame(f) && msp.rcChannel(f, rcVal)) {
+    bridge.applyRcShutter(rcVal);
     return;
   }
 
@@ -235,10 +206,6 @@ void updateOsdFromCamera() {
   msp.sendCustomOsd(3, line);
 }
 
-
-
-
-
 // Serial + Web: gleiche Text-Befehle
 void handleUserCommand(const String& cmd) {
   String c = cmd;
@@ -278,6 +245,47 @@ void handleUserCommand(const String& cmd) {
     }
     return;
   }
+
+  // Connect über Bond-Store: "bonded" / "bond" = alle, "bonded 0" = Index
+  if (c.equalsIgnoreCase("bonded") || c.equalsIgnoreCase("bond") ||
+      c.equalsIgnoreCase("connect bonded") || c.equalsIgnoreCase("connect bond")) {
+    AppLog::println("Connect bonded (alle Indices)…");
+    bridge.disconnect();
+    delay(300);
+    if (bridge.connectBondedTryAll()) {
+      AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+                     bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
+                     bridge.isEncrypted() ? "ja" : "nein");
+    } else {
+      AppLog::println("Bond-Connect fehlgeschlagen – bonds / scan?");
+    }
+    return;
+  }
+  {
+    String low = c;
+    low.toLowerCase();
+    if (low.startsWith("bonded ") || low.startsWith("bond ")) {
+      int sp = c.indexOf(' ');
+      int idx = c.substring(sp + 1).toInt();
+      if (idx < 0 || idx >= bridge.getNumBonds()) {
+        AppLog::printf("Index 0…%d erwartet (bonds zeigt Liste)\n",
+                       bridge.getNumBonds() > 0 ? bridge.getNumBonds() - 1 : 0);
+        return;
+      }
+      AppLog::printf("Connect bonded [%d]…\n", idx);
+      bridge.disconnect();
+      delay(300);
+      if (bridge.connectBonded(idx)) {
+        AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+                       bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
+                       bridge.isEncrypted() ? "ja" : "nein");
+      } else {
+        AppLog::println("Bond-Connect fehlgeschlagen");
+      }
+      return;
+    }
+  }
+
   if (c.equalsIgnoreCase("scan")) {
     AppLog::println("Scan 8s (FEA6 oder Name GoPro)…");
     if (!bridge.scan(8000)) {
@@ -376,6 +384,8 @@ void handleUserCommand(const String& cmd) {
     AppLog::println("  rec | start | 1  Aufnahme START");
     AppLog::println("  stop | 0         Aufnahme STOP");
     AppLog::println("  bonds | 5        Bonds + Name");
+    AppLog::println("  bonded | bond    Connect alle Bonds");
+    AppLog::println("  bonded <n>       Connect Bond-Index n");
     AppLog::println("  clear | 6        Alle Bonds löschen");
     AppLog::println("  reconnect | 8    Neu verbinden");
     AppLog::println("  channels | 9     Characteristics");
@@ -417,6 +427,7 @@ void setup() {
   bridge.setDebug(appDebug);
 
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+  msp.setRcChannel(rcShutterChannel);
   msp.setDebug(appDebug);
   msp.setRawDump(appDebug);
   msp.onFrame(onMspFrame);
@@ -426,8 +437,6 @@ void setup() {
 
   if (!bridge.connectAuto(5000)) {
     Serial.println("!!! GoPro nicht verbunden – MSP aktiv, BLE-Config über Web");
-  } else {
-    bridge.printChannels();
   }
 
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",

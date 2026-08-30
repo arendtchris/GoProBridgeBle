@@ -38,6 +38,9 @@ public:
   bool scan(uint32_t timeoutMs = 5000);
   bool connect();
   bool connectBonded(int index = 0);
+  /** Alle Bonds der Reihe nach versuchen. */
+  bool connectBondedTryAll();
+  int  getNumBonds() const;
   bool connectAuto(uint32_t scanTimeoutMs = 5000);
   void disconnect();
   void update();

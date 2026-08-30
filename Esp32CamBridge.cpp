@@ -351,6 +351,25 @@ bool Esp32CamBridge::connectBonded(int index) {
   return finishConnect();
 }
 
+
+int Esp32CamBridge::getNumBonds() const {
+  return NimBLEDevice::getNumBonds();
+}
+
+bool Esp32CamBridge::connectBondedTryAll() {
+  int n = NimBLEDevice::getNumBonds();
+  if (n <= 0) {
+    Serial.println("Keine Bonds im Store");
+    return false;
+  }
+  Serial.printf("=== Bonded try all (%d) ===\n", n);
+  for (int i = 0; i < n; i++) {
+    if (connectBonded(i)) return true;
+  }
+  Serial.println("Kein Bond-Connect erfolgreich");
+  return false;
+}
+
 bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs) {
   // Kurz scannen, Bonds matchen, sonst bonded indices, sonst full scan+connect
   int nBonds = NimBLEDevice::getNumBonds();
