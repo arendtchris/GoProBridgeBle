@@ -579,3 +579,35 @@ bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
   value = (uint16_t)f.payload[off] | ((uint16_t)f.payload[off + 1] << 8);
   return true;
 }
+
+// ---------------------------------------------------------------------------
+// GoPro Settings Bridge → FC
+// ---------------------------------------------------------------------------
+
+void MSP::sendSetResult(uint8_t settingId, uint8_t status,
+                        const uint8_t* value, uint8_t valueLen) {
+  uint8_t pl[20];
+  if (valueLen > 16) valueLen = 16;
+  pl[0] = settingId;
+  pl[1] = status;
+  pl[2] = valueLen;
+  if (value && valueLen) {
+    memcpy(&pl[3], value, valueLen);
+  }
+  sendV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
+}
+
+void MSP::sendSettingsReport(uint8_t resolution, uint8_t fps) {
+  uint8_t pl[16];
+  uint8_t n = 0;
+  pl[n++] = 2;  // count
+  // Setting 2 Resolution
+  pl[n++] = 0x02;
+  pl[n++] = 1;
+  pl[n++] = resolution;
+  // Setting 3 FPS
+  pl[n++] = 0x03;
+  pl[n++] = 1;
+  pl[n++] = fps;
+  sendV2(MSP2_GP_SETTINGS_REPORT, pl, n);
+}

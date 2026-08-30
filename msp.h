@@ -92,6 +92,12 @@ public:
   void sendCustomOsd(uint8_t index, const char* text);
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
+  // ---- GoPro Settings Bridge (0x4002 / 0x4004) ----
+  void sendSetResult(uint8_t settingId, uint8_t status,
+                     const uint8_t* value = nullptr, uint8_t valueLen = 0);
+  /** REPORT: Resolution (id 0x02) + FPS (id 0x03). */
+  void sendSettingsReport(uint8_t resolution, uint8_t fps);
+
   // ---- Debug ----
   void setDebug(bool enable)      { debugEnabled = enable; }
   void setRawDump(bool enable)    { rawDumpEnabled = enable; }

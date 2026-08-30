@@ -22,7 +22,8 @@
 #include <iterator>
 
 #include "config.h"
-#include <Preferences.h>
+#include "AppSettings.h"
+#include "License.h"
 #include "msp.h"
 #include "Esp32CamBridge.h"
 #include "WebTerminal.h"
@@ -38,76 +39,13 @@ MSP msp;
 Esp32CamBridge bridge;
 WebTerminal web;
 
+AppSettings settings;
+License license(settings);
+
 static bool droneArmed = false;
-bool isLicensed = false;
+static bool bridgeStarted = false;
 
-// RC → Shutter Kanal (0-basiert), Default aus config.h, persistent in NVS
-static uint8_t rcShutterChannel = MSP_RC_SHUTTER_CH;
-static Preferences rcPrefs;
-
-static const uint64_t LICENSED_DEVICES[] = {
-  0x7850D0AD4F7C,
-  0xB414FE3F1FB8
-};
-
-static bool isDeviceLicensed() {
-  const uint64_t chipId = ESP.getEfuseMac();
-
-  for (size_t i = 0; i < std::size(LICENSED_DEVICES); i++) {
-    if (chipId == LICENSED_DEVICES[i]) {
-      return true;
-    }
-  }
-
-  Serial.printf("Serial number: 0x%012llX   is not valid you need a licence\n", chipId);
-
-  return false;
-}
-
-
-static void loadRcShutterChannel() {
-  if (rcPrefs.begin("goprobridge", true)) {
-    rcShutterChannel = rcPrefs.getUChar("rc_ch", MSP_RC_SHUTTER_CH);
-    rcPrefs.end();
-  }
-  if (rcShutterChannel > 15) rcShutterChannel = MSP_RC_SHUTTER_CH;
-}
-
-static void saveRcShutterChannel(uint8_t ch) {
-  rcShutterChannel = ch;
-  if (rcPrefs.begin("goprobridge", false)) {
-    rcPrefs.putUChar("rc_ch", ch);
-    rcPrefs.end();
-  }
-}
-
-// MSP2 GoPro Settings: SET_RESULT an FC
-static void mspSendSetResult(uint8_t settingId, uint8_t status,
-                             const uint8_t* value, uint8_t valueLen) {
-  uint8_t pl[20];
-  if (valueLen > 16) valueLen = 16;
-  pl[0] = settingId;
-  pl[1] = status;
-  pl[2] = valueLen;
-  if (value && valueLen) memcpy(&pl[3], value, valueLen);
-  msp.sendV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
-}
-
-// MSP2 GoPro Settings: REPORT (Res + FPS) an FC
-static void mspSendSettingsReport() {
-  uint8_t pl[16];
-  uint8_t n = 0;
-  pl[n++] = 2;  // count
-  // Setting 2 Resolution
-  pl[n++] = 0x02;
-  pl[n++] = 1;
-  pl[n++] = bridge.camera().getVideoResolution();
-  // Setting 3 FPS
-  pl[n++] = 0x03;
-  pl[n++] = 1;
-  pl[n++] = bridge.camera().getFramesPerSecond();
-  msp.sendV2(MSP2_GP_SETTINGS_REPORT, pl, n);
-}
+void startBridge();  // nach handleUserCommand
 
 void onMspFrame(const MspFrame& f) {
   if (!f.valid) return;
@@ -140,23 +78,23 @@ void onMspFrame(const MspFrame& f) {
   // 0x4001 SET_SETTING: [id][len][value…]
   if (f.cmd == MSP2_GP_SET_SETTING) {
     if (f.size < 2) {
-      mspSendSetResult(0, 3, nullptr, 0);
+      msp.sendSetResult(0, 3, nullptr, 0);
       return;
     }
     const uint8_t id = f.payload[0];
     const uint8_t len = f.payload[1];
     if (len == 0 || (uint16_t)(2 + len) > f.size) {
-      mspSendSetResult(id, 3, nullptr, 0);
+      msp.sendSetResult(id, 3, nullptr, 0);
       return;
     }
     if (!bridge.isConnected()) {
-      mspSendSetResult(id, 2, nullptr, 0);
+      msp.sendSetResult(id, 2, nullptr, 0);
       return;
     }
     uint8_t st = 2;
     const uint8_t* val = &f.payload[2];
     bridge.setSetting(id, val, len, &st, 3000);
-    mspSendSetResult(id, st, val, len);
+    msp.sendSetResult(id, st, val, len);
     Serial.printf("[MSP] SET setting=0x%02X len=%u → status=%u\n", id, len, st);
     return;
   }
@@ -178,7 +116,8 @@ void onMspFrame(const MspFrame& f) {
       if (bridge.camera().getVideoResolution() != 0 || bridge.camera().getFramesPerSecond() != 0)
         break;
     }
-    mspSendSettingsReport();
+    msp.sendSettingsReport(bridge.camera().getVideoResolution(),
+                         bridge.camera().getFramesPerSecond());
     Serial.printf("[MSP] GET_SETTINGS → Res=%u FPS=%u\n",
                   bridge.camera().getVideoResolution(), bridge.camera().getFramesPerSecond());
     return;
@@ -206,6 +145,10 @@ void updateOsdFromCamera() {
   msp.sendCustomOsd(3, line);
 }
 
+
+
+
+
 // Serial + Web: gleiche Text-Befehle
 void handleUserCommand(const String& cmd) {
   String c = cmd;
@@ -214,6 +157,24 @@ void handleUserCommand(const String& cmd) {
 
   Serial.print("> ");
   Serial.println(c);
+
+  if (c.startsWith("LICENSE:") || c.startsWith("license:")) {
+    String hash = c.substring(c.indexOf(':') + 1);
+    hash.trim();
+    if (license.activate(hash)) {
+      if (!bridgeStarted) startBridge();
+    }
+    return;
+  }
+  if (c.equalsIgnoreCase("device") || c.equalsIgnoreCase("deviceid")) {
+    license.printStatus();
+    return;
+  }
+
+  if (!license.isActive()) {
+    AppLog::println("Nicht lizenziert. LICENSE:<hash> oder device");
+    return;
+  }
 
   if (c.equalsIgnoreCase("bonds") || c.equalsIgnoreCase("5")) {
     bridge.printBonds();
@@ -346,7 +307,7 @@ void handleUserCommand(const String& cmd) {
   // AUX / RC-Kanal für Recording (0-basiert: 4=AUX1, 5=AUX2, …)
   if (c.equalsIgnoreCase("aux") || c.equalsIgnoreCase("channel")) {
     AppLog::printf("RC Shutter-Kanal: %u  (0=Roll … 4=AUX1, 5=AUX2)\n",
-                   (unsigned)rcShutterChannel);
+                   (unsigned)settings.getRcShutterChannel());
     AppLog::println("Setzen: aux <n>   z.B. aux 5");
     return;
   }
@@ -357,8 +318,9 @@ void handleUserCommand(const String& cmd) {
       AppLog::println("Kanal 0…15 erwartet");
       return;
     }
-    saveRcShutterChannel((uint8_t)n);
-    AppLog::printf("RC Shutter-Kanal jetzt: %u (gespeichert)\n", (unsigned)rcShutterChannel);
+    settings.setRcShutterChannel((uint8_t)n);
+    msp.setRcChannel(settings.getRcShutterChannel());
+    AppLog::printf("RC Shutter-Kanal jetzt: %u (gespeichert)\n", (unsigned)settings.getRcShutterChannel());
     return;
   }
   if (c.equalsIgnoreCase("osd")) {
@@ -394,6 +356,8 @@ void handleUserCommand(const String& cmd) {
     AppLog::println("  status | 2       Status (Akku/Rec)");
     AppLog::println("  hw | info | 10   Hardware-Info");
     AppLog::println("  osd              OSD-Zeilen anzeigen");
+    AppLog::println("  device           Device-ID / Lizenzstatus");
+    AppLog::println("  LICENSE:<hash>   Lizenz aktivieren");
     AppLog::println("  help             Diese Hilfe");
     return;
   }
@@ -401,24 +365,10 @@ void handleUserCommand(const String& cmd) {
   AppLog::println("Unbekannt. Tippe: help");
 }
 
-void setup() {
-  Serial.begin(115200);
-  delay(300);
-  loadRcShutterChannel();
+void startBridge() {
+  if (bridgeStarted) return;
+  bridgeStarted = true;
 
-  Serial.println();
-  Serial.println("========================================");
-  Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
-  Serial.println("========================================");
-
-
-  isLicensed = isDeviceLicensed();
-
-  if (!isLicensed) {
-    return;
-  }
-
-  // Web nur BLE-Config
   web.begin();
   web.onMessage(handleUserCommand);
   AppLog::setWeb(&web);
@@ -427,7 +377,7 @@ void setup() {
   bridge.setDebug(appDebug);
 
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
-  msp.setRcChannel(rcShutterChannel);
+  msp.setRcChannel(settings.getRcShutterChannel());
   msp.setDebug(appDebug);
   msp.setRawDump(appDebug);
   msp.onFrame(onMspFrame);
@@ -440,17 +390,42 @@ void setup() {
   }
 
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",
-                rcShutterChannel, MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
+                settings.getRcShutterChannel(), MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
   Serial.println("\nSerial + Web: gleiche Text-Befehle (help)");
   Serial.println("Web-Terminal: gleiche Befehle wie Serial");
   Serial.print("Web URL: http://");
   Serial.println(web.localIP());
 }
 
+void setup() {
+  Serial.begin(115200);
+  delay(300);
+  settings.begin();
+  // RC-Kanal aus NVS
+
+  Serial.println();
+  Serial.println("========================================");
+  Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
+  Serial.println("========================================");
+  Serial.print(F("Device ID: "));
+  Serial.println(license.deviceId());
+
+  license.check();
+
+  if (license.isActive()) {
+    startBridge();
+  } else {
+    Serial.println(F("Waiting for LICENSE:<hash> (or factory whitelist)…"));
+  }
+}
+
 void loop() {
-
-
-  if (!isLicensed) {
+  if (!license.isActive()) {
+    if (Serial.available()) {
+      String cmd = Serial.readStringUntil('\n');
+      handleUserCommand(cmd);
+    }
+    delay(10);
     return;
   }
 
