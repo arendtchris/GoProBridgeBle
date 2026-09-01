@@ -1,0 +1,36 @@
+#pragma once
+
+#include <Arduino.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/**
+ * MsgAssembler – Open GoPro BLE Packetization
+ *
+ * Start-Paket (Bit7=0) + Continuation (Bit7=1) → eine komplette Message.
+ * feed() liefert true, wenn vollständig.
+ * out: Legacy-Format [len-byte][message…] für bestehende Parser.
+ */
+class MsgAssembler {
+public:
+  static const size_t kMax = 512;
+
+  void setDebug(bool on) { debug_ = on; }
+  void reset();
+
+  /**
+   * @param pkt    Rohpaket von der Characteristic
+   * @param pktLen Länge
+   * @param out    Puffer mind. kMax+1
+   * @param outLen gesetzte Ausgabelänge bei return true
+   * @return true  Message komplett in out
+   */
+  bool feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t& outLen);
+
+private:
+  uint8_t  buf_[kMax] = {};
+  size_t   expected_ = 0;
+  size_t   got_ = 0;
+  bool     assembling_ = false;
+  bool     debug_ = false;
+};

@@ -92,6 +92,12 @@ public:
   void sendCustomOsd(uint8_t index, const char* text);
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
+  // ---- GoPro Settings Bridge (0x4002 / 0x4004) ----
+  void sendSetResult(uint8_t settingId, uint8_t status,
+                     const uint8_t* value = nullptr, uint8_t valueLen = 0);
+  /** REPORT: Resolution (id 0x02) + FPS (id 0x03). */
+  void sendSettingsReport(uint8_t resolution, uint8_t fps);
+
   // ---- Debug ----
   void setDebug(bool enable)      { debugEnabled = enable; }
   void setRawDump(bool enable)    { rawDumpEnabled = enable; }
@@ -99,6 +105,32 @@ public:
 
   bool isDebug() const   { return debugEnabled; }
   bool isRawDump() const { return rawDumpEnabled; }
+
+  // ---- Frame-Auswertung (STATUS / RC) ----
+  static constexpr uint16_t CMD_STATUS = 101;  // MSP_STATUS
+  static constexpr uint16_t CMD_RC     = 105;  // MSP_RC
+
+  /** true wenn Frame MSP_STATUS mit genügend Payload ist. */
+  bool isStatusFrame(const MspFrame& f) const;
+
+  /**
+   * Armed-Flag (Bit0) aus MSP_STATUS.
+   * @return true = armed; false = disarmed oder kein gültiger STATUS-Frame
+   */
+  bool isArmed(const MspFrame& f) const;
+
+  /** true wenn Frame MSP_RC ist. */
+  bool isRcFrame(const MspFrame& f) const;
+
+  /** RC-Kanal für Shutter (0-basiert), Default aus config / setRcChannel. */
+  void setRcChannel(uint8_t channel);
+  uint8_t getRcChannel() const { return rcChannelIndex_; }
+
+  /**
+   * Wert des konfigurierten RC-Kanals (setRcChannel).
+   * @return true und value gesetzt, wenn Frame RC und Kanal gültig
+   */
+  bool rcChannel(const MspFrame& f, uint16_t& value) const;
 
   // ---- Letzter Frame / Callback ----
   const MspFrame& lastFrame() const { return last; }
@@ -116,6 +148,7 @@ private:
   bool forwardRaw     = false;
 
   FrameCallback frameCb = nullptr;
+  uint8_t rcChannelIndex_ = MSP_RC_SHUTTER_CH;  // 0-basiert
 
   void debugRaw(uint8_t b);
   void printFrame(const MspFrame& f);

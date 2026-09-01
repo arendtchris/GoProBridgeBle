@@ -541,3 +541,73 @@ uint8_t MSP::crc8(uint8_t crc, uint8_t a) {
   }
   return crc;
 }
+
+
+// ---------------------------------------------------------------------------
+// STATUS / RC helpers (Instanz-API)
+// ---------------------------------------------------------------------------
+
+bool MSP::isStatusFrame(const MspFrame& f) const {
+  return f.valid && f.cmd == CMD_STATUS && f.size >= 7;
+}
+
+bool MSP::isArmed(const MspFrame& f) const {
+  if (!isStatusFrame(f)) return false;
+  uint32_t flags = f.payload[6];
+  if (f.size >= 10) {
+    flags = (uint32_t)f.payload[6]
+          | ((uint32_t)f.payload[7] << 8)
+          | ((uint32_t)f.payload[8] << 16)
+          | ((uint32_t)f.payload[9] << 24);
+  }
+  return (flags & 0x01) != 0;
+}
+
+bool MSP::isRcFrame(const MspFrame& f) const {
+  return f.valid && f.cmd == CMD_RC && f.size >= 2;
+}
+
+void MSP::setRcChannel(uint8_t channel) {
+  rcChannelIndex_ = (channel > 15) ? MSP_RC_SHUTTER_CH : channel;
+}
+
+bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
+  if (!isRcFrame(f)) return false;
+  const uint8_t channels = f.size / 2;
+  if (rcChannelIndex_ >= channels) return false;
+  const uint16_t off = (uint16_t)rcChannelIndex_ * 2;
+  value = (uint16_t)f.payload[off] | ((uint16_t)f.payload[off + 1] << 8);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// GoPro Settings Bridge → FC
+// ---------------------------------------------------------------------------
+
+void MSP::sendSetResult(uint8_t settingId, uint8_t status,
+                        const uint8_t* value, uint8_t valueLen) {
+  uint8_t pl[20];
+  if (valueLen > 16) valueLen = 16;
+  pl[0] = settingId;
+  pl[1] = status;
+  pl[2] = valueLen;
+  if (value && valueLen) {
+    memcpy(&pl[3], value, valueLen);
+  }
+  sendV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
+}
+
+void MSP::sendSettingsReport(uint8_t resolution, uint8_t fps) {
+  uint8_t pl[16];
+  uint8_t n = 0;
+  pl[n++] = 2;  // count
+  // Setting 2 Resolution
+  pl[n++] = 0x02;
+  pl[n++] = 1;
+  pl[n++] = resolution;
+  // Setting 3 FPS
+  pl[n++] = 0x03;
+  pl[n++] = 1;
+  pl[n++] = fps;
+  sendV2(MSP2_GP_SETTINGS_REPORT, pl, n);
+}

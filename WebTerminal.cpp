@@ -18,7 +18,7 @@ static WebTerminal::MessageCallback s_messageCb;
 
 static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -49,7 +49,7 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 </head>
 <body>
 <header>
-  <h1>GoPro Bridge</h1>
+  <h1>GoPro Bridge – BLE Config</h1>
   <div class="recbar">
     <button type="button" class="rec" id="btnRec">● REC</button>
     <button type="button" class="stop" id="btnStop">■ STOP</button>
@@ -60,7 +60,7 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 </header>
 <div id="log"></div>
 <form id="f">
-  <input id="cmd" autocomplete="off" placeholder="help | rec | stop | bonds | scan">
+  <input id="cmd" autocomplete="off" placeholder="help | rec | stop | bonds | scan | reconnect">
   <button type="submit" class="send">Send</button>
 </form>
 <script>
@@ -117,14 +117,18 @@ bool WebTerminal::begin() {
 
   WiFi.mode(WIFI_AP);
   if (!WiFi.softAP(WIFI_AP_SSID, WIFI_AP_PASS, WIFI_AP_CHANNEL)) {
-    Serial.println("[WebTerminal] SoftAP fehlgeschlagen");
+    Serial.println("[WebTerminal] SoftAP failed");
     return false;
   }
 
+  // Lower TX power → less BLE coexistence interference
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+
   IPAddress ip = WiFi.softAPIP();
-  Serial.println("[WebTerminal] SoftAP gestartet");
+  Serial.println("[WebTerminal] SoftAP started");
   Serial.printf("  SSID : %s\n", WIFI_AP_SSID);
   Serial.printf("  Pass : %s\n", WIFI_AP_PASS);
+  Serial.println("  TX   : 8.5 dBm");
   Serial.print("  URL  : http://");
   Serial.println(ip);
 
@@ -139,14 +143,14 @@ bool WebTerminal::begin() {
 
   server.begin();
   started = true;
-  Serial.println("[WebTerminal] WebServer + WS /ws gestartet");
+  Serial.println("[WebTerminal] WebServer + WS /ws started");
   return true;
 }
 
 void WebTerminal::stop() {
   if (!started) return;
 
-  Serial.println("[WebTerminal] Stop (Armed) – WiFi aus");
+  Serial.println("[WebTerminal] Stop (Armed) – WiFi off");
   ws.closeAll();
   server.end();
   WiFi.softAPdisconnect(true);
