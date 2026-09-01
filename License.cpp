@@ -3,10 +3,7 @@
 #include <cstring>
 
 // Factory-Whitelist (eFuse-MAC)
-static const uint64_t kLicensedDevices[] = {
-  0x7850D0AD4F7C,
-  0xB414FE3F1FB8
-};
+static const uint64_t kLicensedDevices[] = {};
 
 License::License(AppSettings& settings) : settings_(settings) {}
 
