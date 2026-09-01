@@ -17,7 +17,7 @@ uint64_t License::chipId() const {
 
 String License::deviceId() const {
   char buf[64];
-  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-%012llX", (unsigned long long)chipId());
+  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-0x%012llX", (unsigned long long)chipId());
   return String(buf);
 }
 
