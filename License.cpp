@@ -4,7 +4,7 @@
 
 // Factory-Whitelist (eFuse-MAC)
 static const uint64_t kLicensedDevices[] = {
-  0x7850D0AD4F7C0,
+  0x7850D0AD4F7C,
   0xB414FE3F1FB8
 };
 
@@ -20,7 +20,7 @@ uint64_t License::chipId() const {
 
 String License::deviceId() const {
   char buf[64];
-  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-0x%012llX", (unsigned long long)chipId());
+  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-%012llX", (unsigned long long)chipId());
   return String(buf);
 }
 
@@ -95,9 +95,18 @@ bool License::activate(const String& serverHash) {
   return true;
 }
 
+void License::clear() {
+  settings_.clearLicenseHash();
+  // Factory-Geräte bleiben lizenziert
+  active_ = isFactoryLicensed();
+  Serial.println(active_
+    ? F("License hash cleared (factory whitelist still active)")
+    : F("License cleared"));
+}
+
 void License::printStatus() const {
   Serial.print(F("Device ID: "));
   Serial.println(deviceId());
   Serial.printf("Chip MAC : 0x%012llX\n", (unsigned long long)chipId());
-  Serial.printf("Licensed : %s\n", active_ ? "ja" : "nein");
+  Serial.printf("Licensed : %s\n", active_ ? "yes" : "no");
 }

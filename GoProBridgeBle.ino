@@ -44,6 +44,8 @@ AppSettings settings;
 License license(settings);
 
 static bool droneArmed = false;
+/** Nach erstem ARMED: SoftAP bleibt aus (kein Auto-Start bei DISARM). */
+static bool webLockedOff = false;
 static bool bridgeStarted = false;
 
 void startBridge();  // nach handleUserCommand
@@ -57,11 +59,12 @@ void onMspFrame(const MspFrame& f) {
     if (armed != droneArmed) {
       droneArmed = armed;
       if (droneArmed) {
-        Serial.println("[MSP] ARMED → WiFi aus");
+        Serial.println("[MSP] ARMED → WiFi SoftAP off (stays off)");
         web.stop();
+        webLockedOff = true;
       } else {
-        Serial.println("[MSP] DISARMED → WiFi SoftAP an");
-        web.begin();
+        // SoftAP stays off after arming – no auto-restart on disarm
+        Serial.println("[MSP] DISARMED (WiFi SoftAP remains off)");
       }
     }
     return;
@@ -148,7 +151,7 @@ void updateOsdFromCamera() {
 
 
 
-// Serial + Web: gleiche Text-Befehle
+// Serial + Web: same text commands
 void checkLicense( String cmd) {
 
   StaticJsonDocument<8192> jsonDoc;
@@ -164,7 +167,7 @@ void checkLicense( String cmd) {
 
 
 
-// Serial + Web: gleiche Text-Befehle
+// Serial + Web: same text commands
 void handleUserCommand(const String& cmd) {
   String c = cmd;
   c.trim();
@@ -178,9 +181,14 @@ void handleUserCommand(const String& cmd) {
     license.printStatus();
     return;
   }
+  if (c.equalsIgnoreCase("clearlicense") || c.equalsIgnoreCase("unlicense") ||
+      c.equalsIgnoreCase("license clear") || c.equalsIgnoreCase("clear license")) {
+    license.clear();
+    return;
+  }
 
   if (!license.isActive()) {
-    AppLog::println("Nicht lizenziert. LICENSE:<hash> oder device");
+    AppLog::println("Not licensed. LICENSE:<hash> or device");
     return;
   }
 
@@ -190,42 +198,42 @@ void handleUserCommand(const String& cmd) {
   }
   if (c.equalsIgnoreCase("clear") || c.equalsIgnoreCase("6")) {
     bridge.deleteAllBonds();
-    AppLog::println("Alle Bonds gelöscht");
+    AppLog::println("All bonds deleted");
     return;
   }
   if (c.equalsIgnoreCase("channels") || c.equalsIgnoreCase("9")) {
     if (!bridge.isConnected()) {
-      AppLog::println("Nicht verbunden");
+      AppLog::println("Not connected");
       return;
     }
     bridge.printChannels();
     return;
   }
   if (c.equalsIgnoreCase("reconnect") || c.equalsIgnoreCase("8")) {
-    AppLog::println("Reconnect (bis 10s)…");
+    AppLog::println("Reconnect (up to 10s)…");
     bridge.disconnect();
     delay(300);
     if (bridge.connectAuto(8000)) {
-      AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+      AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                      bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
                      bridge.isEncrypted() ? "ja" : "nein");
     } else {
-      AppLog::println("Connect fehlgeschlagen – scan / Pairing?");
+      AppLog::println("Connect failed – scan / pairing?");
     }
     return;
   }
 
   // Connect über Bond-Store: "bonded" / "bond" = alle, "bonded 0" = Index
   if (c.equalsIgnoreCase("bonded") || c.equalsIgnoreCase("bond") || c.equalsIgnoreCase("connect bonded") || c.equalsIgnoreCase("connect bond")) {
-    AppLog::println("Connect bonded (alle Indices)…");
+    AppLog::println("Connect bonded (all indices)…");
     bridge.disconnect();
     delay(300);
     if (bridge.connectBondedTryAll()) {
-      AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+      AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                      bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
                      bridge.isEncrypted() ? "ja" : "nein");
     } else {
-      AppLog::println("Bond-Connect fehlgeschlagen – bonds / scan?");
+      AppLog::println("Bond connect failed – bonds / scan?");
     }
     return;
   }
@@ -236,7 +244,7 @@ void handleUserCommand(const String& cmd) {
       int sp = c.indexOf(' ');
       int idx = c.substring(sp + 1).toInt();
       if (idx < 0 || idx >= bridge.getNumBonds()) {
-        AppLog::printf("Index 0…%d erwartet (bonds zeigt Liste)\n",
+        AppLog::printf("Index 0…%d expected (see bonds)\n",
                        bridge.getNumBonds() > 0 ? bridge.getNumBonds() - 1 : 0);
         return;
       }
@@ -244,28 +252,28 @@ void handleUserCommand(const String& cmd) {
       bridge.disconnect();
       delay(300);
       if (bridge.connectBonded(idx)) {
-        AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+        AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                        bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
                        bridge.isEncrypted() ? "ja" : "nein");
       } else {
-        AppLog::println("Bond-Connect fehlgeschlagen");
+        AppLog::println("Bond connect failed");
       }
       return;
     }
   }
 
   if (c.equalsIgnoreCase("scan")) {
-    AppLog::println("Scan 8s (FEA6 oder Name GoPro)…");
+    AppLog::println("Scan 8s (FEA6 or name GoPro)…");
     if (!bridge.scan(8000)) {
       return;
     }
-    AppLog::println("Gefunden, verbinde…");
+    AppLog::println("Found, connecting…");
     if (bridge.connect()) {
-      AppLog::printf("GoPro verbunden  Name=\"%s\"  Enc=%s\n",
+      AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                      bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
                      bridge.isEncrypted() ? "ja" : "nein");
     } else {
-      AppLog::println("Connect/GATT fehlgeschlagen – erneut scan");
+      AppLog::println("Connect/GATT failed – try scan again");
     }
     return;
   }
@@ -283,7 +291,7 @@ void handleUserCommand(const String& cmd) {
   }
   if (c.equalsIgnoreCase("hw") || c.equalsIgnoreCase("info") || c.equalsIgnoreCase("10") || c.equalsIgnoreCase("hardware")) {
     if (!bridge.isConnected()) {
-      AppLog::println("Nicht verbunden");
+      AppLog::println("Not connected");
       return;
     }
     bridge.queryHardwareInfo();
@@ -292,7 +300,7 @@ void handleUserCommand(const String& cmd) {
   // Aufnahme Start / Stop
   if (c.equalsIgnoreCase("rec") || c.equalsIgnoreCase("record") || c.equalsIgnoreCase("start") || c.equalsIgnoreCase("1")) {
     if (!bridge.isConnected()) {
-      AppLog::println("Nicht verbunden – kein REC");
+      AppLog::println("Not connected – no REC");
       return;
     }
     AppLog::println(">>> REC START");
@@ -302,7 +310,7 @@ void handleUserCommand(const String& cmd) {
   }
   if (c.equalsIgnoreCase("stop") || c.equalsIgnoreCase("0")) {
     if (!bridge.isConnected()) {
-      AppLog::println("Nicht verbunden – kein STOP");
+      AppLog::println("Not connected – no STOP");
       return;
     }
     AppLog::println(">>> REC STOP");
@@ -313,21 +321,21 @@ void handleUserCommand(const String& cmd) {
 
   // AUX / RC-Kanal für Recording (0-basiert: 4=AUX1, 5=AUX2, …)
   if (c.equalsIgnoreCase("aux") || c.equalsIgnoreCase("channel")) {
-    AppLog::printf("RC Shutter-Kanal: %u  (0=Roll … 4=AUX1, 5=AUX2)\n",
+    AppLog::printf("RC shutter channel: %u  (0=Roll … 4=AUX1, 5=AUX2)\n",
                    (unsigned)settings.getRcShutterChannel());
-    AppLog::println("Setzen: aux <n>   z.B. aux 5");
+    AppLog::println("Set: aux <n>   e.g. aux 5");
     return;
   }
   if (c.startsWith("aux ") || c.startsWith("AUX ") || c.startsWith("channel ") || c.startsWith("CHANNEL ")) {
     int sp = c.indexOf(' ');
     int n = c.substring(sp + 1).toInt();
     if (n < 0 || n > 15) {
-      AppLog::println("Kanal 0…15 erwartet");
+      AppLog::println("Channel 0…15 expected");
       return;
     }
     settings.setRcShutterChannel((uint8_t)n);
     msp.setRcChannel(settings.getRcShutterChannel());
-    AppLog::printf("RC Shutter-Kanal jetzt: %u (gespeichert)\n", (unsigned)settings.getRcShutterChannel());
+    AppLog::printf("RC shutter channel now: %u (saved)\n", (unsigned)settings.getRcShutterChannel());
     return;
   }
   if (c.equalsIgnoreCase("osd")) {
@@ -348,35 +356,39 @@ void handleUserCommand(const String& cmd) {
     return;
   }
   if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?")) {
-
-    AppLog::println("Befehle (Serial = Web):");
-    AppLog::println("  rec | start | 1  Aufnahme START");
-    AppLog::println("  stop | 0         Aufnahme STOP");
-    AppLog::println("  bonds | 5        Bonds + Name");
-    AppLog::println("  bonded | bond    Connect alle Bonds");
-    AppLog::println("  bonded <n>       Connect Bond-Index n");
-    AppLog::println("  clear | 6        Alle Bonds löschen");
-    AppLog::println("  reconnect | 8    Neu verbinden");
+    AppLog::println("Commands (Serial = Web):");
+    AppLog::println("  rec | start | 1  Recording START");
+    AppLog::println("  stop | 0         Recording STOP");
+    AppLog::println("  bonds | 5        Bonds + name");
+    AppLog::println("  clear | 6        Delete all bonds");
+    AppLog::println("  bonded | bond    Connect all bonds");
+    AppLog::println("  bonded <n>       Connect bond index n");
+    AppLog::println("  reconnect | 8    Reconnect");
     AppLog::println("  channels | 9     Characteristics");
-    AppLog::println("  scan             Scan + Connect");
-    AppLog::println("  aux | aux <n>    RC-Kanal anzeigen/setzen");
-    AppLog::println("  status | 2       Status (Akku/Rec)");
-    AppLog::println("  hw | info | 10   Hardware-Info");
-    AppLog::println("  osd              OSD-Zeilen anzeigen");
-    AppLog::println("  device           Device-ID / Lizenzstatus");
-    AppLog::println("  LICENSE:<hash>   Lizenz aktivieren");
-    AppLog::println("  help             Diese Hilfe");
+    AppLog::println("  scan             Scan + connect");
+    AppLog::println("  aux | aux <n>    RC channel show/set");
+    AppLog::println("  status | 2       Status (battery/rec)");
+    AppLog::println("  hw | info | 10   Hardware info");
+    AppLog::println("  osd              Show OSD lines");
+    AppLog::println("  device           Device ID / license");
+    AppLog::println("  LICENSE:<hash>   Activate license");
+    AppLog::println("  clearlicense     Clear stored license");
+    AppLog::println("  help             This help");
     return;
   }
 
-  AppLog::println("Unbekannt. Tippe: help");
+  AppLog::println("Unknown. Type: help");
 }
 
 void startBridge() {
   if (bridgeStarted) return;
   bridgeStarted = true;
 
-  web.begin();
+  if (!webLockedOff) {
+    web.begin();
+  } else {
+    Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
+  }
   web.onMessage(handleUserCommand);
   AppLog::setWeb(&web);
 
@@ -393,13 +405,13 @@ void startBridge() {
   msp.sendV1(1);  // API_VERSION
 
   if (!bridge.connectAuto(5000)) {
-    Serial.println("!!! GoPro nicht verbunden – MSP aktiv, BLE-Config über Web");
+    Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   }
 
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",
                 settings.getRcShutterChannel(), MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
-  Serial.println("\nSerial + Web: gleiche Text-Befehle (help)");
-  Serial.println("Web-Terminal: gleiche Befehle wie Serial");
+  Serial.println("\nSerial + Web: same text commands (help)");
+  Serial.println("Web terminal: same commands as serial");
   Serial.print("Web URL: http://");
   Serial.println(web.localIP());
 }

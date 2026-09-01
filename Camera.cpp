@@ -110,7 +110,7 @@ void Camera::onCommandResponse(uint8_t* data, size_t length) {
   cmdResponseReceived_ = true;
 
   if (debugEnabled_) {
-    Serial.printf("→ Cmd Response: ID=0x%02X Status=0x%02X (%s) len=%u\n",
+    Serial.printf("→ Cmd response: ID=0x%02X Status=0x%02X (%s) len=%u\n",
                   lastCmdId_, lastCmdStatus_,
                   lastCmdStatus_ == 0x00 ? "SUCCESS" : "ERROR",
                   (unsigned)length);
@@ -141,7 +141,7 @@ void Camera::onCommandResponse(uint8_t* data, size_t length) {
     readField(serialNumber_);
 
     if (debugEnabled_) {
-      Serial.printf("  → Modell : %s (nr %u)\n", modelName_.c_str(), modelNumber_);
+      Serial.printf("  → Model  : %s (nr %u)\n", modelName_.c_str(), modelNumber_);
       Serial.printf("  → FW     : %s\n", firmwareVersion_.c_str());
       Serial.printf("  → Serial : %s\n", serialNumber_.c_str());
     }
@@ -154,7 +154,7 @@ void Camera::onSettingResponse(uint8_t* data, size_t length) {
   lastSettingStatus_ = data[2];
   settingResponseReceived_ = true;
   if (debugEnabled_) {
-    Serial.printf("→ Setting Response: ID=0x%02X Status=0x%02X (%s)\n",
+    Serial.printf("→ Setting response: ID=0x%02X Status=0x%02X (%s)\n",
                   lastSettingId_, lastSettingStatus_,
                   lastSettingStatus_ == 0x00 ? "SUCCESS" : "ERROR");
   }
@@ -162,7 +162,7 @@ void Camera::onSettingResponse(uint8_t* data, size_t length) {
 
 void Camera::onQueryResponse(uint8_t* data, size_t length) {
   if (length < 3) {
-    if (debugEnabled_) Serial.println("Query Response zu kurz");
+    if (debugEnabled_) Serial.println("Query response too short");
     return;
   }
 

@@ -51,7 +51,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     }
 
     if (expected_ > kMax) {
-      if (debug_) Serial.printf("[Asm] Message zu groß (%u)\n", (unsigned)expected_);
+      if (debug_) Serial.printf("[Asm] Message too large (%u)\n", (unsigned)expected_);
       reset();
       return false;
     }

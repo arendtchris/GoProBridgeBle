@@ -33,6 +33,9 @@ public:
    */
   bool activate(const String& serverHash);
 
+  /** Gespeicherten Hash löschen; Factory-Whitelist bleibt gültig. */
+  void clear();
+
   String deviceId() const;
   uint64_t chipId() const;
   String expectedHash() const;
