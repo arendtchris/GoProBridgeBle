@@ -37,7 +37,6 @@ public:
   void clear();
 
   String deviceId() const;
-  uint64_t chipId() const;
   String expectedHash() const;
 
   void printStatus() const;
@@ -48,6 +47,5 @@ private:
   bool active_ = false;
 
   static String sha256Hex(const String& input);
-  bool isFactoryLicensed() const;
   bool isStoredLicensed() const;
 };

@@ -1,6 +1,7 @@
 #include "License.h"
 #include "mbedtls/sha256.h"
 #include <cstring>
+#include "esp_mac.h"
 
 // Factory-Whitelist (eFuse-MAC)
 static const uint64_t kLicensedDevices[] = {};
@@ -11,15 +12,18 @@ void License::setSalt(const char* salt) {
   if (salt && salt[0]) salt_ = salt;
 }
 
-uint64_t License::chipId() const {
-  return ESP.getEfuseMac();
-}
-
 String License::deviceId() const {
-  char buf[64];
-  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-0x%012llX", (unsigned long long)chipId());
+  uint8_t mac[6] = {0};
+
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
+
+  char buf[40];
+  snprintf(buf, sizeof(buf),
+           "CAMBRIDGE-ESP32-0x%02X%02X%02X%02X%02X%02X",
+           mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   return String(buf);
 }
+
 
 String License::sha256Hex(const String& input) {
   uint8_t hash[32];
@@ -44,13 +48,7 @@ String License::expectedHash() const {
   return sha256Hex(deviceId() + String(salt_));
 }
 
-bool License::isFactoryLicensed() const {
-  const uint64_t id = chipId();
-  for (size_t i = 0; i < sizeof(kLicensedDevices) / sizeof(kLicensedDevices[0]); i++) {
-    if (id == kLicensedDevices[i]) return true;
-  }
-  return false;
-}
+ 
 
 bool License::isStoredLicensed() const {
   String stored = settings_.getLicenseHash();
@@ -59,9 +57,9 @@ bool License::isStoredLicensed() const {
 }
 
 bool License::check() {
-  active_ = isFactoryLicensed() || isStoredLicensed();
+  active_ = isStoredLicensed();
   if (!active_) {
-    Serial.printf("Serial: 0x%012llX  Device: %s\n", (unsigned long long)chipId(), deviceId().c_str());
+    Serial.printf("Device: %s\n", deviceId().c_str());
     Serial.println(F("Not licensed – send: LICENSE:<hash>"));
   }
   return active_;
@@ -94,16 +92,12 @@ bool License::activate(const String& serverHash) {
 
 void License::clear() {
   settings_.clearLicenseHash();
-  // Factory-Geräte bleiben lizenziert
-  active_ = isFactoryLicensed();
-  Serial.println(active_
-    ? F("License hash cleared (factory whitelist still active)")
-    : F("License cleared"));
+ 
+  Serial.println("License hash cleared");
 }
 
 void License::printStatus() const {
   Serial.print(F("Device ID: "));
   Serial.println(deviceId());
-  Serial.printf("Chip MAC : 0x%012llX\n", (unsigned long long)chipId());
   Serial.printf("Licensed : %s\n", active_ ? "yes" : "no");
 }
