@@ -43,7 +43,7 @@ public:
 
 private:
   AppSettings& settings_;
-  const char* salt_ = "SecretSalt0x7850D0AD4F7C";
+  const char* salt_ = "E1CB281809F6DA7FFE806FF164D7B1F2";
   bool active_ = false;
 
   static String sha256Hex(const String& input);
