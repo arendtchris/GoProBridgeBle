@@ -18,9 +18,7 @@ String License::deviceId() const {
   esp_read_mac(mac, ESP_MAC_WIFI_STA);
 
   char buf[40];
-  snprintf(buf, sizeof(buf),
-           "CAMBRIDGE-ESP32-0x%02X%02X%02X%02X%02X%02X",
-           mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-0x%02X%02X%02X%02X%02X%02X", mac[5], mac[4], mac[3], mac[2], mac[1], mac[0]);
   return String(buf);
 }
 
