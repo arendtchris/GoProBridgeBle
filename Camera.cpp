@@ -205,6 +205,10 @@ void Camera::onQuerySettingValuesResponse(uint8_t* data, size_t length) {
         break;
 
       default:
+        if (debugEnabled_) {
+          Serial.printf("  Unsupported setting ID: 0x%02X (len=%u)\n",
+                        settingId, valueLen);
+        }
         break;
     }
 
@@ -282,7 +286,34 @@ void Camera::onQueryStatusValuesResponse(uint8_t* data, size_t length) {
         break;
 
       default:
+        if (debugEnabled_) {
+          Serial.printf("  Unsupported status ID: 0x%02X (len=%u)\n",
+                        statusId, valueLen);
+        }
         break;
+    }
+
+    i += valueLen;
+  }
+}
+
+void Camera::onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length) {
+  size_t i = 3;
+
+  while (i + 1 < length) {
+    const uint8_t settingId = data[i++];
+    const uint8_t valueLen = data[i++];
+
+    if (i + valueLen > length) break;
+
+    if (debugEnabled_) {
+      Serial.printf("  Setting capability: ID=0x%02X len=%u value=",
+                    settingId, valueLen);
+      for (uint8_t j = 0; j < valueLen; ++j) {
+        Serial.printf("%02X", data[i + j]);
+        if (j + 1 < valueLen) Serial.print(" ");
+      }
+      Serial.println();
     }
 
     i += valueLen;
@@ -312,6 +343,10 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
 
     case 0x13:
       onQueryStatusValuesResponse(data, length);
+      break;
+
+    case 0x32:
+      onQuerySettingCapabilitiesResponse(data, length);
       break;
 
     default:
