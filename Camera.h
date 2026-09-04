@@ -47,7 +47,7 @@ public:
   // ---- Command / Setting Response-Flags (Bridge wartet darauf) ----
   bool     cmdResponseReceived() const     { return cmdResponseReceived_; }
   uint8_t  lastCmdId() const               { return lastCmdId_; }
-  uint8_t  lastCmdStatus() const           { return lastCmdStatus_; }
+  uint8_t  lastCmdStatus() const            { return lastCmdStatus_; }
   void     clearCmdResponse()              { cmdResponseReceived_ = false; }
 
   bool     settingResponseReceived() const { return settingResponseReceived_; }
@@ -74,6 +74,7 @@ public:
 private:
   void onQuerySettingValuesResponse(uint8_t* data, size_t length);
   void onQueryStatusValuesResponse(uint8_t* data, size_t length);
+  void onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length);
 
   bool debugEnabled_ = false;
 
