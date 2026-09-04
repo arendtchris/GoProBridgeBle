@@ -5,16 +5,19 @@
 #include <string>
 
 #include "Camera.h"
+#include "GoProProtocol.h"
 #include "MsgAssembler.h"
 
+// Backward-compatible aliases for the BLE UUID names used by Esp32CamBridge.
+// The actual protocol definitions live in GoProProtocol.h.
 namespace GoProBle {
-  static constexpr const char* SERVICE      = "FEA6";
-  static constexpr const char* CMD_REQ      = "b5f90072-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* CMD_RSP      = "b5f90073-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* SETTINGS     = "b5f90074-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* SETTINGS_RSP = "b5f90075-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* QUERY_REQ    = "b5f90076-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* QUERY_RSP    = "b5f90077-aa8d-11e3-9046-0002a5d5c51b";
+  static constexpr const char* SERVICE      = GoProProtocol::Ble::SERVICE;
+  static constexpr const char* CMD_REQ      = GoProProtocol::Ble::CMD_REQ;
+  static constexpr const char* CMD_RSP      = GoProProtocol::Ble::CMD_RSP;
+  static constexpr const char* SETTINGS     = GoProProtocol::Ble::SETTINGS;
+  static constexpr const char* SETTINGS_RSP = GoProProtocol::Ble::SETTINGS_RSP;
+  static constexpr const char* QUERY_REQ    = GoProProtocol::Ble::QUERY_REQ;
+  static constexpr const char* QUERY_RSP    = GoProProtocol::Ble::QUERY_RSP;
 }
 
 class Esp32CamBridge {
