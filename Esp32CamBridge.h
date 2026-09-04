@@ -55,6 +55,7 @@ public:
   // BLE-Commands (Payload von Camera, Write hier)
   bool shutter(bool on);
   bool queryStatus();
+  bool registerStatusUpdates();
   bool querySettings();
   bool queryHardwareInfo();
   bool querySingleStatus(uint8_t queryId);
