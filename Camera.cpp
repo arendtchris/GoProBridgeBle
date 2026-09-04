@@ -63,7 +63,6 @@ const char* Camera::framesPerSecondLabel() const {
   }
 }
 
-
 // ---- Payload builders ----
 
 size_t Camera::buildShutter(bool on, uint8_t* out, size_t maxLen) const {
@@ -187,6 +186,109 @@ void Camera::onSettingResponse(uint8_t* data, size_t length) {
   }
 }
 
+void Camera::onQuerySettingValuesResponse(uint8_t* data, size_t length) {
+  size_t i = 3;
+
+  while (i + 1 < length) {
+    const uint8_t settingId = data[i++];
+    const uint8_t valueLen = data[i++];
+
+    if (i + valueLen > length) break;
+
+    switch (settingId) {
+      case 0x02:
+        if (valueLen >= 1) videoResolution_ = data[i];
+        break;
+
+      case 0x03:
+        if (valueLen >= 1) framesPerSecond_ = data[i];
+        break;
+
+      default:
+        break;
+    }
+
+    i += valueLen;
+  }
+}
+
+void Camera::onQueryStatusValuesResponse(uint8_t* data, size_t length) {
+  size_t i = 3;
+
+  while (i + 1 < length) {
+    const uint8_t statusId = data[i++];
+    const uint8_t valueLen = data[i++];
+
+    if (i + valueLen > length) break;
+
+    switch (statusId) {
+      case 0x46:
+        if (valueLen == 1) batteryPercent_ = data[i];
+        break;
+
+      case 0x0A:
+        if (valueLen == 1) encodingActive_ = (data[i] != 0);
+        break;
+
+      case 0x0D: {
+        uint32_t v = 0;
+        if (valueLen == 4) {
+          v = (uint32_t)data[i] << 24 | (uint32_t)data[i + 1] << 16 |
+              (uint32_t)data[i + 2] << 8 | (uint32_t)data[i + 3];
+        } else if (valueLen == 2) {
+          v = (uint32_t)data[i] << 8 | data[i + 1];
+        } else if (valueLen == 1) {
+          v = data[i];
+        }
+        encodingDurationSeconds_ = v;
+        break;
+      }
+
+      case 0x36: {
+        uint32_t be = 0, le = 0;
+        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
+          be = (be << 8) | data[i + j];
+          le |= (uint32_t)data[i + j] << (8 * j);
+        }
+        sdRemaining_ = (be != 0) ? be : le;
+        break;
+      }
+
+      case 0x75: {
+        uint32_t be = 0, le = 0;
+        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
+          be = (be << 8) | data[i + j];
+          le |= (uint32_t)data[i + j] << (8 * j);
+        }
+        sdCapacity_ = (be != 0) ? be : le;
+        break;
+      }
+
+      case 0x22:
+      case 0x23:
+        if (valueLen == 4) {
+          remainingVideoSeconds_ =
+              (uint32_t)data[i] << 24 | (uint32_t)data[i + 1] << 16 |
+              (uint32_t)data[i + 2] << 8 | (uint32_t)data[i + 3];
+        }
+        break;
+
+      case 0x02:
+        if (valueLen >= 1) batteryBars_ = data[i];
+        break;
+
+      case 0x08:
+        if (valueLen == 1) systemBusy_ = (data[i] != 0);
+        break;
+
+      default:
+        break;
+    }
+
+    i += valueLen;
+  }
+}
+
 void Camera::onQueryResponse(uint8_t* data, size_t length) {
   if (length < 3) {
     if (debugEnabled_) Serial.println("Query response too short");
@@ -200,78 +302,25 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
     Serial.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n",
                   queryId, status, status == 0x00 ? "SUCCESS" : "ERROR");
   }
+
   if (status != 0x00) return;
 
-  size_t i = 3;
-  while (i + 1 < length) {
-    uint8_t statusId = data[i++];
-    uint8_t valueLen = data[i++];
-    if (i + valueLen > length) break;
+  switch (queryId) {
+    case 0x12:
+      onQuerySettingValuesResponse(data, length);
+      break;
 
-    switch (statusId) {
-      case 0x46:
-        if (valueLen == 1) batteryPercent_ = data[i];
-        break;
-      case 0x0A:
-        if (valueLen == 1) encodingActive_ = (data[i] != 0);
-        break;
-      case 0x0D: {
-        uint32_t v = 0;
-        if (valueLen == 4)
-          v = (uint32_t)data[i] << 24 | (uint32_t)data[i+1] << 16 |
-              (uint32_t)data[i+2] << 8 | (uint32_t)data[i+3];
-        else if (valueLen == 2)
-          v = (uint32_t)data[i] << 8 | data[i+1];
-        else if (valueLen == 1)
-          v = data[i];
-        encodingDurationSeconds_ = v;
-        break;
+    case 0x13:
+      onQueryStatusValuesResponse(data, length);
+      break;
+
+    default:
+      if (debugEnabled_) {
+        Serial.printf("Unsupported query ID: 0x%02X\n", queryId);
       }
-      case 0x36: {
-        uint32_t be = 0, le = 0;
-        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
-          be = (be << 8) | data[i + j];
-          le |= (uint32_t)data[i + j] << (8 * j);
-        }
-        sdRemaining_ = (be != 0) ? be : le;
-        break;
-      }
-      case 0x75: {
-        uint32_t be = 0, le = 0;
-        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
-          be = (be << 8) | data[i + j];
-          le |= (uint32_t)data[i + j] << (8 * j);
-        }
-        sdCapacity_ = (be != 0) ? be : le;
-        break;
-      }
-      case 0x22:
-      case 0x23:
-        if (valueLen == 4) {
-          remainingVideoSeconds_ =
-              (uint32_t)data[i] << 24 | (uint32_t)data[i+1] << 16 |
-              (uint32_t)data[i+2] << 8 | (uint32_t)data[i+3];
-        }
-        break;
-      case 0x02:
-        if (valueLen >= 1) {
-          if (queryId == 0x12) videoResolution_ = data[i];
-          else batteryBars_ = data[i];
-        }
-        break;
-      case 0x03:
-        if (valueLen >= 1 && queryId == 0x12) framesPerSecond_ = data[i];
-        break;
-      case 0x08:
-        if (valueLen == 1) systemBusy_ = (data[i] != 0);
-        break;
-      default:
-        break;
-    }
-    i += valueLen;
+      break;
   }
 }
-
 
 // ---- Custom OSD messages (uppercase, CAMLINK-style) ----
 
