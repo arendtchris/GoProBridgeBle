@@ -88,10 +88,8 @@ size_t Camera::buildQuerySettings(uint8_t* out, size_t maxLen) const {
 
 size_t Camera::buildRegisterSettingUpdates(uint8_t* out, size_t maxLen) const {
   static const uint8_t k[] = {
-    0x03,
-    GoProProtocol::Command::REGISTER_SETTING_UPDATES,
-    GoProProtocol::Setting::RESOLUTION,
-    GoProProtocol::Setting::FPS
+    0x01,
+    GoProProtocol::Command::REGISTER_SETTING_UPDATES
   };
   if (!out || maxLen < sizeof(k)) return 0;
   memcpy(out, k, sizeof(k));

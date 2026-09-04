@@ -438,8 +438,8 @@ void Esp32CamBridge::update() {
   if (connected_ && encrypted_ && !characteristics_.empty()) {
     if (millis() - lastStatusQuery_ >= STATUS_QUERY_INTERVAL_MS) {
       lastStatusQuery_ = millis();
-      queryStatus();
-      querySettings();
+   //   queryStatus();
+     // querySettings();
     }
   }
 }

@@ -509,6 +509,15 @@ void startBridge() {
     Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   }
 
+
+  delay(150);
+
+ bridge.registerStatusUpdates();
+
+  delay(150);
+ bridge.registerSettingUpdates();
+
+
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",
                 settings.getRcShutterChannel(), MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
   Serial.println("\nSerial + Web: same text commands (help)");
