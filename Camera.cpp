@@ -8,17 +8,36 @@
 
 const char* Camera::videoResolutionLabel() const {
   switch (videoResolution_) {
-    case 1:  return "4K";
-    case 4:  return "2.7K";
-    case 6:  return "2.7K 4:3";
-    case 7:  return "1440";
-    case 9:  return "1080";
-    case 12: return "720";
-    case 18: return "4K 4:3";
-    case 27: return "5.3K";
-    case 28: return "5.3K 8:7";
+    case 1:   return "4K";
+    case 4:   return "2.7K";
+    case 6:   return "2.7K 4:3";
+    case 7:   return "1440";
+    case 9:   return "1080";
+    case 12:  return "720";
+    case 18:  return "4K 4:3";
+    case 21:  return "5.6K";
+    case 24:  return "5K";
+    case 25:  return "5K 4:3";
+    case 26:  return "5.3K 8:7";
+    case 27:  return "5.3K 4:3";
+    case 28:  return "4K 8:7";
+    case 31:  return "8K";
+    case 35:  return "5.3K 21:9";
+    case 36:  return "4K 21:9";
+    case 37:  return "4K 1:1";
+    case 38:  return "900";
+    case 39:  return "4K SPH";
+    case 40:  return "8K 4:3";
+    case 44:  return "1440 4:3";
     case 100: return "5.3K";
-    default: return "?";
+    case 107: return "5.3K 8:7 V2";
+    case 108: return "4K 8:7 V2";
+    case 109: return "4K 9:16 V2";
+    case 110: return "1080 9:16 V2";
+    case 111: return "2.7K 4:3 V2";
+    case 112: return "4K 4:3 V2";
+    case 113: return "5.3K 4:3 V2";
+    default:  return "?";
   }
 }
 
@@ -27,15 +46,23 @@ const char* Camera::framesPerSecondLabel() const {
     case 0:  return "240";
     case 1:  return "120";
     case 2:  return "100";
+    case 3:  return "90";
     case 5:  return "60";
     case 6:  return "50";
     case 8:  return "30";
     case 9:  return "25";
     case 10: return "24";
     case 13: return "200";
+    case 15: return "400";
+    case 16: return "360";
+    case 17: return "300";
+    case 18: return "480";
+    case 19: return "960";
+    case 20: return "800";
     default: return "?";
   }
 }
+
 
 // ---- Payload builders ----
 
