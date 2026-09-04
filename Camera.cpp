@@ -59,6 +59,13 @@ size_t Camera::buildQuerySettings(uint8_t* out, size_t maxLen) const {
   return sizeof(k);
 }
 
+size_t Camera::buildRegisterSettingUpdates(uint8_t* out, size_t maxLen) const {
+  static const uint8_t k[] = { 0x03, 0x52, 0x02, 0x03 };
+  if (!out || maxLen < sizeof(k)) return 0;
+  memcpy(out, k, sizeof(k));
+  return sizeof(k);
+}
+
 size_t Camera::buildQueryHardwareInfo(uint8_t* out, size_t maxLen) const {
   if (!out || maxLen < 2) return 0;
   out[0] = 0x01; out[1] = 0x3C;
@@ -214,7 +221,9 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
     case 0x12: onQuerySettingValuesResponse(data, length); break;
     case 0x13: onQueryStatusValuesResponse(data, length); break;
     case 0x32: onQuerySettingCapabilitiesResponse(data, length); break;
+    case 0x52: onQuerySettingValuesResponse(data, length); break;
     case 0x53: onQueryStatusValuesResponse(data, length); break;
+    case 0x92: onQuerySettingValuesResponse(data, length); break;
     case 0x93: onQueryStatusValuesResponse(data, length); break;
     default:
       if (debugEnabled_) Serial.printf("Unsupported query ID: 0x%02X\n", queryId);
