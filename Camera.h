@@ -72,6 +72,9 @@ public:
   void onSettingResponse(uint8_t* data, size_t length);
 
 private:
+  void onQuerySettingValuesResponse(uint8_t* data, size_t length);
+  void onQueryStatusValuesResponse(uint8_t* data, size_t length);
+
   bool debugEnabled_ = false;
 
   uint8_t  batteryPercent_ = 0;
