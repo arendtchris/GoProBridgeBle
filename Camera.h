@@ -47,7 +47,7 @@ public:
   // ---- Command / Setting Response-Flags (Bridge wartet darauf) ----
   bool     cmdResponseReceived() const     { return cmdResponseReceived_; }
   uint8_t  lastCmdId() const               { return lastCmdId_; }
-  uint8_t  lastCmdStatus() const            { return lastCmdStatus_; }
+  uint8_t  lastCmdStatus() const           { return lastCmdStatus_; }
   void     clearCmdResponse()              { cmdResponseReceived_ = false; }
 
   bool     settingResponseReceived() const { return settingResponseReceived_; }
@@ -59,6 +59,7 @@ public:
   /** Shutter on/off → out Legacy [len][…] ; return Bytes */
   size_t buildShutter(bool on, uint8_t* out, size_t maxLen) const;
   size_t buildQueryStatus(uint8_t* out, size_t maxLen) const;
+  size_t buildRegisterStatusUpdates(uint8_t* out, size_t maxLen) const;
   size_t buildQuerySettings(uint8_t* out, size_t maxLen) const;
   size_t buildQueryHardwareInfo(uint8_t* out, size_t maxLen) const;
   size_t buildQuerySingleStatus(uint8_t queryId, uint8_t* out, size_t maxLen) const;
