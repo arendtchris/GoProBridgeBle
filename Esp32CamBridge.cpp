@@ -351,7 +351,6 @@ bool Esp32CamBridge::connectBonded(int index) {
   return finishConnect();
 }
 
-
 int Esp32CamBridge::getNumBonds() const {
   return NimBLEDevice::getNumBonds();
 }
@@ -439,8 +438,8 @@ void Esp32CamBridge::update() {
   if (connected_ && encrypted_ && !characteristics_.empty()) {
     if (millis() - lastStatusQuery_ >= STATUS_QUERY_INTERVAL_MS) {
       lastStatusQuery_ = millis();
-      queryStatus();
-      querySettings();
+   //   queryStatus();
+     // querySettings();
     }
   }
 }
@@ -493,9 +492,21 @@ bool Esp32CamBridge::queryStatus() {
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
+bool Esp32CamBridge::registerStatusUpdates() {
+  uint8_t buf[16];
+  size_t n = cam_.buildRegisterStatusUpdates(buf, sizeof(buf));
+  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+}
+
 bool Esp32CamBridge::querySettings() {
   uint8_t buf[8];
   size_t n = cam_.buildQuerySettings(buf, sizeof(buf));
+  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+}
+
+bool Esp32CamBridge::registerSettingUpdates() {
+  uint8_t buf[8];
+  size_t n = cam_.buildRegisterSettingUpdates(buf, sizeof(buf));
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 

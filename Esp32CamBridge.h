@@ -5,27 +5,21 @@
 #include <string>
 
 #include "Camera.h"
+#include "GoProProtocol.h"
 #include "MsgAssembler.h"
 
-/**
- * Open GoPro BLE UUIDs (Service FEA6)
- */
+// Backward-compatible aliases for the BLE UUID names used by Esp32CamBridge.
+// The actual protocol definitions live in GoProProtocol.h.
 namespace GoProBle {
-  static constexpr const char* SERVICE      = "FEA6";
-  static constexpr const char* CMD_REQ      = "b5f90072-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* CMD_RSP      = "b5f90073-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* SETTINGS     = "b5f90074-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* SETTINGS_RSP = "b5f90075-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* QUERY_REQ    = "b5f90076-aa8d-11e3-9046-0002a5d5c51b";
-  static constexpr const char* QUERY_RSP    = "b5f90077-aa8d-11e3-9046-0002a5d5c51b";
+  static constexpr const char* SERVICE      = GoProProtocol::Ble::SERVICE;
+  static constexpr const char* CMD_REQ      = GoProProtocol::Ble::CMD_REQ;
+  static constexpr const char* CMD_RSP      = GoProProtocol::Ble::CMD_RSP;
+  static constexpr const char* SETTINGS     = GoProProtocol::Ble::SETTINGS;
+  static constexpr const char* SETTINGS_RSP = GoProProtocol::Ble::SETTINGS_RSP;
+  static constexpr const char* QUERY_REQ    = GoProProtocol::Ble::QUERY_REQ;
+  static constexpr const char* QUERY_RSP    = GoProProtocol::Ble::QUERY_RSP;
 }
 
-/**
- * Esp32CamBridge – BLE/GATT Schicht + öffentliche API
- *
- * Camera liefert Payloads und parst Responses.
- * Pro Notify-Characteristic ein MsgAssembler.
- */
 class Esp32CamBridge {
 public:
   Esp32CamBridge();
@@ -38,7 +32,6 @@ public:
   bool scan(uint32_t timeoutMs = 5000);
   bool connect();
   bool connectBonded(int index = 0);
-  /** Alle Bonds der Reihe nach versuchen. */
   bool connectBondedTryAll();
   int  getNumBonds() const;
   bool connectAuto(uint32_t scanTimeoutMs = 5000);
@@ -48,14 +41,14 @@ public:
   bool isConnected() const { return connected_; }
   bool isEncrypted() const { return encrypted_; }
 
-  /** GoPro-Datenmodell / Parser – Getter direkt an camera() nutzen */
   Camera& camera() { return cam_; }
   const Camera& camera() const { return cam_; }
 
-  // BLE-Commands (Payload von Camera, Write hier)
   bool shutter(bool on);
   bool queryStatus();
+  bool registerStatusUpdates();
   bool querySettings();
+  bool registerSettingUpdates();
   bool queryHardwareInfo();
   bool querySingleStatus(uint8_t queryId);
   bool querySingleSetting(uint8_t queryId);
@@ -75,7 +68,6 @@ public:
   std::string getPeerName(const std::string& addr) const;
   std::string getLastPeerName() const { return lastPeerName_; }
 
-
 private:
   void loadNameStore();
   void saveNameStore();
@@ -89,7 +81,6 @@ private:
   static std::string uuidToStr(const NimBLEUUID& uuid);
 
   Camera cam_;
-
   MsgAssembler cmdAssembler_;
   MsgAssembler queryAssembler_;
   MsgAssembler settingAssembler_;

@@ -216,7 +216,7 @@ void handleUserCommand(const String& cmd) {
     if (bridge.connectAuto(8000)) {
       AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                      bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
-                     bridge.isEncrypted() ? "ja" : "nein");
+                     bridge.isEncrypted() ? "yes" : "no");
     } else {
       AppLog::println("Connect failed – scan / pairing?");
     }
@@ -231,7 +231,7 @@ void handleUserCommand(const String& cmd) {
     if (bridge.connectBondedTryAll()) {
       AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                      bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
-                     bridge.isEncrypted() ? "ja" : "nein");
+                     bridge.isEncrypted() ? "yes" : "no");
     } else {
       AppLog::println("Bond connect failed – bonds / scan?");
     }
@@ -254,7 +254,7 @@ void handleUserCommand(const String& cmd) {
       if (bridge.connectBonded(idx)) {
         AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                        bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
-                       bridge.isEncrypted() ? "ja" : "nein");
+                       bridge.isEncrypted() ? "yes" : "no");
       } else {
         AppLog::println("Bond connect failed");
       }
@@ -271,7 +271,7 @@ void handleUserCommand(const String& cmd) {
     if (bridge.connect()) {
       AppLog::printf("GoPro connected  Name=\"%s\"  enc=%s\n",
                      bridge.getLastPeerName().empty() ? "-" : bridge.getLastPeerName().c_str(),
-                     bridge.isEncrypted() ? "ja" : "nein");
+                     bridge.isEncrypted() ? "yes" : "no");
     } else {
       AppLog::println("Connect/GATT failed – try scan again");
     }
@@ -280,8 +280,8 @@ void handleUserCommand(const String& cmd) {
   // Nur gecachte Werte – queryStatus läuft periodisch in bridge.update()
   if (c.equalsIgnoreCase("status") || c.equalsIgnoreCase("2")) {
     AppLog::printf("Link: %s  Enc: %s\n",
-                   bridge.isConnected() ? "ja" : "nein",
-                   bridge.isEncrypted() ? "ja" : "nein");
+                   bridge.isConnected() ? "yes" : "no",
+                   bridge.isEncrypted() ? "yes" : "no");
     if (bridge.isConnected()) {
       AppLog::printf("Bat %u%%  Rec %s\n",
                      bridge.camera().getBatteryPercent(),
@@ -338,6 +338,104 @@ void handleUserCommand(const String& cmd) {
     AppLog::printf("RC shutter channel now: %u (saved)\n", (unsigned)settings.getRcShutterChannel());
     return;
   }
+
+  // ---- GoPro settings (Open GoPro) ----
+  // settings          → query + show Res/FPS
+  // get <id>          → query single setting ID
+  // set <id> <value>  → set setting (1-byte value)
+  if (c.equalsIgnoreCase("settings") || c.equalsIgnoreCase("setts")) {
+    if (!bridge.isConnected()) {
+      AppLog::println("Not connected");
+      return;
+    }
+    AppLog::println("Query settings (Res + FPS)…");
+    if (!bridge.querySettings()) {
+      AppLog::println("Query settings failed");
+      return;
+    }
+    delay(400);
+    AppLog::printf("  Resolution : %s  (id=%u)\n",
+                   bridge.camera().videoResolutionLabel(),
+                   (unsigned)bridge.camera().getVideoResolution());
+    AppLog::printf("  FPS        : %s  (id=%u)\n",
+                   bridge.camera().framesPerSecondLabel(),
+                   (unsigned)bridge.camera().getFramesPerSecond());
+    AppLog::println("Common IDs: 2=Resolution  3=FPS");
+    AppLog::println("Set:  set 2 27   (e.g. 5.3K)   set 3 8  (30fps)");
+    return;
+  }
+  if (c.startsWith("get ") || c.startsWith("GET ")) {
+    if (!bridge.isConnected()) {
+      AppLog::println("Not connected");
+      return;
+    }
+    int sp = c.indexOf(' ');
+    int id = c.substring(sp + 1).toInt();
+    if (id < 0 || id > 255) {
+      AppLog::println("Usage: get <settingId>");
+      return;
+    }
+    AppLog::printf("Query setting id=%u…\n", (unsigned)id);
+    if (!bridge.querySingleSetting((uint8_t)id)) {
+      AppLog::println("Query failed");
+      return;
+    }
+    delay(400);
+    // known cached fields after response
+    if (id == 2) {
+      AppLog::printf("  Resolution : %s  (raw=%u)\n",
+                     bridge.camera().videoResolutionLabel(),
+                     (unsigned)bridge.camera().getVideoResolution());
+    } else if (id == 3) {
+      AppLog::printf("  FPS        : %s  (raw=%u)\n",
+                     bridge.camera().framesPerSecondLabel(),
+                     (unsigned)bridge.camera().getFramesPerSecond());
+    } else {
+      AppLog::println("  Response received (see BLE log if debug on)");
+      AppLog::printf("  Cached Res=%u FPS=%u\n",
+                     (unsigned)bridge.camera().getVideoResolution(),
+                     (unsigned)bridge.camera().getFramesPerSecond());
+    }
+    return;
+  }
+  if (c.startsWith("set ") || c.startsWith("SET ")) {
+    if (!bridge.isConnected()) {
+      AppLog::println("Not connected");
+      return;
+    }
+    // set <id> <value>
+    int sp1 = c.indexOf(' ');
+    String rest = c.substring(sp1 + 1);
+    rest.trim();
+    int sp2 = rest.indexOf(' ');
+    if (sp2 < 0) {
+      AppLog::println("Usage: set <settingId> <value>");
+      AppLog::println("  e.g. set 2 27   (resolution 5.3K)");
+      AppLog::println("       set 3 8    (30 fps)");
+      return;
+    }
+    int id = rest.substring(0, sp2).toInt();
+    int val = rest.substring(sp2 + 1).toInt();
+    if (id < 0 || id > 255 || val < 0 || val > 255) {
+      AppLog::println("settingId and value must be 0…255");
+      return;
+    }
+    uint8_t v = (uint8_t)val;
+    uint8_t st = 2;
+    AppLog::printf("Set setting id=%u value=%u…\n", (unsigned)id, (unsigned)val);
+    bool ok = bridge.setSetting((uint8_t)id, &v, 1, &st, 3000);
+    AppLog::printf("  %s  status=%u\n", ok ? "OK" : "FAILED", (unsigned)st);
+    if (ok) {
+      delay(200);
+      bridge.querySettings();
+      delay(400);
+      AppLog::printf("  Now Res=%s FPS=%s\n",
+                     bridge.camera().videoResolutionLabel(),
+                     bridge.camera().framesPerSecondLabel());
+    }
+    return;
+  }
+
   if (c.equalsIgnoreCase("osd")) {
     AppLog::println("--- OSD ---");
     if (!bridge.isConnected()) {
@@ -369,6 +467,9 @@ void handleUserCommand(const String& cmd) {
     AppLog::println("  aux | aux <n>    RC channel show/set");
     AppLog::println("  status | 2       Status (battery/rec)");
     AppLog::println("  hw | info | 10   Hardware info");
+    AppLog::println("  settings         Query Res/FPS");
+    AppLog::println("  get <id>         Query setting ID");
+    AppLog::println("  set <id> <val>   Set setting (1 byte)");
     AppLog::println("  osd              Show OSD lines");
     AppLog::println("  device           Device ID / license");
     AppLog::println("  LICENSE:<hash>   Activate license");
@@ -407,6 +508,15 @@ void startBridge() {
   if (!bridge.connectAuto(5000)) {
     Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   }
+
+
+  delay(150);
+
+ bridge.registerStatusUpdates();
+
+  delay(150);
+ bridge.registerSettingUpdates();
+
 
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",
                 settings.getRcShutterChannel(), MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
