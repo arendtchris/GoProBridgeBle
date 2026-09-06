@@ -71,10 +71,6 @@ bool License::activate(const String& serverHash) {
   Serial.println(F("------------------"));
   Serial.print(F("Device ID  : "));
   Serial.println(deviceId());
-  Serial.print(F("Server Hash: "));
-  Serial.println(serverHash);
-  Serial.print(F("Local Hash : "));
-  Serial.println(localHash);
 
   if (!serverHash.equalsIgnoreCase(localHash)) {
     Serial.println(F("LICENSE INVALID"));
