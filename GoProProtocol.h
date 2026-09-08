@@ -41,6 +41,25 @@ static constexpr uint8_t SHUTTER = 0x01;
 } // namespace Command
 
 // -----------------------------------------------------------------------------
+// Protobuf feature/action IDs
+// -----------------------------------------------------------------------------
+namespace Proto {
+
+// Open GoPro RequestGetPresetStatus / NotifyPresetStatus.
+static constexpr uint8_t PRESET_STATUS_FEATURE       = 0xF5;
+static constexpr uint8_t GET_PRESET_STATUS           = 0x72;
+static constexpr uint8_t GET_PRESET_STATUS_RESPONSE  = 0xF2;
+static constexpr uint8_t PRESET_MODIFIED_NOTIFICATION = 0xF3;
+
+// RequestGetPresetStatus fields.
+static constexpr uint8_t PRESET_STATUS_REGISTER       = 1;
+static constexpr uint8_t PRESET_STATUS_UNREGISTER     = 2;
+static constexpr uint8_t PRESET_STATUS_CONSTANT_IDS   = 3;
+static constexpr uint8_t PRESET_STATUS_INCLUDE_HIDDEN = 4;
+
+} // namespace Proto
+
+// -----------------------------------------------------------------------------
 // Known GoPro setting IDs
 // -----------------------------------------------------------------------------
 namespace Setting {
