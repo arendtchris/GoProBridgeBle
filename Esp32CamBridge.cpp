@@ -29,11 +29,11 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks {
     b->settingAssembler_.reset();
     Serial.printf(">>> onDisconnect reason=%d\n", reason);
   }
-  void onAuthenticationComplete(ble_gap_conn_desc* desc) override {
-    if (!Esp32CamBridge::instance_ || !desc) return;
+  void onAuthenticationComplete(NimBLEConnInfo& info) override {
+    if (!Esp32CamBridge::instance_) return;
     Esp32CamBridge* b = Esp32CamBridge::instance_;
-    b->encrypted_ = desc->sec_state.encrypted;
-    b->bonded_ = desc->sec_state.bonded;
+    b->encrypted_ = info.isEncrypted();
+    b->bonded_ = info.isBonded();
     Serial.println(">>> Authentication complete");
   }
 };
@@ -127,18 +127,17 @@ bool Esp32CamBridge::waitForFlag(volatile bool& flag, uint32_t timeoutMs) {
 
 bool Esp32CamBridge::waitForCommandResponse(uint32_t timeoutMs) {
   uint32_t t0 = millis();
-  while (!cam_.commandResponseReceived()) {
+  while (!cam_.cmdResponseReceived()) {
     if (millis() - t0 > timeoutMs) return false;
     delay(10);
   }
-  return cam_.lastCommandStatus() == 0x00;
+  return cam_.lastCmdStatus() == 0x00;
 }
 
 // ---- NVS peer names ----
 void Esp32CamBridge::loadNameStore() {
   Preferences p;
   if (!p.begin("goprobridge", true)) return;
-  // simple: not listing all keys in this slim version – names filled on scan
   p.end();
 }
 
@@ -362,7 +361,6 @@ bool Esp32CamBridge::connectBondedTryAll() {
 }
 
 bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs) {
-  // Kurz scannen, Bonds matchen, sonst bonded indices, sonst full scan+connect
   int nBonds = NimBLEDevice::getNumBonds();
   Serial.printf("=== Bonded devices (%d) ===\n", nBonds);
   for (int i = 0; i < nBonds; i++) {
@@ -371,7 +369,6 @@ bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs) {
     Serial.printf("  [%d] %s \"%s\"\n", i, as.c_str(), getPeerName(as).c_str());
   }
 
-  // Prefer short scan + match bond by address
   device_ = nullptr;
   NimBLEScan* sc = NimBLEDevice::getScan();
   sc->setScanCallbacks(new BridgeScanCallbacks(), false);
