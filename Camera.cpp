@@ -490,12 +490,11 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
     return;
   }
 
-  /*// Protobuf response: Feature ID + Action ID + serialized message.
-  if  (data[1] == GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE ) {
-        Serial.println("Query response too short");
-    onGetAvailablePresetsResponse(data, length);
-    return;
-  }*/
+ if (data[0] == GoProProtocol::Proto::PRESET_STATUS_FEATURE &&
+    data[1] == GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE) {
+  onGetAvailablePresetsResponse(data, length);
+  return;
+}
 
   if (length < 3) {
     if (debugEnabled_) Serial.println("Query response too short");
