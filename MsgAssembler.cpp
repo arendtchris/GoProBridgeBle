@@ -68,10 +68,22 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   }
 
   if (assembling_ && got_ >= expected_) {
-    out[0] = (expected_ <= 0x1F) ? static_cast<uint8_t>(expected_ & 0x1F)
-                                 : static_cast<uint8_t>(0xFF);
-    memcpy(out + 1, buf_, expected_);
-    outLen = expected_ + 1;
+    // Normal GoPro query responses are passed to the legacy parsers with
+    // their length byte preserved. Protobuf query responses are different:
+    // the Camera parser expects the protobuf message itself to start at byte 0.
+    // NotifyPresetStatus starts with feature 0xF5 and action 0xF2/F3.
+    const bool isPresetProtobuf = expected_ >= 2 &&
+                                  buf_[0] == 0xF5 &&
+                                  (buf_[1] == 0xF2 || buf_[1] == 0xF3);
+    if (isPresetProtobuf) {
+      memcpy(out, buf_, expected_);
+      outLen = expected_;
+    } else {
+      out[0] = (expected_ <= 0x1F) ? static_cast<uint8_t>(expected_ & 0x1F)
+                                   : static_cast<uint8_t>(0xFF);
+      memcpy(out + 1, buf_, expected_);
+      outLen = expected_ + 1;
+    }
     reset();
     return true;
   }
