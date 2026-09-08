@@ -75,6 +75,8 @@ void startBridge() {
   delay(50); msp.sendV1(1);
   if(!bridge.connectAuto(5000))Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   delay(150); bridge.registerStatusUpdates(); delay(150); bridge.registerSettingUpdates();
+  delay(150); bridge.queryAvailablePresets();
+  
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",settings.getRcShutterChannel(),MSP_RC_HIGH_THRESHOLD,MSP_RC_LOW_THRESHOLD);
   Serial.println("\nSerial + Web: same text commands (help)");
   Serial.println("Web terminal: same commands as serial");
