@@ -22,6 +22,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks {
     if (!Esp32CamBridge::instance_) return;
     Esp32CamBridge* b = Esp32CamBridge::instance_;
     b->connected_ = b->encrypted_ = b->bonded_ = false;
+    b->presetsQueried_ = false;
     b->characteristics_.clear();
     if (b->wantConnected_)
       Serial.printf(">>> onDisconnect (reason %d) – auto-reconnect active\n", reason);
@@ -294,6 +295,7 @@ bool Esp32CamBridge::finishConnect() {
   }
 
   wantConnected_ = true;
+  presetsQueried_ = false;
   lastStatusQuery_ = millis();
   AppLog::printf("Connect OK  name=\"%s\"  Addr=%s\n",
                  lastPeerName_.empty() ? "-" : lastPeerName_.c_str(),
@@ -410,6 +412,7 @@ bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs) {
 
 void Esp32CamBridge::disconnect() {
   wantConnected_ = false;
+  presetsQueried_ = false;
   characteristics_.clear();
   cmdAssembler_.reset();
   queryAssembler_.reset();
@@ -436,6 +439,15 @@ void Esp32CamBridge::update() {
   }
 
   if (connected_ && encrypted_ && !characteristics_.empty()) {
+    if (!presetsQueried_ && !cam_.getModelName().empty()) {
+      if (queryAvailablePresets()) {
+        presetsQueried_ = true;
+        Serial.println("[Preset] Get Available Presets requested");
+      } else {
+        Serial.println("[Preset] Get Available Presets failed");
+      }
+    }
+
     if (millis() - lastStatusQuery_ >= STATUS_QUERY_INTERVAL_MS) {
       lastStatusQuery_ = millis();
    //   queryStatus();
