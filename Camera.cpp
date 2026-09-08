@@ -9,24 +9,57 @@
 
 const char* Camera::videoResolutionLabel() const {
   switch (videoResolution_) {
-    case 1: return "4K"; case 4: return "2.7K"; case 6: return "2.7K 4:3"; case 7: return "1440";
-    case 9: return "1080"; case 12: return "720"; case 18: return "4K 4:3"; case 21: return "5.6K";
-    case 24: return "5K"; case 25: return "5K 4:3"; case 26: return "5.3K 8:7"; case 27: return "5.3K 4:3";
-    case 28: return "4K 8:7"; case 31: return "8K"; case 35: return "5.3K 21:9"; case 36: return "4K 21:9";
-    case 37: return "4K 1:1"; case 38: return "900"; case 39: return "4K SPH"; case 40: return "8K 4:3";
-    case 44: return "1440 4:3"; case 100: return "5.3K"; case 107: return "5.3K 8:7 V2";
-    case 108: return "4K 8:7 V2"; case 109: return "4K 9:16 V2"; case 110: return "1080 9:16 V2";
-    case 111: return "2.7K 4:3 V2"; case 112: return "4K 4:3 V2"; case 113: return "5.3K 4:3 V2";
+    case 1: return "4K";
+    case 4: return "2.7K";
+    case 6: return "2.7K 4:3";
+    case 7: return "1440";
+    case 9: return "1080";
+    case 12: return "720";
+    case 18: return "4K 4:3";
+    case 21: return "5.6K";
+    case 24: return "5K";
+    case 25: return "5K 4:3";
+    case 26: return "5.3K 8:7";
+    case 27: return "5.3K 4:3";
+    case 28: return "4K 8:7";
+    case 31: return "8K";
+    case 35: return "5.3K 21:9";
+    case 36: return "4K 21:9";
+    case 37: return "4K 1:1";
+    case 38: return "900";
+    case 39: return "4K SPH";
+    case 40: return "8K 4:3";
+    case 44: return "1440 4:3";
+    case 100: return "5.3K";
+    case 107: return "5.3K 8:7 V2";
+    case 108: return "4K 8:7 V2";
+    case 109: return "4K 9:16 V2";
+    case 110: return "1080 9:16 V2";
+    case 111: return "2.7K 4:3 V2";
+    case 112: return "4K 4:3 V2";
+    case 113: return "5.3K 4:3 V2";
     default: return "?";
   }
 }
 
 const char* Camera::framesPerSecondLabel() const {
   switch (framesPerSecond_) {
-    case 0: return "240"; case 1: return "120"; case 2: return "100"; case 3: return "90";
-    case 5: return "60"; case 6: return "50"; case 8: return "30"; case 9: return "25"; case 10: return "24";
-    case 13: return "200"; case 15: return "400"; case 16: return "360"; case 17: return "300";
-    case 18: return "480"; case 19: return "960"; case 20: return "800";
+    case 0: return "240";
+    case 1: return "120";
+    case 2: return "100";
+    case 3: return "90";
+    case 5: return "60";
+    case 6: return "50";
+    case 8: return "30";
+    case 9: return "25";
+    case 10: return "24";
+    case 13: return "200";
+    case 15: return "400";
+    case 16: return "360";
+    case 17: return "300";
+    case 18: return "480";
+    case 19: return "960";
+    case 20: return "800";
     default: return "?";
   }
 }
@@ -110,6 +143,7 @@ size_t Camera::buildQueryAvailablePresets(uint8_t* out, size_t maxLen) const {
   // field 4: include_hidden = true
   // This is protobuf wire format: field 3/4 are bool varints.
   static const uint8_t k[] = {
+    0x06,
     GoProProtocol::Proto::PRESET_STATUS_FEATURE,
     GoProProtocol::Proto::GET_PRESET_STATUS,
     0x18, 0x01,
@@ -181,14 +215,15 @@ static bool readProtoField(const uint8_t* data, size_t length, size_t& pos,
       if (pos + 8 > length) return false;
       pos += 8;
       return true;
-    case 2: {
-      uint64_t n = 0;
-      if (!readProtoVarint(data, length, pos, n) || n > length - pos) return false;
-      bytes = data + pos;
-      bytesLen = (size_t)n;
-      pos += bytesLen;
-      return true;
-    }
+    case 2:
+      {
+        uint64_t n = 0;
+        if (!readProtoVarint(data, length, pos, n) || n > length - pos) return false;
+        bytes = data + pos;
+        bytesLen = (size_t)n;
+        pos += bytesLen;
+        return true;
+      }
     case 5:
       if (pos + 4 > length) return false;
       pos += 4;
@@ -272,8 +307,7 @@ bool Camera::parsePresetGroup(const uint8_t* data, size_t length, int32_t groupI
 }
 
 void Camera::onGetAvailablePresetsResponse(const uint8_t* data, size_t length) {
-  if (!data || length < 2 || data[0] != GoProProtocol::Proto::PRESET_STATUS_FEATURE ||
-      data[1] != GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE) return;
+  if (!data || length < 2 || data[0] != GoProProtocol::Proto::PRESET_STATUS_FEATURE || data[1] != GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE) return;
 
   clearPresets();
   size_t pos = 2;
@@ -385,32 +419,35 @@ void Camera::onQueryStatusValuesResponse(uint8_t* data, size_t length) {
       case GoProProtocol::Status::ENCODING_ACTIVE:
         if (valueLen == 1) encodingActive_ = (data[i] != 0);
         break;
-      case GoProProtocol::Status::ENCODING_DURATION: {
-        uint32_t v = 0;
-        if (valueLen == 4) v = (uint32_t)data[i] << 24 | (uint32_t)data[i + 1] << 16 | (uint32_t)data[i + 2] << 8 | (uint32_t)data[i + 3];
-        else if (valueLen == 2) v = (uint32_t)data[i] << 8 | data[i + 1];
-        else if (valueLen == 1) v = data[i];
-        encodingDurationSeconds_ = v;
-        break;
-      }
-      case GoProProtocol::Status::SD_REMAINING: {
-        uint32_t be = 0, le = 0;
-        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
-          be = (be << 8) | data[i + j];
-          le |= (uint32_t)data[i + j] << (8 * j);
+      case GoProProtocol::Status::ENCODING_DURATION:
+        {
+          uint32_t v = 0;
+          if (valueLen == 4) v = (uint32_t)data[i] << 24 | (uint32_t)data[i + 1] << 16 | (uint32_t)data[i + 2] << 8 | (uint32_t)data[i + 3];
+          else if (valueLen == 2) v = (uint32_t)data[i] << 8 | data[i + 1];
+          else if (valueLen == 1) v = data[i];
+          encodingDurationSeconds_ = v;
+          break;
         }
-        sdRemaining_ = (be != 0) ? be : le;
-        break;
-      }
-      case GoProProtocol::Status::SD_CAPACITY: {
-        uint32_t be = 0, le = 0;
-        for (uint8_t j = 0; j < valueLen && j < 4; j++) {
-          be = (be << 8) | data[i + j];
-          le |= (uint32_t)data[i + j] << (8 * j);
+      case GoProProtocol::Status::SD_REMAINING:
+        {
+          uint32_t be = 0, le = 0;
+          for (uint8_t j = 0; j < valueLen && j < 4; j++) {
+            be = (be << 8) | data[i + j];
+            le |= (uint32_t)data[i + j] << (8 * j);
+          }
+          sdRemaining_ = (be != 0) ? be : le;
+          break;
         }
-        sdCapacity_ = (be != 0) ? be : le;
-        break;
-      }
+      case GoProProtocol::Status::SD_CAPACITY:
+        {
+          uint32_t be = 0, le = 0;
+          for (uint8_t j = 0; j < valueLen && j < 4; j++) {
+            be = (be << 8) | data[i + j];
+            le |= (uint32_t)data[i + j] << (8 * j);
+          }
+          sdCapacity_ = (be != 0) ? be : le;
+          break;
+        }
       case GoProProtocol::Status::REMAINING_VIDEO_TIME_1:
       case GoProProtocol::Status::REMAINING_VIDEO_TIME_2:
         if (valueLen == 4) remainingVideoSeconds_ = (uint32_t)data[i] << 24 | (uint32_t)data[i + 1] << 16 | (uint32_t)data[i + 2] << 8 | (uint32_t)data[i + 3];
@@ -453,13 +490,12 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
     return;
   }
 
-  // Protobuf response: Feature ID + Action ID + serialized message.
-  if (data[0] == GoProProtocol::Proto::PRESET_STATUS_FEATURE &&
-      (data[1] == GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE ||
-       data[1] == GoProProtocol::Proto::PRESET_MODIFIED_NOTIFICATION)) {
+  /*// Protobuf response: Feature ID + Action ID + serialized message.
+  if  (data[1] == GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE ) {
+        Serial.println("Query response too short");
     onGetAvailablePresetsResponse(data, length);
     return;
-  }
+  }*/
 
   if (length < 3) {
     if (debugEnabled_) Serial.println("Query response too short");
@@ -503,7 +539,8 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
 // ---- Custom OSD messages (uppercase, CAMLINK-style) ----
 
 static void osdToUpper(char* s) {
-  for (; s && *s; ++s) if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 'a' + 'A');
+  for (; s && *s; ++s)
+    if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 'a' + 'A');
 }
 
 void Camera::getCustomOsdMsg1(char* out, size_t outLen) const {

@@ -12,7 +12,7 @@
 #include "WebTerminal.h"
 #include "esp_system.h"
 
-bool appDebug = false;
+bool appDebug = true;
 HardwareSerial MSPSerial(1);
 MSP msp;
 Esp32CamBridge bridge;
