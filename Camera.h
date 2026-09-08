@@ -7,6 +7,22 @@
 
 class Camera {
 public:
+  static constexpr uint8_t MAX_PRESETS = 32;
+
+  struct PresetInfo {
+    int32_t id = 0;
+    int32_t groupId = 0;
+    int32_t mode = 0;
+    int32_t titleId = -1;
+    int32_t titleNumber = 0;
+    int32_t icon = 0;
+    bool userDefined = false;
+    bool modified = false;
+    bool fixed = false;
+    bool visible = true;
+    std::string customName;
+  };
+
   Camera() = default;
 
   void setDebug(bool on) { debugEnabled_ = on; }
@@ -35,6 +51,11 @@ public:
   const std::string& getSerialNumber() const    { return serialNumber_; }
   uint8_t            getModelNumber() const     { return modelNumber_; }
 
+  uint8_t getPresetCount() const { return presetCount_; }
+  const PresetInfo* getPreset(uint8_t index) const;
+  bool hasPresets() const { return presetCount_ > 0; }
+  void clearPresets();
+
   bool     cmdResponseReceived() const     { return cmdResponseReceived_; }
   uint8_t  lastCmdId() const               { return lastCmdId_; }
   uint8_t  lastCmdStatus() const           { return lastCmdStatus_; }
@@ -51,6 +72,7 @@ public:
   size_t buildQuerySettings(uint8_t* out, size_t maxLen) const;
   size_t buildRegisterSettingUpdates(uint8_t* out, size_t maxLen) const;
   size_t buildQueryHardwareInfo(uint8_t* out, size_t maxLen) const;
+  size_t buildQueryAvailablePresets(uint8_t* out, size_t maxLen) const;
   size_t buildQuerySingleStatus(uint8_t queryId, uint8_t* out, size_t maxLen) const;
   size_t buildQuerySingleSetting(uint8_t queryId, uint8_t* out, size_t maxLen) const;
   size_t buildSetSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
@@ -64,6 +86,11 @@ private:
   void onQuerySettingValuesResponse(uint8_t* data, size_t length);
   void onQueryStatusValuesResponse(uint8_t* data, size_t length);
   void onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length);
+  void onGetAvailablePresetsResponse(const uint8_t* data, size_t length);
+
+  bool parsePresetGroup(const uint8_t* data, size_t length, int32_t groupId);
+  bool parsePreset(const uint8_t* data, size_t length, int32_t groupId);
+  void addPreset(const PresetInfo& preset);
 
   bool debugEnabled_ = false;
 
@@ -82,6 +109,9 @@ private:
   std::string modelName_;
   std::string firmwareVersion_;
   std::string serialNumber_;
+
+  PresetInfo presetList_[MAX_PRESETS];
+  uint8_t presetCount_ = 0;
 
   volatile bool    cmdResponseReceived_ = false;
   volatile uint8_t lastCmdId_ = 0;
