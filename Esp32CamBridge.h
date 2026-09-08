@@ -50,6 +50,7 @@ public:
   bool querySettings();
   bool registerSettingUpdates();
   bool queryHardwareInfo();
+  bool queryAvailablePresets();
   bool querySingleStatus(uint8_t queryId);
   bool querySingleSetting(uint8_t queryId);
   bool setSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
