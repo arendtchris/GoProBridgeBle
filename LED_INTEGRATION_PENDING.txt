@@ -1,0 +1,1 @@
+LED_BUILTIN status helper added in commit 082bedd72522a1c341380a6fd343ab82d99cce39. Integration into Esp32CamBridge is pending.
