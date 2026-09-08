@@ -18,11 +18,10 @@ void presetStatusTask(void*) {
     if (!connected) {
       queriedForConnection = false;
     } else if (!queriedForConnection) {
-      // connectAuto()/finishConnect() waits for Hardware Info before it
-      // returns, so the first connected state here is intentionally queried
-      // after Hardware Info has completed.
-      delay(100);
-      if (bridge.isConnected()) {
+      // Wait until Hardware Info has been received. connectAuto()/finishConnect()
+      // requests it synchronously, but connected_ becomes true earlier in the
+      // BLE lifecycle.
+      if (bridge.isEncrypted() && !bridge.camera().getModelName().empty()) {
         if (bridge.queryAvailablePresets()) {
           Serial.println("[Preset] Get Available Presets requested");
         } else {
@@ -42,8 +41,7 @@ void presetStatusStart() {
   xTaskCreate(presetStatusTask, "PresetStatus", 4096, nullptr, 1, &taskHandle);
 }
 
-// Start after global construction. The task waits until the bridge is actually
-// connected, so it does not send anything before NimBLE/GATT is ready.
+// Start after global construction. The worker waits until the bridge is ready.
 namespace {
 struct PresetStatusAutoStart {
   PresetStatusAutoStart() { presetStatusStart(); }
