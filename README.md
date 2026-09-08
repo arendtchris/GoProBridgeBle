@@ -37,7 +37,7 @@ Serial log mirrors the same four lines (`MSG0`…`MSG3`).
 ## Hardware
 
 | Signal | ESP32-C3 (default) | Notes |
-|--------|-------------------|--------|
+|--------|-------------------|-------|
 | MSP RX | GPIO 20 | ← FC TX |
 | MSP TX | GPIO 21 | → FC RX |
 | 5 V / GND | from FC | common ground |
@@ -80,6 +80,8 @@ Works with analog, HDZero, Walksnail, DJI video links — the ESP talks to the *
 | `bonds` / `clear` | List / delete bonds |
 | `aux` / `aux <n>` | Show / set RC shutter channel (0-based, stored in NVS) |
 | `status` / `hw` | Link status / hardware info |
+| `settings` / `get` / `set` | Query and change GoPro settings |
+| `presets` | List cached GoPro presets |
 | `help` | Help |
 
 Buttons: **REC**, **STOP**, **Scan**, **Reconnect**.
@@ -102,11 +104,10 @@ Also used internally: MSP_STATUS (armed), MSP_RC (AUX), MSP2_SET_TEXT (Custom OS
 ## Project layout
 
 ```text
-GoProBridgeBle.ino   Main loop, MSP handlers, OSD, web commands
+GoProBridgeBle.ino   Main loop, MSP handlers and OSD
 Camera.h / .cpp      NimBLE client, Open GoPro query/command, bonds
 msp.h / .cpp         MSP v1/v2, Custom Text / OSD
-WebTerminal.h / .cpp SoftAP + WebSocket terminal
-AppLog.h / .cpp      Serial (+ optional web) logging
+WebTerminal.h / .cpp SoftAP, WebSocket, command handling and logging
 CommandParser.*      JSON/text command helper
 config.h             Pins, Wi‑Fi, RC defaults
 ```

@@ -1,9 +1,9 @@
 #include "Esp32CamBridge.h"
-#include "WebTerminal.h"
+#include "AppLog.h"
 
 bool Esp32CamBridge::queryAvailablePresets() {
   if (!connected_) {
-    web.println("Get Available Presets: not connected");
+    AppLog::println("Get Available Presets: not connected");
     return false;
   }
 
@@ -13,8 +13,9 @@ bool Esp32CamBridge::queryAvailablePresets() {
 
   if (debugEnabled_) {
     Serial.print("[Preset] TX: ");
-    for (size_t i = 0; i < n; ++i)
+    for (size_t i = 0; i < n; ++i) {
       Serial.printf("%02X%s", buf[i], i + 1 < n ? " " : "");
+    }
     Serial.println();
   }
 
