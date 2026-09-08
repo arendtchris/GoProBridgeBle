@@ -11,31 +11,11 @@ public:
     set(false);
     state_ = State::Disconnected;
     lastToggle_ = millis();
-  }
 
-  void update() {
-    const uint32_t now = millis();
-    uint32_t interval = 0;
-
-    switch (state_) {
-      case State::Connecting:
-        interval = 500;   // slow: 1 Hz blink
-        break;
-      case State::ConnectedPulse:
-        interval = 125;   // fast: 4 Hz blink
-        break;
-      case State::Connected:
-        set(true);
-        return;
-      case State::Disconnected:
-      default:
-        set(false);
-        return;
-    }
-
-    if (now - lastToggle_ >= interval) {
-      lastToggle_ = now;
-      set(!ledOn_);
+    // The BLE connect/scan code contains blocking waits. Run the LED state
+    // machine independently so the feedback remains visible during those waits.
+    if (!task_) {
+      xTaskCreate(ledTaskEntry, "GoProLed", 2048, this, 1, &task_);
     }
   }
 
@@ -57,15 +37,6 @@ public:
     set(false);
   }
 
-  void service() {
-    if (state_ == State::ConnectedPulse && (int32_t)(millis() - pulseUntil_) >= 0) {
-      state_ = State::Connected;
-      set(true);
-      return;
-    }
-    update();
-  }
-
 private:
   enum class State : uint8_t {
     Disconnected,
@@ -74,13 +45,56 @@ private:
     Connected
   };
 
+  static void ledTaskEntry(void* arg) {
+    static_cast<LedStatus*>(arg)->taskLoop();
+    vTaskDelete(nullptr);
+  }
+
+  void taskLoop() {
+    for (;;) {
+      const uint32_t now = millis();
+
+      switch (state_) {
+        case State::Connecting:
+          if (now - lastToggle_ >= 500) {       // slow: 1 Hz
+            lastToggle_ = now;
+            set(!ledOn_);
+          }
+          break;
+
+        case State::ConnectedPulse:
+          if (now - lastToggle_ >= 125) {       // fast: 4 Hz
+            lastToggle_ = now;
+            set(!ledOn_);
+          }
+          if ((int32_t)(now - pulseUntil_) >= 0) {
+            state_ = State::Connected;
+            set(true);
+          }
+          break;
+
+        case State::Connected:
+          set(true);
+          break;
+
+        case State::Disconnected:
+        default:
+          set(false);
+          break;
+      }
+
+      vTaskDelay(pdMS_TO_TICKS(20));
+    }
+  }
+
   void set(bool on) {
     ledOn_ = on;
     digitalWrite(GO_PRO_LED_PIN, on ? HIGH : LOW);
   }
 
-  State state_ = State::Disconnected;
-  bool ledOn_ = false;
-  uint32_t lastToggle_ = 0;
-  uint32_t pulseUntil_ = 0;
+  volatile State state_ = State::Disconnected;
+  volatile bool ledOn_ = false;
+  volatile uint32_t lastToggle_ = 0;
+  volatile uint32_t pulseUntil_ = 0;
+  TaskHandle_t task_ = nullptr;
 };
