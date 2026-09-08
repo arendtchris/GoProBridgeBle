@@ -1,12 +1,13 @@
 #pragma once
 
 #include <Arduino.h>
+#include "config.h"
 
 /** LED feedback for GoPro BLE connection state. */
 class LedStatus {
 public:
   void begin() {
-    pinMode(LED_BUILTIN, OUTPUT);
+    pinMode(GO_PRO_LED_PIN, OUTPUT);
     set(false);
     state_ = State::Disconnected;
     lastToggle_ = millis();
@@ -75,7 +76,7 @@ private:
 
   void set(bool on) {
     ledOn_ = on;
-    digitalWrite(LED_BUILTIN, on ? HIGH : LOW);
+    digitalWrite(GO_PRO_LED_PIN, on ? HIGH : LOW);
   }
 
   State state_ = State::Disconnected;
