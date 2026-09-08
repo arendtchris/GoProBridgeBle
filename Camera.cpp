@@ -103,6 +103,23 @@ size_t Camera::buildQueryHardwareInfo(uint8_t* out, size_t maxLen) const {
   return 2;
 }
 
+size_t Camera::buildQueryAvailablePresets(uint8_t* out, size_t maxLen) const {
+  // Open GoPro RequestGetPresetStatus:
+  // feature 0xF5, action 0x72
+  // field 3: use_constant_setting_ids = true
+  // field 4: include_hidden = true
+  // This is protobuf wire format: field 3/4 are bool varints.
+  static const uint8_t k[] = {
+    GoProProtocol::Proto::PRESET_STATUS_FEATURE,
+    GoProProtocol::Proto::GET_PRESET_STATUS,
+    0x18, 0x01,
+    0x20, 0x01
+  };
+  if (!out || maxLen < sizeof(k)) return 0;
+  memcpy(out, k, sizeof(k));
+  return sizeof(k);
+}
+
 size_t Camera::buildQuerySingleStatus(uint8_t queryId, uint8_t* out, size_t maxLen) const {
   if (!out || maxLen < 3) return 0;
   out[0] = 0x02;
@@ -129,6 +146,159 @@ size_t Camera::buildSetSetting(uint8_t settingId, const uint8_t* value, uint8_t 
   out[2] = valueLen;
   memcpy(&out[3], value, valueLen);
   return (size_t)(body + 1);
+}
+
+// ---- Preset protobuf helpers ----
+
+static bool readProtoVarint(const uint8_t* data, size_t length, size_t& pos, uint64_t& value) {
+  value = 0;
+  uint8_t shift = 0;
+  while (pos < length && shift < 64) {
+    const uint8_t b = data[pos++];
+    value |= (uint64_t)(b & 0x7F) << shift;
+    if ((b & 0x80) == 0) return true;
+    shift += 7;
+  }
+  return false;
+}
+
+static bool readProtoField(const uint8_t* data, size_t length, size_t& pos,
+                           uint32_t& field, uint8_t& wire, uint64_t& varint,
+                           const uint8_t*& bytes, size_t& bytesLen) {
+  if (pos >= length) return false;
+  uint64_t key = 0;
+  if (!readProtoVarint(data, length, pos, key)) return false;
+  field = (uint32_t)(key >> 3);
+  wire = (uint8_t)(key & 0x07);
+  bytes = nullptr;
+  bytesLen = 0;
+  varint = 0;
+
+  switch (wire) {
+    case 0:
+      return readProtoVarint(data, length, pos, varint);
+    case 1:
+      if (pos + 8 > length) return false;
+      pos += 8;
+      return true;
+    case 2: {
+      uint64_t n = 0;
+      if (!readProtoVarint(data, length, pos, n) || n > length - pos) return false;
+      bytes = data + pos;
+      bytesLen = (size_t)n;
+      pos += bytesLen;
+      return true;
+    }
+    case 5:
+      if (pos + 4 > length) return false;
+      pos += 4;
+      return true;
+    default:
+      return false;
+  }
+}
+
+void Camera::clearPresets() {
+  presetCount_ = 0;
+  for (uint8_t i = 0; i < MAX_PRESETS; ++i) presetList_[i] = PresetInfo{};
+}
+
+const Camera::PresetInfo* Camera::getPreset(uint8_t index) const {
+  return index < presetCount_ ? &presetList_[index] : nullptr;
+}
+
+void Camera::addPreset(const PresetInfo& preset) {
+  if (presetCount_ >= MAX_PRESETS) {
+    if (debugEnabled_) Serial.printf("  Preset list full (%u), ignoring further presets\n", MAX_PRESETS);
+    return;
+  }
+  presetList_[presetCount_++] = preset;
+}
+
+bool Camera::parsePreset(const uint8_t* data, size_t length, int32_t groupId) {
+  PresetInfo preset;
+  preset.groupId = groupId;
+  size_t pos = 0;
+
+  while (pos < length) {
+    uint32_t field = 0;
+    uint8_t wire = 0;
+    uint64_t value = 0;
+    const uint8_t* bytes = nullptr;
+    size_t bytesLen = 0;
+    if (!readProtoField(data, length, pos, field, wire, value, bytes, bytesLen)) return false;
+
+    if (wire == 0) {
+      switch (field) {
+        case 1: preset.id = (int32_t)value; break;
+        case 2: preset.mode = (int32_t)value; break;
+        case 3: preset.titleId = (int32_t)value; break;
+        case 4: preset.titleNumber = (int32_t)value; break;
+        case 5: preset.userDefined = value != 0; break;
+        case 6: preset.icon = (int32_t)value; break;
+        case 8: preset.modified = value != 0; break;
+        case 9: preset.fixed = value != 0; break;
+        case 11: preset.visible = value != 0; break;
+        default: break;
+      }
+    } else if (wire == 2 && field == 10 && bytes) {
+      preset.customName.assign(reinterpret_cast<const char*>(bytes), bytesLen);
+    }
+  }
+
+  addPreset(preset);
+  return true;
+}
+
+bool Camera::parsePresetGroup(const uint8_t* data, size_t length, int32_t groupId) {
+  size_t pos = 0;
+  int32_t actualGroupId = groupId;
+
+  while (pos < length) {
+    uint32_t field = 0;
+    uint8_t wire = 0;
+    uint64_t value = 0;
+    const uint8_t* bytes = nullptr;
+    size_t bytesLen = 0;
+    if (!readProtoField(data, length, pos, field, wire, value, bytes, bytesLen)) return false;
+
+    if (wire == 0 && field == 1) {
+      actualGroupId = (int32_t)value;
+    } else if (wire == 2 && field == 2 && bytes) {
+      if (!parsePreset(bytes, bytesLen, actualGroupId)) return false;
+    }
+  }
+  return true;
+}
+
+void Camera::onGetAvailablePresetsResponse(const uint8_t* data, size_t length) {
+  if (!data || length < 2 || data[0] != GoProProtocol::Proto::PRESET_STATUS_FEATURE ||
+      data[1] != GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE) return;
+
+  clearPresets();
+  size_t pos = 2;
+  while (pos < length) {
+    uint32_t field = 0;
+    uint8_t wire = 0;
+    uint64_t value = 0;
+    const uint8_t* bytes = nullptr;
+    size_t bytesLen = 0;
+    if (!readProtoField(data, length, pos, field, wire, value, bytes, bytesLen)) break;
+    if (wire == 2 && field == 1 && bytes) {
+      parsePresetGroup(bytes, bytesLen, 0);
+    }
+  }
+
+  if (debugEnabled_) {
+    Serial.printf("=== Available Presets: %u ===\n", presetCount_);
+    for (uint8_t i = 0; i < presetCount_; ++i) {
+      const PresetInfo& p = presetList_[i];
+      Serial.printf("  [%u] id=%ld group=%ld mode=%ld title=%ld number=%ld icon=%ld custom=%s visible=%s name=\"%s\"\n",
+                    i, (long)p.id, (long)p.groupId, (long)p.mode, (long)p.titleId,
+                    (long)p.titleNumber, (long)p.icon, p.userDefined ? "YES" : "NO",
+                    p.visible ? "YES" : "NO", p.customName.c_str());
+    }
+  }
 }
 
 // ---- Response parsers ----
@@ -278,6 +448,19 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length) {
 }
 
 void Camera::onQueryResponse(uint8_t* data, size_t length) {
+  if (!data || length < 2) {
+    if (debugEnabled_) Serial.println("Query response too short");
+    return;
+  }
+
+  // Protobuf response: Feature ID + Action ID + serialized message.
+  if (data[0] == GoProProtocol::Proto::PRESET_STATUS_FEATURE &&
+      (data[1] == GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE ||
+       data[1] == GoProProtocol::Proto::PRESET_MODIFIED_NOTIFICATION)) {
+    onGetAvailablePresetsResponse(data, length);
+    return;
+  }
+
   if (length < 3) {
     if (debugEnabled_) Serial.println("Query response too short");
     return;
