@@ -96,6 +96,7 @@ private:
   volatile bool bonded_ = false;
   bool wantConnected_ = false;
   bool debugEnabled_ = false;
+  bool presetsQueried_ = false;
 
   uint32_t lastReconnectAttempt_ = 0;
   uint32_t lastStatusQuery_ = 0;
