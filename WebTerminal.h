@@ -3,38 +3,40 @@
 #include <Arduino.h>
 #include <functional>
 
-/**
- * WebTerminal – WiFi SoftAP + WebSocket-Terminal
- *
- * Nur für BLE-Konfiguration (Bonds, Scan, Connect, …).
- * Bei Drone Armed (MSP_STATUS) wird stop() aufgerufen → WiFi aus.
- * Disarmed → begin() startet SoftAP erneut.
- *
- * Browser: http://192.168.4.1/  (WebSocket /ws)
- */
+class Esp32CamBridge;
+class MSP;
+class AppSettings;
+class License;
+
 class WebTerminal {
 public:
-  using MessageCallback = std::function<void(const String&)>;
+  using StartCallback = std::function<void()>;
 
-  // ---- Lifecycle ----
-  bool begin();              // SoftAP + HTTP/WS starten
-  void stop();               // Server + WiFi aus (z. B. Armed)
-  void update();             // cleanupClients, in loop() aufrufen
+  void configure(Esp32CamBridge& bridge, MSP& msp, AppSettings& settings,
+                 License& license, StartCallback startCallback);
+  bool begin();
+  void stop();
+  void update();
+  void handleUserCommand(const String& cmd);
 
-  // ---- Callback ----
-  void onMessage(MessageCallback cb);
-
-  // ---- Status ----
   bool isRunning() const { return started; }
   IPAddress localIP() const;
 
-  // ---- Ausgabe an alle WS-Clients ----
   void print(const String& s);
   void println(const String& s);
   void printf(const char* fmt, ...);
 
 private:
-  MessageCallback messageCb;
-  bool started     = false;  // SoftAP/Server aktiv
-  bool routesBound = false;  // HTTP-Routen einmalig registriert
+  void checkLicense(const String& cmd);
+
+  Esp32CamBridge* bridge_ = nullptr;
+  MSP* msp_ = nullptr;
+  AppSettings* settings_ = nullptr;
+  License* license_ = nullptr;
+  StartCallback startCallback_;
+
+  bool started = false;
+  bool routesBound = false;
 };
+
+extern WebTerminal web;
