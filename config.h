@@ -39,18 +39,21 @@
 #define GO_PRO_BRIDGE "ESP32-S3"
 #define MSP_RX_PIN 18
 #define MSP_TX_PIN 17
+#define GO_PRO_LED_PIN 48
 
 #elif CONFIG_IDF_TARGET_ESP32C3
 
 #define GO_PRO_BRIDGE "ESP32-C3"
 #define MSP_RX_PIN 20
 #define MSP_TX_PIN 21
+#define GO_PRO_LED_PIN 8
 
 #elif CONFIG_IDF_TARGET_ESP32C6
 
 #define GO_PRO_BRIDGE "ESP32-C6"
 #define MSP_RX_PIN 17
 #define MSP_TX_PIN 16
+#define GO_PRO_LED_PIN 8
 
 #else
 #error "Unsupported ESP32 target (nur S3 / C3 / C6)"
