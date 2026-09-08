@@ -301,7 +301,14 @@ bool Esp32CamBridge::finishConnect() {
                  lastPeerName_.empty() ? "-" : lastPeerName_.c_str(),
                  lastPeerAddr_.c_str());
 
-  queryHardwareInfo();
+  if (queryHardwareInfo() && !cam_.getModelName().empty()) {
+    if (queryAvailablePresets()) {
+      presetsQueried_ = true;
+      Serial.println("[Preset] Get Available Presets requested");
+    } else {
+      Serial.println("[Preset] Get Available Presets failed");
+    }
+  }
   return true;
 }
 
@@ -439,15 +446,6 @@ void Esp32CamBridge::update() {
   }
 
   if (connected_ && encrypted_ && !characteristics_.empty()) {
-    if (!presetsQueried_ && !cam_.getModelName().empty()) {
-      if (queryAvailablePresets()) {
-        presetsQueried_ = true;
-        Serial.println("[Preset] Get Available Presets requested");
-      } else {
-        Serial.println("[Preset] Get Available Presets failed");
-      }
-    }
-
     if (millis() - lastStatusQuery_ >= STATUS_QUERY_INTERVAL_MS) {
       lastStatusQuery_ = millis();
    //   queryStatus();
