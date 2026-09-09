@@ -11,16 +11,16 @@ g++ -std=c++17 MsgAssembler.cpp UnitTests\MsgAssemblerTest.cpp -o UnitTests\MsgA
 .\UnitTests\MsgAssemblerTest.exe
 ```
 
-## Adding BLE packets
+## Test data
 
-Edit `UnitTests/MsgAssemblerTest.cpp` and replace the placeholder packets:
+The BLE capture in `data.txt` is split into one header per detected message:
 
-```cpp
-static const uint8_t packet0[] = { ... };
-static const uint8_t packet1[] = { ... };
-static const uint8_t packet2[] = { ... };
-```
+- `testmsg1.h` — Hardware Info response `0x3C` (92-byte assembled response)
+- `testmsg2.h` — Query response `0x53` (47-byte assembled response)
+- `testmsg3.h` — Query response `0x52` (270-byte assembled response)
+- `testmsg4.h` — Get Available Presets protobuf response `F5 F2` (554-byte message)
+- `testmsg5.h` — Query response `0x93` (47-byte assembled response)
 
-Add more packets to the `packets[]` array when required.
+`MsgAssemblerTest.cpp` only contains the test runner. The raw BLE packets stay in the individual `testmsg*.h` files so the test remains readable and new captures can be added independently.
 
 `MsgAssembler` itself has no Arduino dependency. Arduino debug output is only compiled when `ARDUINO` is defined.
