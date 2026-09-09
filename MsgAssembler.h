@@ -1,15 +1,17 @@
 #pragma once
 
-#include <Arduino.h>
 #include <stddef.h>
 #include <stdint.h>
 
 /**
  * MsgAssembler – Open GoPro BLE Packetization
  *
+ * Platform-independent packet assembler.
  * Start-Paket (Bit7=0) + Continuation (Bit7=1) → eine komplette Message.
  * feed() liefert true, wenn vollständig.
- * out: Legacy-Format [len-byte][message…] für bestehende Parser.
+ *
+ * No Arduino/ESP32 dependencies are required here, so this class can be
+ * compiled both for the ESP32 firmware and as a native host unit test.
  */
 class MsgAssembler {
 public:
