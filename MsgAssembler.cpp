@@ -9,6 +9,9 @@
 
 namespace {
 
+// MsgAssembler is also used by the standalone host tests, where Arduino's
+// Serial API does not exist. Keep all debug-output differences in this small
+// helper so the actual message-assembly logic stays platform independent.
 #if defined(ARDUINO)
 void asmDebugPrint(const char* format, ...)
 {
@@ -22,61 +25,143 @@ void asmDebugPrint(const char* format, ...)
 #else
 void asmDebugPrint(const char* format, ...)
 {
+  // Debug output is intentionally disabled for the host build.
   (void)format;
 }
 #endif
 
 } // namespace
 
+// Reset the assembler to the idle state.
+//
+// expected_    = number of message bytes announced by the BLE start header
+// got_         = number of message bytes currently stored in buf_
+// assembling_ = true while a message is being reconstructed
 void MsgAssembler::reset() {
   expected_ = 0;
   got_ = 0;
   assembling_ = false;
 }
 
+// Feed one raw GoPro BLE notification into the assembler.
+//
+// A BLE notification is a transport packet, not necessarily a complete GoPro
+// message. GoPro uses a packet header to indicate either a new message, or a
+// continuation of the previous message.
+//
+// This function removes those transport headers and appends only the actual
+// GoPro message bytes to buf_. Once expected_ bytes have been collected, the
+// complete message is copied to out and the function returns true.
+//
+// Example from testmsg1:
+//
+//   Packet 0: 20 5B 3C 00 04 ...
+//             ^^^^^ transport header
+//                   ^^^^^^^^^ message data
+//
+//   Packet 1: 80 63 6B 04 ...
+//             ^^ transport header (continuation #0)
+//                ^^^^^^^^^ message data
+//
+//   Packet 2: 81 32 2E 30 ...
+//             ^^ continuation #1
+//                ^^^^^^^^^ message data
 bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t& outLen) {
   outLen = 0;
   if (!pkt || pktLen == 0 || !out) return false;
 
   const uint8_t b0 = pkt[0];
 
-  // ---- Continuation: Bit7 = 1 ----
+  // --------------------------------------------------------------------------
+  // CONTINUATION PACKET
+  // --------------------------------------------------------------------------
+  // Bit 7 set means that this packet continues a message whose start packet
+  // has already been received.
+  //
+  // The first byte is the continuation sequence number:
+  //
+  //   0x80 -> continuation packet 0
+  //   0x81 -> continuation packet 1
+  //   0x82 -> continuation packet 2
+  //   0x83 -> continuation packet 3
+  //   ...
+  //
+  // The sequence byte is transport information and is NOT copied into the
+  // reconstructed message. Only bytes from pkt[1] onward are payload.
   if (b0 & 0x80) {
+    // A continuation packet without a preceding start packet cannot be
+    // associated with a message, so discard it.
     if (!assembling_) {
       if (debug_) asmDebugPrint("[Asm] Continuation ohne Start – verworfen\n");
       return false;
     }
+
+    // One byte is consumed by the continuation header.
     const size_t chunk = pktLen - 1;
+
+    // Never allow incoming data to exceed our fixed assembly buffer.
     if (got_ + chunk > kMax) {
       if (debug_) asmDebugPrint("[Asm] Buffer Overflow\n");
       reset();
       return false;
     }
+
+    // Append only the continuation payload. The 0x80/0x81/0x82/... byte is
+    // deliberately skipped.
     memcpy(buf_ + got_, pkt + 1, chunk);
     got_ += chunk;
   }
-  // ---- Start-Paket: Bit7 = 0 ----
+
+  // --------------------------------------------------------------------------
+  // START PACKET
+  // --------------------------------------------------------------------------
+  // Bit 7 clear means that this packet starts a new GoPro message.
+  //
+  // The upper header bits select the length-header format. The assembler
+  // supports these three start-header forms:
+  //
+  //   hdrType 0:  [1 byte]  length = b0 & 0x1F
+  //   hdrType 1:  [2 bytes] length = ((b0 & 0x1F) << 8) | pkt[1]
+  //   hdrType 2:  [3 bytes] length = (pkt[1] << 8) | pkt[2]
+  //
+  // For testmsg1 the first packet is:
+  //
+  //   20 5B 3C 00 04 ...
+  //   ^^ ^^
+  //   |  +-- extended length information
+  //   +----- start/extended-header indicator
+  //
+  // The actual GoPro message therefore starts at pkt[2]:
+  //
+  //   3C 00 04 00 00 00 ...
   else {
     const uint8_t hdrType = (b0 >> 5) & 0x03;
     size_t hdrLen = 0;
 
     if (hdrType == 0x00) {
+      // Short form: the lower five bits contain the complete message length.
       expected_ = b0 & 0x1F;
       hdrLen = 1;
     } else if (hdrType == 0x01) {
+      // Two-byte length form. The lower five bits of b0 contain the high
+      // length bits and pkt[1] contains the low eight bits.
       if (pktLen < 2) return false;
       expected_ = (static_cast<size_t>(b0 & 0x1F) << 8) | pkt[1];
       hdrLen = 2;
     } else if (hdrType == 0x02) {
+      // Three-byte length form. The complete 16-bit message length follows
+      // the header byte in big-endian order.
       if (pktLen < 3) return false;
       expected_ = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
       hdrLen = 3;
     } else {
+      // Header type 3 is not handled by this assembler.
       if (debug_) asmDebugPrint("[Asm] Unbekannter Header-Typ\n");
       reset();
       return false;
     }
 
+    // Reject a message that cannot fit into the assembler's fixed buffer.
     if (expected_ > kMax) {
       if (debug_) asmDebugPrint("[Asm] Message too large (%u)\n",
                                 static_cast<unsigned>(expected_));
@@ -84,36 +169,66 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       return false;
     }
 
+    // A valid start packet begins a new assembly operation.
     assembling_ = true;
     got_ = 0;
+
+    // Everything after the start header belongs to the actual GoPro message.
     const size_t chunk = pktLen - hdrLen;
     if (chunk > kMax) {
       reset();
       return false;
     }
+
     memcpy(buf_, pkt + hdrLen, chunk);
     got_ = chunk;
   }
 
+  // --------------------------------------------------------------------------
+  // MESSAGE COMPLETE?
+  // --------------------------------------------------------------------------
+  // The start header tells us exactly how many message bytes are expected.
+  // Once that many bytes have been collected, the message can be delivered.
   if (assembling_ && got_ >= expected_) {
-    // Normal GoPro query responses are passed to the legacy parsers with
-    // their length byte preserved. Protobuf query responses are different:
-    // the Camera parser expects the protobuf message itself to start at byte 0.
-    // NotifyPresetStatus starts with feature 0xF5 and action 0xF2/F3.
+    // Most GoPro query responses are passed to the existing Camera parsers
+    // with a leading length/framing byte preserved. Preset protobuf messages
+    // are different: the Camera parser expects the protobuf message itself
+    // to start at output[0].
+    //
+    // Preset protobuf responses start directly with:
+    //
+    //   F5 F2 ...
+    //   F5 F3 ...
+    //
+    // Therefore no additional framing byte is inserted for these messages.
     const bool isPresetProtobuf = expected_ >= 2 &&
                                   buf_[0] == 0xF5 &&
                                   (buf_[1] == 0xF2 || buf_[1] == 0xF3);
+
     if (isPresetProtobuf) {
+      // Protobuf: return exactly the reconstructed message.
       memcpy(out, buf_, expected_);
       outLen = expected_;
     } else {
+      // Legacy GoPro response framing:
+      //
+      //   short message: [length][message]
+      //   long message : [FF][message]
+      //
+      // For testmsg1 the reconstructed GoPro message is 91 bytes, so the
+      // assembler returns 92 bytes: FF followed by those 91 message bytes.
       out[0] = (expected_ <= 0x1F) ? static_cast<uint8_t>(expected_ & 0x1F)
                                    : static_cast<uint8_t>(0xFF);
       memcpy(out + 1, buf_, expected_);
       outLen = expected_ + 1;
     }
+
+    // The message has been delivered. Prepare for the next independent
+    // message.
     reset();
     return true;
   }
+
+  // More continuation packets are still required.
   return false;
 }
