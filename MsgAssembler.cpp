@@ -1,6 +1,10 @@
 #include "MsgAssembler.h"
 #include <string.h>
 
+#if defined(ARDUINO)
+#include <Arduino.h>
+#endif
+
 void MsgAssembler::reset() {
   expected_ = 0;
   got_ = 0;
@@ -16,12 +20,16 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   // ---- Continuation: Bit7 = 1 ----
   if (b0 & 0x80) {
     if (!assembling_) {
+#if defined(ARDUINO)
       if (debug_) Serial.println("[Asm] Continuation ohne Start – verworfen");
+#endif
       return false;
     }
     const size_t chunk = pktLen - 1;
     if (got_ + chunk > kMax) {
+#if defined(ARDUINO)
       if (debug_) Serial.println("[Asm] Buffer Overflow");
+#endif
       reset();
       return false;
     }
@@ -45,13 +53,17 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       expected_ = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
       hdrLen = 3;
     } else {
+#if defined(ARDUINO)
       if (debug_) Serial.println("[Asm] Unbekannter Header-Typ");
+#endif
       reset();
       return false;
     }
 
     if (expected_ > kMax) {
+#if defined(ARDUINO)
       if (debug_) Serial.printf("[Asm] Message too large (%u)\n", (unsigned)expected_);
+#endif
       reset();
       return false;
     }
