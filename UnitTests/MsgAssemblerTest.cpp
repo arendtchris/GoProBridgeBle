@@ -3,47 +3,20 @@
 #include <cstddef>
 
 #include "../MsgAssembler.h"
+#include "TestMessage.h"
+#include "testmsg1.h"
+#include "testmsg2.h"
+#include "testmsg3.h"
+#include "testmsg4.h"
+#include "testmsg5.h"
 
-// -----------------------------------------------------------------------------
-// BLE NOTIFY TEST DATA
-//
-// Paste the raw BLE packets here later. The first packet must include the
-// GoPro message header (for example: 0x22 0x2A ... for a 554-byte message).
-// Continuation packets start with a byte whose bit 7 is set.
-// -----------------------------------------------------------------------------
-
-static const uint8_t packet0[] = {
-    0x80, 0x79, 0x10, 0x00, 0x18, 0x01,
-    0x40, 0x00, 0x12, 0x27
-    // ...
+static const TestMessage* const tests[] = {
+    &testmsg1,
+    &testmsg2,
+    &testmsg3,
+    &testmsg4,
+    &testmsg5,
 };
-
-static const uint8_t packet1[] = {
-    0x81, 0x30, 0x09, 0x3A, 0x06, 0x08,
-    0x02, 0x10, 0x01
-    // ...
-};
-
-static const uint8_t packet2[] = {
-    0x82, 0x3A, 0x06, 0x08, 0x79,
-    0x10, 0x00, 0x18, 0x01
-    // ...
-};
-
-// Add more packets as required.
-
-struct TestPacket {
-    const uint8_t* data;
-    size_t length;
-};
-
-static const TestPacket packets[] = {
-    { packet0, sizeof(packet0) },
-    { packet1, sizeof(packet1) },
-    { packet2, sizeof(packet2) },
-};
-
-static constexpr size_t packetCount = sizeof(packets) / sizeof(packets[0]);
 
 static void printHex(const uint8_t* data, size_t length)
 {
@@ -55,11 +28,13 @@ static void printHex(const uint8_t* data, size_t length)
     std::printf("\n");
 }
 
-int main()
+static bool runTest(const TestMessage& test)
 {
+    std::printf("\n========================================\n");
+    std::printf("TEST: %s\n", test.name);
+    std::printf("Packets: %zu\n", test.packetCount);
+    std::printf("Expected output: %zu bytes\n", test.expectedOutputLength);
     std::printf("========================================\n");
-    std::printf(" MsgAssembler standalone test\n");
-    std::printf("========================================\n\n");
 
     MsgAssembler assembler;
     assembler.setDebug(true);
@@ -68,52 +43,73 @@ int main()
     size_t outputLength = 0;
     size_t completedMessages = 0;
 
-    for (size_t i = 0; i < packetCount; ++i) {
-        const uint8_t* data = packets[i].data;
-        const size_t length = packets[i].length;
+    for (size_t i = 0; i < test.packetCount; ++i) {
+        const TestPacket& packet = test.packets[i];
 
-        std::printf("[PACKET %zu] LEN=%zu\n", i, length);
+        std::printf("[PACKET %zu] LEN=%zu\n", i, packet.length);
         std::printf("RX: ");
-        printHex(data, length);
+        printHex(packet.data, packet.length);
 
-        const bool complete = assembler.feed(data, length, output, outputLength);
+        const bool complete = assembler.feed(
+            packet.data, packet.length, output, outputLength);
 
         if (complete) {
             ++completedMessages;
 
-            std::printf("\n========================================\n");
-            std::printf(" MESSAGE COMPLETE\n");
-            std::printf(" LENGTH: %zu bytes\n", outputLength);
-            std::printf("========================================\n");
-
-            std::printf("HEX:\n");
+            std::printf("MESSAGE COMPLETE: %zu bytes\n", outputLength);
+            std::printf("HEX: ");
             printHex(output, outputLength);
 
-            if (outputLength >= 2 &&
-                output[0] == 0xF5 &&
-                output[1] == 0xF2) {
-                std::printf("\nOK: GoPro Preset protobuf response detected\n");
-                std::printf("    Feature: 0x%02X\n", output[0]);
-                std::printf("    Action : 0x%02X\n", output[1]);
-            } else {
-                std::printf("\nINFO: Message does not start with F5 F2\n");
+            if (test.expectedProtobuf) {
+                if (outputLength < 2 || output[0] != 0xF5 || output[1] != 0xF2) {
+                    std::printf("FAIL: Expected F5 F2 protobuf response.\n");
+                    return false;
+                }
+                std::printf("OK: GoPro Preset protobuf response detected.\n");
             }
-
-            std::printf("\n");
         }
     }
 
+    if (completedMessages != 1) {
+        std::printf("FAIL: Expected exactly one completed message, got %zu.\n",
+                    completedMessages);
+        return false;
+    }
+
+    if (outputLength != test.expectedOutputLength) {
+        std::printf("FAIL: Expected %zu output bytes, got %zu.\n",
+                    test.expectedOutputLength, outputLength);
+        return false;
+    }
+
+    std::printf("PASS\n");
+    return true;
+}
+
+int main()
+{
     std::printf("========================================\n");
+    std::printf(" MsgAssembler standalone test suite\n");
+    std::printf("========================================\n");
+
+    size_t passed = 0;
+    const size_t testCount = sizeof(tests) / sizeof(tests[0]);
+
+    for (size_t i = 0; i < testCount; ++i) {
+        if (runTest(*tests[i]))
+            ++passed;
+    }
+
+    std::printf("\n========================================\n");
     std::printf(" TEST RESULT\n");
     std::printf("========================================\n");
-    std::printf("Packets received : %zu\n", packetCount);
-    std::printf("Messages complete: %zu\n", completedMessages);
+    std::printf("Tests passed: %zu/%zu\n", passed, testCount);
 
-    if (completedMessages == 0) {
-        std::printf("\nFAIL: No complete message assembled.\n");
+    if (passed != testCount) {
+        std::printf("FAIL\n");
         return 1;
     }
 
-    std::printf("\nPASS: MsgAssembler produced a complete message.\n");
+    std::printf("PASS\n");
     return 0;
 }
