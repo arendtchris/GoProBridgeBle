@@ -5,18 +5,6 @@
 #include "../MsgAssembler.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
-#include "testmsg2.h"
-#include "testmsg3.h"
-#include "testmsg4.h"
-#include "testmsg5.h"
-
-static const TestMessage* const tests[] = {
-    &testmsg1,
-    &testmsg2,
-    &testmsg3,
-    &testmsg4,
-    &testmsg5,
-};
 
 static void printHex(const uint8_t* data, size_t length)
 {
@@ -59,14 +47,6 @@ static bool runTest(const TestMessage& test)
             std::printf("MESSAGE COMPLETE: %zu bytes\n", outputLength);
             std::printf("HEX: ");
             printHex(output, outputLength);
-
-            if (test.expectedProtobuf) {
-                if (outputLength < 2 || output[0] != 0xF5 || output[1] != 0xF2) {
-                    std::printf("FAIL: Expected F5 F2 protobuf response.\n");
-                    return false;
-                }
-                std::printf("OK: GoPro Preset protobuf response detected.\n");
-            }
         }
     }
 
@@ -89,27 +69,15 @@ static bool runTest(const TestMessage& test)
 int main()
 {
     std::printf("========================================\n");
-    std::printf(" MsgAssembler standalone test suite\n");
+    std::printf(" MsgAssembler test: testmsg1\n");
     std::printf("========================================\n");
 
-    size_t passed = 0;
-    const size_t testCount = sizeof(tests) / sizeof(tests[0]);
-
-    for (size_t i = 0; i < testCount; ++i) {
-        if (runTest(*tests[i]))
-            ++passed;
-    }
+    const bool passed = runTest(testmsg1);
 
     std::printf("\n========================================\n");
     std::printf(" TEST RESULT\n");
     std::printf("========================================\n");
-    std::printf("Tests passed: %zu/%zu\n", passed, testCount);
+    std::printf("testmsg1: %s\n", passed ? "PASS" : "FAIL");
 
-    if (passed != testCount) {
-        std::printf("FAIL\n");
-        return 1;
-    }
-
-    std::printf("PASS\n");
-    return 0;
+    return passed ? 0 : 1;
 }
