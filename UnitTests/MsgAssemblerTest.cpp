@@ -13,15 +13,21 @@
 // -----------------------------------------------------------------------------
 
 static const uint8_t packet0[] = {
-    0x00 // TODO: replace with real BLE packet
+    0x80, 0x79, 0x10, 0x00, 0x18, 0x01,
+    0x40, 0x00, 0x12, 0x27
+    // ...
 };
 
 static const uint8_t packet1[] = {
-    0x00 // TODO: replace with real BLE packet
+    0x81, 0x30, 0x09, 0x3A, 0x06, 0x08,
+    0x02, 0x10, 0x01
+    // ...
 };
 
 static const uint8_t packet2[] = {
-    0x00 // TODO: replace with real BLE packet
+    0x82, 0x3A, 0x06, 0x08, 0x79,
+    0x10, 0x00, 0x18, 0x01
+    // ...
 };
 
 // Add more packets as required.
