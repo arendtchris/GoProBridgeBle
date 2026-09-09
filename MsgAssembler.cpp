@@ -1,9 +1,32 @@
 #include "MsgAssembler.h"
-#include <string.h>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
 
 #if defined(ARDUINO)
 #include <Arduino.h>
 #endif
+
+namespace {
+
+#if defined(ARDUINO)
+void asmDebugPrint(const char* format, ...)
+{
+  char buffer[128];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(buffer, sizeof(buffer), format, args);
+  va_end(args);
+  Serial.print(buffer);
+}
+#else
+void asmDebugPrint(const char* format, ...)
+{
+  (void)format;
+}
+#endif
+
+} // namespace
 
 void MsgAssembler::reset() {
   expected_ = 0;
@@ -20,16 +43,12 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   // ---- Continuation: Bit7 = 1 ----
   if (b0 & 0x80) {
     if (!assembling_) {
-#if defined(ARDUINO)
-      if (debug_) Serial.println("[Asm] Continuation ohne Start – verworfen");
-#endif
+      if (debug_) asmDebugPrint("[Asm] Continuation ohne Start – verworfen\n");
       return false;
     }
     const size_t chunk = pktLen - 1;
     if (got_ + chunk > kMax) {
-#if defined(ARDUINO)
-      if (debug_) Serial.println("[Asm] Buffer Overflow");
-#endif
+      if (debug_) asmDebugPrint("[Asm] Buffer Overflow\n");
       reset();
       return false;
     }
@@ -53,17 +72,14 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       expected_ = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
       hdrLen = 3;
     } else {
-#if defined(ARDUINO)
-      if (debug_) Serial.println("[Asm] Unbekannter Header-Typ");
-#endif
+      if (debug_) asmDebugPrint("[Asm] Unbekannter Header-Typ\n");
       reset();
       return false;
     }
 
     if (expected_ > kMax) {
-#if defined(ARDUINO)
-      if (debug_) Serial.printf("[Asm] Message too large (%u)\n", (unsigned)expected_);
-#endif
+      if (debug_) asmDebugPrint("[Asm] Message too large (%u)\n",
+                                static_cast<unsigned>(expected_));
       reset();
       return false;
     }
