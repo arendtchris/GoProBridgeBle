@@ -244,7 +244,7 @@ const Camera::PresetInfo* Camera::getPreset(uint8_t index) const {
 
 void Camera::addPreset(const PresetInfo& preset) {
   if (presetCount_ >= MAX_PRESETS) {
-    if (debugEnabled_) Serial.printf("  Preset list full (%u), ignoring further presets\n", MAX_PRESETS);
+    SerialDebug.printf("  Preset list full (%u), ignoring further presets\n", MAX_PRESETS);
     return;
   }
   presetList_[presetCount_++] = preset;
@@ -324,10 +324,10 @@ void Camera::onGetAvailablePresetsResponse(const uint8_t* data, size_t length) {
   }
 
   if (debugEnabled_) {
-    Serial.printf("=== Available Presets: %u ===\n", presetCount_);
+    SerialDebug.printf("=== Available Presets: %u ===\n", presetCount_);
     for (uint8_t i = 0; i < presetCount_; ++i) {
       const PresetInfo& p = presetList_[i];
-      Serial.printf("  [%u] id=%ld group=%ld mode=%ld title=%ld number=%ld icon=%ld custom=%s visible=%s name=\"%s\"\n",
+      SerialDebug.printf("  [%u] id=%ld group=%ld mode=%ld title=%ld number=%ld icon=%ld custom=%s visible=%s name=\"%s\"\n",
                     i, (long)p.id, (long)p.groupId, (long)p.mode, (long)p.titleId,
                     (long)p.titleNumber, (long)p.icon, p.userDefined ? "YES" : "NO",
                     p.visible ? "YES" : "NO", p.customName.c_str());
@@ -343,7 +343,7 @@ void Camera::onCommandResponse(uint8_t* data, size_t length) {
   lastCmdStatus_ = data[2];
   cmdResponseReceived_ = true;
   if (debugEnabled_) {
-    Serial.printf("→ Cmd response: ID=0x%02X Status=0x%02X (%s) len=%u\n", lastCmdId_, lastCmdStatus_,
+    SerialDebug.printf("→ Cmd response: ID=0x%02X Status=0x%02X (%s) len=%u\n", lastCmdId_, lastCmdStatus_,
                   lastCmdStatus_ == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR", (unsigned)length);
   }
   if (lastCmdStatus_ != GoProProtocol::Value::SUCCESS) return;
@@ -366,11 +366,11 @@ void Camera::onCommandResponse(uint8_t* data, size_t length) {
     readField(deprecated);
     readField(firmwareVersion_);
     readField(serialNumber_);
-    if (debugEnabled_) {
-      Serial.printf("  → Model  : %s (nr %u)\n", modelName_.c_str(), modelNumber_);
-      Serial.printf("  → FW     : %s\n", firmwareVersion_.c_str());
-      Serial.printf("  → Serial : %s\n", serialNumber_.c_str());
-    }
+   
+    SerialDebug.printf("  → Model  : %s (nr %u)\n", modelName_.c_str(), modelNumber_);
+    SerialDebug.printf("  → FW     : %s\n", firmwareVersion_.c_str());
+    SerialDebug.printf("  → Serial : %s\n", serialNumber_.c_str());
+    
   }
 }
 
@@ -379,10 +379,8 @@ void Camera::onSettingResponse(uint8_t* data, size_t length) {
   lastSettingId_ = data[1];
   lastSettingStatus_ = data[2];
   settingResponseReceived_ = true;
-  if (debugEnabled_) {
-    Serial.printf("→ Setting response: ID=0x%02X Status=0x%02X (%s)\n", lastSettingId_, lastSettingStatus_,
-                  lastSettingStatus_ == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
-  }
+  SerialDebug.printf("→ Setting response: ID=0x%02X Status=0x%02X (%s)\n", lastSettingId_, lastSettingStatus_, lastSettingStatus_ == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
+  
 }
 
 void Camera::onQuerySettingValuesResponse(uint8_t* data, size_t length) {
@@ -399,7 +397,7 @@ void Camera::onQuerySettingValuesResponse(uint8_t* data, size_t length) {
         if (valueLen >= 1) framesPerSecond_ = data[i];
         break;
       default:
-        if (debugEnabled_) Serial.printf("  Unsupported setting ID: 0x%02X (len=%u)\n", settingId, valueLen);
+      SerialDebug.printf("  Unsupported setting ID: 0x%02X (len=%u)\n", settingId, valueLen);
         break;
     }
     i += valueLen;
@@ -459,7 +457,7 @@ void Camera::onQueryStatusValuesResponse(uint8_t* data, size_t length) {
         if (valueLen == 1) systemBusy_ = (data[i] != 0);
         break;
       default:
-        if (debugEnabled_) Serial.printf("  Unsupported status ID: 0x%02X (len=%u)\n", statusId, valueLen);
+        SerialDebug.printf("  Unsupported status ID: 0x%02X (len=%u)\n", statusId, valueLen);
         break;
     }
     i += valueLen;
@@ -472,14 +470,14 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length) {
     const uint8_t settingId = data[i++];
     const uint8_t valueLen = data[i++];
     if (i + valueLen > length) break;
-    if (debugEnabled_) {
-      Serial.printf("  Setting capability: ID=0x%02X len=%u value=", settingId, valueLen);
-      for (uint8_t j = 0; j < valueLen; ++j) {
-        Serial.printf("%02X", data[i + j]);
-        if (j + 1 < valueLen) Serial.print(" ");
-      }
-      Serial.println();
+   
+    SerialDebug.printf("  Setting capability: ID=0x%02X len=%u value=", settingId, valueLen);
+    for (uint8_t j = 0; j < valueLen; ++j) {
+      SerialDebug.printf("%02X", data[i + j]);
+      if (j + 1 < valueLen) SerialDebug.print(" ");
     }
+    SerialDebug.println();
+    
     i += valueLen;
   }
 }
@@ -502,10 +500,8 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
   }
   const uint8_t queryId = data[1];
   const uint8_t status = data[2];
-  if (debugEnabled_) {
-    Serial.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n", queryId, status,
-                  status == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
-  }
+  SerialDebug.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n", queryId, status, status == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
+  
   if (status != GoProProtocol::Value::SUCCESS) return;
   switch (queryId) {
     case GoProProtocol::Command::GET_SETTING_VALUES:
@@ -530,7 +526,7 @@ void Camera::onQueryResponse(uint8_t* data, size_t length) {
       onQueryStatusValuesResponse(data, length);
       break;
     default:
-      if (debugEnabled_) Serial.printf("Unsupported query ID: 0x%02X\n", queryId);
+      SerialDebug.printf("Unsupported query ID: 0x%02X\n", queryId);
       break;
   }
 }

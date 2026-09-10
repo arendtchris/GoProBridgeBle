@@ -3,7 +3,7 @@
 #include <cstddef>
 
 #include "../MsgAssembler.h"
-#include "../DebugHelper.h"
+#include "../SerialDebug.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
 #include "testmsg4.h"

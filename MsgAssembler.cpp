@@ -69,14 +69,12 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     }
 
     if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
-      SerialDebug.printf("[Asm] Continuation packet out of order: expected %zu, got %zu\n",
-                         (pktcounter_ & 0x0F), (b0 & 0x0F));
+      SerialDebug.printf("[Asm] Continuation packet out of order: expected %zu, got %zu\n", (pktcounter_ & 0x0F), (b0 & 0x0F));
       reset();
       return false;
     }
 
-    SerialDebug.printf("[Asm] continuation packet %zu (pktcounter_=%zu)\n",
-                       (b0 & 0x0F), (pktcounter_ & 0x0F));
+    SerialDebug.printf("[Asm] continuation packet %zu (pktcounter_=%zu)\n", (b0 & 0x0F), (pktcounter_ & 0x0F));
 
     // One byte is consumed by the continuation header.
     const size_t chunk = pktLen - 1;

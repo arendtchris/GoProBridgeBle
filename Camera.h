@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Arduino.h>
+#include <SerialDebug.h>
 #include <stdint.h>
 #include <string.h>
 #include <string>
