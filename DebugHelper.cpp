@@ -7,24 +7,48 @@
 #include <Arduino.h>
 #endif
 
-void debugPrint(const char* format, ...)
+SerialDebugClass& SerialDebugClass::instance()
 {
+    static SerialDebugClass instance;
+    return instance;
+}
+
+SerialDebugClass& SerialDebug = SerialDebugClass::instance();
+
+void SerialDebugClass::setDebug(bool enabled)
+{
+    debugEnabled_ = enabled;
+}
+
+bool SerialDebugClass::isDebug() const
+{
+    return debugEnabled_;
+}
+
+void SerialDebugClass::printf(const char* format, ...)
+{
+    if (!debugEnabled_ || !format)
+        return;
+
     va_list args;
     va_start(args, format);
 
 #if defined(ARDUINO)
-    char buffer[128];
+    char buffer[256];
     vsnprintf(buffer, sizeof(buffer), format, args);
     Serial.print(buffer);
 #else
-    vprintf(format, args);
+    std::vprintf(format, args);
 #endif
 
     va_end(args);
 }
 
-void printHex(const uint8_t* data, size_t length)
+void SerialDebugClass::printHex(const uint8_t* data, size_t length)
 {
+    if (!debugEnabled_)
+        return;
+
 #if defined(ARDUINO)
     if (!data) {
         Serial.println("<null>");
