@@ -39,15 +39,13 @@ static bool runMessageTest(const TestMessage& test, Camera& camera, CameraHandle
 
             std::printf("MESSAGE COMPLETE: %zu bytes\n", messageLength);
             std::printf("HEX: ");
-           SerialDebug.printHex(message, messageLength);
+            SerialDebug.printHex(message, messageLength);
 
-            // This is the important part of this test: no BLE UUID is involved.
-            // The already assembled message is sent directly to the Camera
-            // response handler that corresponds to this message type.
+            // No BLE UUID is involved here. The assembled message is sent
+            // directly to the Camera response handler for this test.
             (camera.*handler)(message, messageLength);
         }
     }
-
 
     if (completedMessages != 1) {
         std::printf("FAIL: Expected exactly one completed message, got %zu.\n", completedMessages);
@@ -79,12 +77,12 @@ static bool testCommandResponse(Camera& camera)
 
 static bool testQueryResponses(Camera& camera)
 {
-    // These are the existing recorded query responses. Each one is routed
-    // directly to Camera::onQueryResponse(), without looking at a BLE UUID.
+    // These are the recorded regular query responses. The protobuf response
+    // test is intentionally kept separate because it has a different payload
+    // format and must not be treated as a regular query response.
     const TestMessage* tests[] = {
         &testmsg2,
         &testmsg3,
-        &testmsg4,
         &testmsg5,
     };
 
@@ -95,6 +93,26 @@ static bool testQueryResponses(Camera& camera)
     }
 
     std::printf("Query handlers called: PASS\n");
+    return true;
+}
+
+static bool testProtobufResponse(Camera& camera)
+{
+    // testmsg4 is a protobuf response (F5/F2), not a regular query response.
+    // Keep it as a dedicated test case so its protobuf parsing can be tested
+    // independently from the normal query-response messages.
+    camera.clearPresets();
+
+    if (!runMessageTest(testmsg4, camera, &Camera::onQueryResponse)) {
+        return false;
+    }
+
+    if (!camera.hasPresets()) {
+        std::printf("FAIL: Protobuf response did not produce any presets.\n");
+        return false;
+    }
+
+    std::printf("Protobuf preset response: PASS (%u presets)\n", camera.getPresetCount());
     return true;
 }
 
@@ -147,13 +165,13 @@ int main()
 
     Camera camera;
     camera.setDebug(true);
-  
 
     const bool commandPassed = testCommandResponse(camera);
 
     camera.clearCmdResponse();
     const bool queryPassed = testQueryResponses(camera);
 
+    const bool protobufPassed = testProtobufResponse(camera);
     const bool settingPassed = testSettingResponse(camera);
 
     std::printf("\n========================================\n");
@@ -161,7 +179,8 @@ int main()
     std::printf("========================================\n");
     std::printf("Command response: %s\n", commandPassed ? "PASS" : "FAIL");
     std::printf("Query responses : %s\n", queryPassed ? "PASS" : "FAIL");
+    std::printf("Protobuf response: %s\n", protobufPassed ? "PASS" : "FAIL");
     std::printf("Setting response: %s\n", settingPassed ? "PASS" : "FAIL");
 
-    return (commandPassed && queryPassed && settingPassed) ? 0 : 1;
+    return (commandPassed && queryPassed && protobufPassed && settingPassed) ? 0 : 1;
 }
