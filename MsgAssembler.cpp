@@ -1,41 +1,7 @@
 #include "MsgAssembler.h"
-#include <cstdarg>
-#include <cstdio>
+#include "DebugHelper.h"
+
 #include <cstring>
-
-#if defined(ARDUINO)
-#include <Arduino.h>
-#else
-#include <cstdio>
-#endif
-
-
-namespace {
-
-// MsgAssembler is also used by the standalone host tests, where Arduino's
-// Serial API does not exist. Keep all debug-output differences in this small
-// helper so the actual message-assembly logic stays platform independent.
-#if defined(ARDUINO)
-void asmDebugPrint(const char* format, ...)
-{
-  char buffer[128];
-  va_list args;
-  va_start(args, format);
-  vsnprintf(buffer, sizeof(buffer), format, args);
-  va_end(args);
-  Serial.print(buffer);
-}
-#else
-void asmDebugPrint(const char* format, ...)
-{
-    va_list args;
-  va_start(args, format);
-  vprintf(format, args);
-  va_end(args);
-}
-#endif
-
-} // namespace
 
 // Reset the assembler to the idle state.
 //
@@ -98,23 +64,30 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     // A continuation packet without a preceding start packet cannot be
     // associated with a message, so discard it.
     if (!assembling_) {
-      if (debug_) asmDebugPrint("[Asm] Continuation ohne Start – verworfen\n");
+      if (debug_) debugPrint("[Asm] Continuation ohne Start – verworfen\n");
       return false;
     }
 
-     
-if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
-  if (debug_) asmDebugPrint("[Asm] Continuation packet out of order: expected %zu, got %zu\n", (pktcounter_ & 0x0F), (b0 & 0x0F));
-  reset();
-  return false;
-}
-    asmDebugPrint("continuation packet %zu (pktcounter_=%zu)\n", (b0 & 0x0F), (pktcounter_ & 0x0F));
+    if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
+      if (debug_) {
+        debugPrint("[Asm] Continuation packet out of order: expected %zu, got %zu\n",
+                   (pktcounter_ & 0x0F), (b0 & 0x0F));
+      }
+      reset();
+      return false;
+    }
+
+    if (debug_) {
+      debugPrint("[Asm] continuation packet %zu (pktcounter_=%zu)\n",
+                 (b0 & 0x0F), (pktcounter_ & 0x0F));
+    }
+
     // One byte is consumed by the continuation header.
     const size_t chunk = pktLen - 1;
 
     // Never allow incoming data to exceed our fixed assembly buffer.
     if (got_ + chunk > kMax) {
-      if (debug_) asmDebugPrint("[Asm] Buffer Overflow\n");
+      if (debug_) debugPrint("[Asm] Buffer Overflow\n");
       reset();
       return false;
     }
@@ -153,42 +126,41 @@ if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
     size_t hdrLen = 0;
 
     if (hdrType == 0x00) {
-
-
       // Short form: the lower five bits contain the complete message length.
       expected_ = b0 & 0x1F;
       hdrLen = 1;
 
-      asmDebugPrint("start packet 5bit, expected=%zu\n", expected_);
+      if (debug_) debugPrint("[Asm] start packet 5bit, expected=%zu\n", expected_);
 
     } else if (hdrType == 0x01) {
       // Two-byte length form. The lower five bits of b0 contain the high
       // length bits and pkt[1] contains the low eight bits.
-
       if (pktLen < 2) return false;
       expected_ = (static_cast<size_t>(b0 & 0x1F) << 8) | pkt[1];
 
-     asmDebugPrint("start packet 13bit, expected=%zu\n", expected_);
+      if (debug_) debugPrint("[Asm] start packet 13bit, expected=%zu\n", expected_);
 
       hdrLen = 2;
     } else if (hdrType == 0x02) {
       // Three-byte length form. The complete 16-bit message length follows
       // the header byte in big-endian order.
-
       if (pktLen < 3) return false;
       expected_ = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
-      asmDebugPrint("start packet 16bit, expected=%zu\n", expected_);
+
+      if (debug_) debugPrint("[Asm] start packet 16bit, expected=%zu\n", expected_);
       hdrLen = 3;
     } else {
       // Header type 3 is not handled by this assembler.
-      asmDebugPrint("[Asm] Unbekannter Header-Typ\n");
+      if (debug_) debugPrint("[Asm] Unbekannter Header-Typ\n");
       reset();
       return false;
     }
 
     // Reject a message that cannot fit into the assembler's fixed buffer.
     if (expected_ > kMax) {
-      asmDebugPrint("[Asm] Message too large (%u)\n", static_cast<unsigned>(expected_));
+      if (debug_) {
+        debugPrint("[Asm] Message too large (%u)\n", static_cast<unsigned>(expected_));
+      }
       reset();
       return false;
     }
@@ -223,13 +195,8 @@ if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
     //
     //   F5 F2 ...
     //   F5 F3 ...
-    //
-  
- 
-     
-      memcpy(out, buf_, expected_);
-      outLen = expected_;
-     
+    memcpy(out, buf_, expected_);
+    outLen = expected_;
 
     // The message has been delivered. Prepare for the next independent
     // message.
