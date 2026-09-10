@@ -17,7 +17,6 @@ static bool runTest(const TestMessage& test)
     std::printf("========================================\n");
 
     MsgAssembler assembler;
-    assembler.setDebug(true);
 
     uint8_t output[MsgAssembler::kMax + 1] = {};
     size_t outputLength = 0;
@@ -28,7 +27,7 @@ static bool runTest(const TestMessage& test)
 
         std::printf("[PACKET %zu] LEN=%zu\n", i, packet.length);
         std::printf("RX: ");
-        printHex(packet.data, packet.length);
+        SerialDebug.printHex(packet.data, packet.length);
 
         const bool complete = assembler.feed(packet.data, packet.length, output, outputLength);
 
@@ -37,7 +36,7 @@ static bool runTest(const TestMessage& test)
 
             std::printf("MESSAGE COMPLETE: %zu bytes\n", outputLength);
             std::printf("HEX: ");
-            printHex(output, outputLength);
+            SerialDebug.printHex(output, outputLength);
         }
     }
 
@@ -57,6 +56,8 @@ static bool runTest(const TestMessage& test)
 
 int main()
 {
+    SerialDebug.setDebug(true);
+
     std::printf("========================================\n");
     std::printf(" MsgAssembler test: testmsg1\n");
     std::printf("========================================\n");
