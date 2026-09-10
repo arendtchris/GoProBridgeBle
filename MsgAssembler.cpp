@@ -5,7 +5,10 @@
 
 #if defined(ARDUINO)
 #include <Arduino.h>
+#else
+#include <cstdio>
 #endif
+
 
 namespace {
 
@@ -25,8 +28,10 @@ void asmDebugPrint(const char* format, ...)
 #else
 void asmDebugPrint(const char* format, ...)
 {
-  // Debug output is intentionally disabled for the host build.
-  (void)format;
+    va_list args;
+  va_start(args, format);
+  vprintf(format, args);
+  va_end(args);
 }
 #endif
 
@@ -40,6 +45,7 @@ void asmDebugPrint(const char* format, ...)
 void MsgAssembler::reset() {
   expected_ = 0;
   got_ = 0;
+  pktcounter_ = 0;
   assembling_ = false;
 }
 
@@ -96,6 +102,13 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       return false;
     }
 
+     
+if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
+  if (debug_) asmDebugPrint("[Asm] Continuation packet out of order: expected %zu, got %zu\n", (pktcounter_ & 0x0F), (b0 & 0x0F));
+  reset();
+  return false;
+}
+    asmDebugPrint("continuation packet %zu (pktcounter_=%zu)\n", (b0 & 0x0F), (pktcounter_ & 0x0F));
     // One byte is consumed by the continuation header.
     const size_t chunk = pktLen - 1;
 
@@ -110,6 +123,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     // deliberately skipped.
     memcpy(buf_ + got_, pkt + 1, chunk);
     got_ += chunk;
+    pktcounter_++;
   }
 
   // --------------------------------------------------------------------------
@@ -139,32 +153,42 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     size_t hdrLen = 0;
 
     if (hdrType == 0x00) {
+
+
       // Short form: the lower five bits contain the complete message length.
       expected_ = b0 & 0x1F;
       hdrLen = 1;
+
+      asmDebugPrint("start packet 5bit, expected=%zu\n", expected_);
+
     } else if (hdrType == 0x01) {
       // Two-byte length form. The lower five bits of b0 contain the high
       // length bits and pkt[1] contains the low eight bits.
+
       if (pktLen < 2) return false;
       expected_ = (static_cast<size_t>(b0 & 0x1F) << 8) | pkt[1];
+
+     asmDebugPrint("start packet 13bit, expected=%zu\n", expected_);
+
       hdrLen = 2;
     } else if (hdrType == 0x02) {
       // Three-byte length form. The complete 16-bit message length follows
       // the header byte in big-endian order.
+
       if (pktLen < 3) return false;
       expected_ = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
+      asmDebugPrint("start packet 16bit, expected=%zu\n", expected_);
       hdrLen = 3;
     } else {
       // Header type 3 is not handled by this assembler.
-      if (debug_) asmDebugPrint("[Asm] Unbekannter Header-Typ\n");
+      asmDebugPrint("[Asm] Unbekannter Header-Typ\n");
       reset();
       return false;
     }
 
     // Reject a message that cannot fit into the assembler's fixed buffer.
     if (expected_ > kMax) {
-      if (debug_) asmDebugPrint("[Asm] Message too large (%u)\n",
-                                static_cast<unsigned>(expected_));
+      asmDebugPrint("[Asm] Message too large (%u)\n", static_cast<unsigned>(expected_));
       reset();
       return false;
     }
@@ -189,7 +213,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   // --------------------------------------------------------------------------
   // The start header tells us exactly how many message bytes are expected.
   // Once that many bytes have been collected, the message can be delivered.
-  if (assembling_ && got_ >= expected_) {
+  if (assembling_ && got_ == expected_) {
     // Most GoPro query responses are passed to the existing Camera parsers
     // with a leading length/framing byte preserved. Preset protobuf messages
     // are different: the Camera parser expects the protobuf message itself
@@ -200,28 +224,12 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     //   F5 F2 ...
     //   F5 F3 ...
     //
-    // Therefore no additional framing byte is inserted for these messages.
-    const bool isPresetProtobuf = expected_ >= 2 &&
-                                  buf_[0] == 0xF5 &&
-                                  (buf_[1] == 0xF2 || buf_[1] == 0xF3);
-
-    if (isPresetProtobuf) {
-      // Protobuf: return exactly the reconstructed message.
+  
+ 
+     
       memcpy(out, buf_, expected_);
       outLen = expected_;
-    } else {
-      // Legacy GoPro response framing:
-      //
-      //   short message: [length][message]
-      //   long message : [FF][message]
-      //
-      // For testmsg1 the reconstructed GoPro message is 91 bytes, so the
-      // assembler returns 92 bytes: FF followed by those 91 message bytes.
-      out[0] = (expected_ <= 0x1F) ? static_cast<uint8_t>(expected_ & 0x1F)
-                                   : static_cast<uint8_t>(0xFF);
-      memcpy(out + 1, buf_, expected_);
-      outLen = expected_ + 1;
-    }
+     
 
     // The message has been delivered. Prepare for the next independent
     // message.

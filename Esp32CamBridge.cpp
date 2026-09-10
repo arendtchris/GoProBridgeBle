@@ -47,8 +47,7 @@ class BridgeScanCallbacks : public NimBLEScanCallbacks {
   }
 };
 
-void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic,
-                          uint8_t* data, size_t length, bool /*isNotify*/) {
+void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool /*isNotify*/) {
   Esp32CamBridge* b = Esp32CamBridge::instance_;
   if (!b || !characteristic || !data) return;
 

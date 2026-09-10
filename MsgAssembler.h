@@ -36,5 +36,6 @@ private:
   size_t   expected_ = 0;
   size_t   got_ = 0;
   bool     assembling_ = false;
+  size_t   pktcounter_ = 0;
   bool     debug_ = false;
 };

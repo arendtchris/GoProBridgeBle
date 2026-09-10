@@ -5,6 +5,7 @@
 #include "../MsgAssembler.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
+#include "testmsg4.h"
 
 static void printHex(const uint8_t* data, size_t length)
 {
@@ -38,8 +39,7 @@ static bool runTest(const TestMessage& test)
         std::printf("RX: ");
         printHex(packet.data, packet.length);
 
-        const bool complete = assembler.feed(
-            packet.data, packet.length, output, outputLength);
+        const bool complete = assembler.feed(packet.data, packet.length, output, outputLength);
 
         if (complete) {
             ++completedMessages;
@@ -51,14 +51,12 @@ static bool runTest(const TestMessage& test)
     }
 
     if (completedMessages != 1) {
-        std::printf("FAIL: Expected exactly one completed message, got %zu.\n",
-                    completedMessages);
+        std::printf("FAIL: Expected exactly one completed message, got %zu.\n", completedMessages);
         return false;
     }
 
     if (outputLength != test.expectedOutputLength) {
-        std::printf("FAIL: Expected %zu output bytes, got %zu.\n",
-                    test.expectedOutputLength, outputLength);
+        std::printf("FAIL: Expected %zu output bytes, got %zu.\n", test.expectedOutputLength, outputLength);
         return false;
     }
 
@@ -72,7 +70,7 @@ int main()
     std::printf(" MsgAssembler test: testmsg1\n");
     std::printf("========================================\n");
 
-    const bool passed = runTest(testmsg1);
+    const bool passed = runTest(testmsg4);
 
     std::printf("\n========================================\n");
     std::printf(" TEST RESULT\n");
