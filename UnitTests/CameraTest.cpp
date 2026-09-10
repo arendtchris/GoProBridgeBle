@@ -4,7 +4,7 @@
 
 #include "../Camera.h"
 #include "../MsgAssembler.h"
-#include "../DebugHelper.h"
+#include "../SerialDebug.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
 #include "testmsg2.h"
@@ -32,14 +32,14 @@ static bool runMessageTest(const TestMessage& test, Camera& camera, CameraHandle
 
         std::printf("[PACKET %zu] LEN=%zu\n", i, packet.length);
         std::printf("RX: ");
-        printHex(packet.data, packet.length);
+        SerialDebug.printHex(packet.data, packet.length);
 
         if (assembler.feed(packet.data, packet.length, message, messageLength)) {
             ++completedMessages;
 
             std::printf("MESSAGE COMPLETE: %zu bytes\n", messageLength);
             std::printf("HEX: ");
-            printHex(message, messageLength);
+            SerialDebug.printHex(message, messageLength);
 
             // This is the important part of this test: no BLE UUID is involved.
             // The already assembled message is sent directly to the Camera
