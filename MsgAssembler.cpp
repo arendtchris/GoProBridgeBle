@@ -64,24 +64,24 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     // A continuation packet without a preceding start packet cannot be
     // associated with a message, so discard it.
     if (!assembling_) {
-      SerialDebug.printf("[Asm] Continuation ohne Start – verworfen\n");
+      SerialDebug.printf("MsgAssembler::[Asm] Continuation ohne Start – verworfen\n");
       return false;
     }
 
     if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
-      SerialDebug.printf("[Asm] Continuation packet out of order: expected %zu, got %zu\n", (pktcounter_ & 0x0F), (b0 & 0x0F));
+      SerialDebug.printf("MsgAssembler::[Asm] Continuation packet out of order: expected %zu, got %zu\n", (pktcounter_ & 0x0F), (b0 & 0x0F));
       reset();
       return false;
     }
 
-    SerialDebug.printf("[Asm] continuation packet %zu (pktcounter_=%zu)\n", (b0 & 0x0F), (pktcounter_ & 0x0F));
+    SerialDebug.printf("MsgAssembler::[Asm] continuation packet %zu (pktcounter_=%zu)\n", (b0 & 0x0F), (pktcounter_ & 0x0F));
 
     // One byte is consumed by the continuation header.
     const size_t chunk = pktLen - 1;
 
     // Never allow incoming data to exceed our fixed assembly buffer.
     if (got_ + chunk > kMax) {
-      SerialDebug.printf("[Asm] Buffer Overflow\n");
+      SerialDebug.printf("MsgAssembler::[Asm] Buffer Overflow\n");
       reset();
       return false;
     }
@@ -124,7 +124,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       expected_ = b0 & 0x1F;
       hdrLen = 1;
 
-      SerialDebug.printf("[Asm] start packet 5bit, expected=%zu\n", expected_);
+      SerialDebug.printf("MsgAssembler::[Asm] start packet 5bit, expected=%zu\n", expected_);
 
     } else if (hdrType == 0x01) {
       // Two-byte length form. The lower five bits of b0 contain the high
@@ -132,7 +132,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       if (pktLen < 2) return false;
       expected_ = (static_cast<size_t>(b0 & 0x1F) << 8) | pkt[1];
 
-      SerialDebug.printf("[Asm] start packet 13bit, expected=%zu\n", expected_);
+      SerialDebug.printf("MsgAssembler::[Asm] start packet 13bit, expected=%zu\n", expected_);
 
       hdrLen = 2;
     } else if (hdrType == 0x02) {
@@ -141,18 +141,18 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       if (pktLen < 3) return false;
       expected_ = (static_cast<size_t>(pkt[1]) << 8) | pkt[2];
 
-      SerialDebug.printf("[Asm] start packet 16bit, expected=%zu\n", expected_);
+      SerialDebug.printf("MsgAssembler::[Asm] start packet 16bit, expected=%zu\n", expected_);
       hdrLen = 3;
     } else {
       // Header type 3 is not handled by this assembler.
-      SerialDebug.printf("[Asm] Unbekannter Header-Typ\n");
+      SerialDebug.printf("MsgAssembler::[Asm] Unbekannter Header-Typ\n");
       reset();
       return false;
     }
 
     // Reject a message that cannot fit into the assembler's fixed buffer.
     if (expected_ > kMax) {
-      SerialDebug.printf("[Asm] Message too large (%u)\n", static_cast<unsigned>(expected_));
+      SerialDebug.printf("MsgAssembler::[Asm] Message too large (%u)\n", static_cast<unsigned>(expected_));
       reset();
       return false;
     }

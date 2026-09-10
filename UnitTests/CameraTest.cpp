@@ -39,7 +39,7 @@ static bool runMessageTest(const TestMessage& test, Camera& camera, CameraHandle
 
             std::printf("MESSAGE COMPLETE: %zu bytes\n", messageLength);
             std::printf("HEX: ");
-            SerialDebug.printHex(message, messageLength);
+           SerialDebug.printHex(message, messageLength);
 
             // This is the important part of this test: no BLE UUID is involved.
             // The already assembled message is sent directly to the Camera
@@ -48,14 +48,14 @@ static bool runMessageTest(const TestMessage& test, Camera& camera, CameraHandle
         }
     }
 
+
     if (completedMessages != 1) {
         std::printf("FAIL: Expected exactly one completed message, got %zu.\n", completedMessages);
         return false;
     }
 
     if (messageLength != test.expectedOutputLength) {
-        std::printf("FAIL: Expected %zu output bytes, got %zu.\n",
-                    test.expectedOutputLength, messageLength);
+        std::printf("FAIL: Expected %zu output bytes, got %zu.\n", test.expectedOutputLength, messageLength);
         return false;
     }
 
@@ -103,7 +103,7 @@ static bool testSettingResponse(Camera& camera)
     // A minimal assembled setting response. The Camera handler only needs
     // the response ID and status for this routing test.
     static const uint8_t settingPacket[] = {
-        0x23,       // short start header, message length = 3
+        0x03,       // short start header, message length = 3
         0x22,       // setting response ID
         0x00,       // status: SUCCESS
         0x00,       // third message byte
@@ -143,9 +143,11 @@ int main()
     std::printf("========================================\n");
     std::printf(" Camera response handler test\n");
     std::printf("========================================\n");
+    SerialDebug.setDebug(true);
 
     Camera camera;
-    camera.setDebug(false);
+    camera.setDebug(true);
+  
 
     const bool commandPassed = testCommandResponse(camera);
 
