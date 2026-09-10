@@ -3,19 +3,10 @@
 #include <cstddef>
 
 #include "../MsgAssembler.h"
+#include "../DebugHelper.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
 #include "testmsg4.h"
-
-static void printHex(const uint8_t* data, size_t length)
-{
-    for (size_t i = 0; i < length; ++i) {
-        std::printf("%02X", data[i]);
-        if (i + 1 < length)
-            std::printf(" ");
-    }
-    std::printf("\n");
-}
 
 static bool runTest(const TestMessage& test)
 {
