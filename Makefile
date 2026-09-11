@@ -12,10 +12,11 @@ GENERATED_DIR := src/protobuf/generated
 NANOPB_DIR := nanopb
 
 CPP_TEST := UnitTests/NanopbPresetTest.cpp
-CPP_SOURCES := src/MsgAssembler.cpp src/SerialDebug.cpp src/ProtoBuff.cpp
+CPP_SOURCES := src/Camera.cpp src/MsgAssembler.cpp src/SerialDebug.cpp src/ProtoBuff.cpp
 
 CPP_OBJECTS := \
 	$(BUILD_DIR)/NanopbPresetTest.o \
+	$(BUILD_DIR)/Camera.o \
 	$(BUILD_DIR)/MsgAssembler.o \
 	$(BUILD_DIR)/SerialDebug.o \
 	$(BUILD_DIR)/ProtoBuff.o
@@ -67,6 +68,9 @@ ifdef MSVC
 $(BUILD_DIR)/NanopbPresetTest.o: $(CPP_TEST) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) /c $< /Fo$@
 
+$(BUILD_DIR)/Camera.o: src/Camera.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
 $(BUILD_DIR)/MsgAssembler.o: src/MsgAssembler.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) /c $< /Fo$@
 
@@ -95,6 +99,9 @@ $(EXE): generate $(OBJECTS)
 	$(CXX) $(OBJECTS) $(LDFLAGS)
 else
 $(BUILD_DIR)/%.o: UnitTests/%.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/Camera.o: src/Camera.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/MsgAssembler.o: src/MsgAssembler.cpp | $(BUILD_DIR)
