@@ -235,33 +235,6 @@ typedef enum _open_gopro_EnumPresetTitle {
 } open_gopro_EnumPresetTitle;
 
 /* Struct definitions */
-typedef struct _open_gopro_NotifyPresetStatus {
-    pb_callback_t preset_group_array;
-} open_gopro_NotifyPresetStatus;
-
-typedef struct _open_gopro_Preset {
-    bool has_id;
-    int32_t id;
-    bool has_mode;
-    open_gopro_EnumFlatMode mode;
-    bool has_title_id;
-    open_gopro_EnumPresetTitle title_id;
-    bool has_title_number;
-    int32_t title_number;
-    bool has_user_defined;
-    bool user_defined;
-    bool has_icon;
-    open_gopro_EnumPresetIcon icon;
-    pb_callback_t setting_array;
-    bool has_is_modified;
-    bool is_modified;
-    bool has_is_fixed;
-    bool is_fixed;
-    pb_callback_t custom_name;
-    bool has_is_visible;
-    bool is_visible;
-} open_gopro_Preset;
-
 typedef struct _open_gopro_RequestCustomPresetUpdate {
     bool has_title_id;
     open_gopro_EnumPresetTitle title_id;
@@ -277,20 +250,6 @@ typedef struct _open_gopro_RequestPresetSetVisibility {
     bool visible;
 } open_gopro_RequestPresetSetVisibility;
 
-typedef struct _open_gopro_PresetGroup {
-    bool has_id;
-    open_gopro_EnumPresetGroup id;
-    pb_callback_t preset_array;
-    bool has_can_add_preset;
-    bool can_add_preset;
-    bool has_icon;
-    open_gopro_EnumPresetGroupIcon icon;
-    pb_callback_t mode_array;
-    pb_callback_t custom_name;
-    bool has_active_preset_id;
-    int32_t active_preset_id;
-} open_gopro_PresetGroup;
-
 typedef struct _open_gopro_PresetSetting {
     bool has_id;
     int32_t id;
@@ -299,6 +258,53 @@ typedef struct _open_gopro_PresetSetting {
     bool has_is_caption;
     bool is_caption;
 } open_gopro_PresetSetting;
+
+typedef struct _open_gopro_Preset {
+    bool has_id;
+    int32_t id;
+    bool has_mode;
+    open_gopro_EnumFlatMode mode;
+    bool has_title_id;
+    open_gopro_EnumPresetTitle title_id;
+    bool has_title_number;
+    int32_t title_number;
+    bool has_user_defined;
+    bool user_defined;
+    bool has_icon;
+    open_gopro_EnumPresetIcon icon;
+    pb_size_t setting_array_count;
+    open_gopro_PresetSetting setting_array[8];
+    bool has_is_modified;
+    bool is_modified;
+    bool has_is_fixed;
+    bool is_fixed;
+    bool has_custom_name;
+    char custom_name[17];
+    bool has_is_visible;
+    bool is_visible;
+} open_gopro_Preset;
+
+typedef struct _open_gopro_PresetGroup {
+    bool has_id;
+    open_gopro_EnumPresetGroup id;
+    pb_size_t preset_array_count;
+    open_gopro_Preset preset_array[8];
+    bool has_can_add_preset;
+    bool can_add_preset;
+    bool has_icon;
+    open_gopro_EnumPresetGroupIcon icon;
+    pb_size_t mode_array_count;
+    open_gopro_EnumFlatMode mode_array[16];
+    bool has_custom_name;
+    char custom_name[17];
+    bool has_active_preset_id;
+    int32_t active_preset_id;
+} open_gopro_PresetGroup;
+
+typedef struct _open_gopro_NotifyPresetStatus {
+    pb_size_t preset_group_array_count;
+    open_gopro_PresetGroup preset_group_array[4];
+} open_gopro_NotifyPresetStatus;
 
 
 #ifdef __cplusplus
@@ -342,21 +348,28 @@ extern "C" {
 
 
 /* Initializer values for message structs */
-#define open_gopro_NotifyPresetStatus_init_default {{{NULL}, NULL}}
-#define open_gopro_Preset_init_default           {false, 0, false, _open_gopro_EnumFlatMode_MIN, false, _open_gopro_EnumPresetTitle_MIN, false, 0, false, 0, false, _open_gopro_EnumPresetIcon_MIN, {{NULL}, NULL}, false, 0, false, 0, {{NULL}, NULL}, false, 0}
+#define open_gopro_NotifyPresetStatus_init_default {0, {open_gopro_PresetGroup_init_default, open_gopro_PresetGroup_init_default, open_gopro_PresetGroup_init_default, open_gopro_PresetGroup_init_default}}
+#define open_gopro_Preset_init_default           {false, 0, false, _open_gopro_EnumFlatMode_MIN, false, _open_gopro_EnumPresetTitle_MIN, false, 0, false, 0, false, _open_gopro_EnumPresetIcon_MIN, 0, {open_gopro_PresetSetting_init_default, open_gopro_PresetSetting_init_default, open_gopro_PresetSetting_init_default, open_gopro_PresetSetting_init_default, open_gopro_PresetSetting_init_default, open_gopro_PresetSetting_init_default, open_gopro_PresetSetting_init_default, open_gopro_PresetSetting_init_default}, false, 0, false, 0, false, "", false, 0}
 #define open_gopro_RequestCustomPresetUpdate_init_default {false, _open_gopro_EnumPresetTitle_MIN, {{NULL}, NULL}, false, _open_gopro_EnumPresetIcon_MIN}
 #define open_gopro_RequestPresetSetVisibility_init_default {false, 0, false, 0}
-#define open_gopro_PresetGroup_init_default      {false, _open_gopro_EnumPresetGroup_MIN, {{NULL}, NULL}, false, 0, false, _open_gopro_EnumPresetGroupIcon_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0}
+#define open_gopro_PresetGroup_init_default      {false, _open_gopro_EnumPresetGroup_MIN, 0, {open_gopro_Preset_init_default, open_gopro_Preset_init_default, open_gopro_Preset_init_default, open_gopro_Preset_init_default, open_gopro_Preset_init_default, open_gopro_Preset_init_default, open_gopro_Preset_init_default, open_gopro_Preset_init_default}, false, 0, false, _open_gopro_EnumPresetGroupIcon_MIN, 0, {_open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN}, false, "", false, 0}
 #define open_gopro_PresetSetting_init_default    {false, 0, false, 0, false, 0}
-#define open_gopro_NotifyPresetStatus_init_zero  {{{NULL}, NULL}}
-#define open_gopro_Preset_init_zero              {false, 0, false, _open_gopro_EnumFlatMode_MIN, false, _open_gopro_EnumPresetTitle_MIN, false, 0, false, 0, false, _open_gopro_EnumPresetIcon_MIN, {{NULL}, NULL}, false, 0, false, 0, {{NULL}, NULL}, false, 0}
+#define open_gopro_NotifyPresetStatus_init_zero  {0, {open_gopro_PresetGroup_init_zero, open_gopro_PresetGroup_init_zero, open_gopro_PresetGroup_init_zero, open_gopro_PresetGroup_init_zero}}
+#define open_gopro_Preset_init_zero              {false, 0, false, _open_gopro_EnumFlatMode_MIN, false, _open_gopro_EnumPresetTitle_MIN, false, 0, false, 0, false, _open_gopro_EnumPresetIcon_MIN, 0, {open_gopro_PresetSetting_init_zero, open_gopro_PresetSetting_init_zero, open_gopro_PresetSetting_init_zero, open_gopro_PresetSetting_init_zero, open_gopro_PresetSetting_init_zero, open_gopro_PresetSetting_init_zero, open_gopro_PresetSetting_init_zero, open_gopro_PresetSetting_init_zero}, false, 0, false, 0, false, "", false, 0}
 #define open_gopro_RequestCustomPresetUpdate_init_zero {false, _open_gopro_EnumPresetTitle_MIN, {{NULL}, NULL}, false, _open_gopro_EnumPresetIcon_MIN}
 #define open_gopro_RequestPresetSetVisibility_init_zero {false, 0, false, 0}
-#define open_gopro_PresetGroup_init_zero         {false, _open_gopro_EnumPresetGroup_MIN, {{NULL}, NULL}, false, 0, false, _open_gopro_EnumPresetGroupIcon_MIN, {{NULL}, NULL}, {{NULL}, NULL}, false, 0}
+#define open_gopro_PresetGroup_init_zero         {false, _open_gopro_EnumPresetGroup_MIN, 0, {open_gopro_Preset_init_zero, open_gopro_Preset_init_zero, open_gopro_Preset_init_zero, open_gopro_Preset_init_zero, open_gopro_Preset_init_zero, open_gopro_Preset_init_zero, open_gopro_Preset_init_zero, open_gopro_Preset_init_zero}, false, 0, false, _open_gopro_EnumPresetGroupIcon_MIN, 0, {_open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN, _open_gopro_EnumFlatMode_MIN}, false, "", false, 0}
 #define open_gopro_PresetSetting_init_zero       {false, 0, false, 0, false, 0}
 
 /* Field tags (for use in manual encoding/decoding) */
-#define open_gopro_NotifyPresetStatus_preset_group_array_tag 1
+#define open_gopro_RequestCustomPresetUpdate_title_id_tag 1
+#define open_gopro_RequestCustomPresetUpdate_custom_name_tag 2
+#define open_gopro_RequestCustomPresetUpdate_icon_id_tag 3
+#define open_gopro_RequestPresetSetVisibility_id_tag 1
+#define open_gopro_RequestPresetSetVisibility_visible_tag 2
+#define open_gopro_PresetSetting_id_tag          1
+#define open_gopro_PresetSetting_value_tag       2
+#define open_gopro_PresetSetting_is_caption_tag  3
 #define open_gopro_Preset_id_tag                 1
 #define open_gopro_Preset_mode_tag               2
 #define open_gopro_Preset_title_id_tag           3
@@ -368,11 +381,6 @@ extern "C" {
 #define open_gopro_Preset_is_fixed_tag           9
 #define open_gopro_Preset_custom_name_tag        10
 #define open_gopro_Preset_is_visible_tag         11
-#define open_gopro_RequestCustomPresetUpdate_title_id_tag 1
-#define open_gopro_RequestCustomPresetUpdate_custom_name_tag 2
-#define open_gopro_RequestCustomPresetUpdate_icon_id_tag 3
-#define open_gopro_RequestPresetSetVisibility_id_tag 1
-#define open_gopro_RequestPresetSetVisibility_visible_tag 2
 #define open_gopro_PresetGroup_id_tag            1
 #define open_gopro_PresetGroup_preset_array_tag  2
 #define open_gopro_PresetGroup_can_add_preset_tag 3
@@ -380,14 +388,12 @@ extern "C" {
 #define open_gopro_PresetGroup_mode_array_tag    5
 #define open_gopro_PresetGroup_custom_name_tag   6
 #define open_gopro_PresetGroup_active_preset_id_tag 7
-#define open_gopro_PresetSetting_id_tag          1
-#define open_gopro_PresetSetting_value_tag       2
-#define open_gopro_PresetSetting_is_caption_tag  3
+#define open_gopro_NotifyPresetStatus_preset_group_array_tag 1
 
 /* Struct field encoding specification for nanopb */
 #define open_gopro_NotifyPresetStatus_FIELDLIST(X, a) \
-X(a, CALLBACK, REPEATED, MESSAGE,  preset_group_array,   1)
-#define open_gopro_NotifyPresetStatus_CALLBACK pb_default_field_callback
+X(a, STATIC,   REPEATED, MESSAGE,  preset_group_array,   1)
+#define open_gopro_NotifyPresetStatus_CALLBACK NULL
 #define open_gopro_NotifyPresetStatus_DEFAULT NULL
 #define open_gopro_NotifyPresetStatus_preset_group_array_MSGTYPE open_gopro_PresetGroup
 
@@ -398,12 +404,12 @@ X(a, STATIC,   OPTIONAL, UENUM,    title_id,          3) \
 X(a, STATIC,   OPTIONAL, INT32,    title_number,      4) \
 X(a, STATIC,   OPTIONAL, BOOL,     user_defined,      5) \
 X(a, STATIC,   OPTIONAL, UENUM,    icon,              6) \
-X(a, CALLBACK, REPEATED, MESSAGE,  setting_array,     7) \
+X(a, STATIC,   REPEATED, MESSAGE,  setting_array,     7) \
 X(a, STATIC,   OPTIONAL, BOOL,     is_modified,       8) \
 X(a, STATIC,   OPTIONAL, BOOL,     is_fixed,          9) \
-X(a, CALLBACK, OPTIONAL, STRING,   custom_name,      10) \
+X(a, STATIC,   OPTIONAL, STRING,   custom_name,      10) \
 X(a, STATIC,   OPTIONAL, BOOL,     is_visible,       11)
-#define open_gopro_Preset_CALLBACK pb_default_field_callback
+#define open_gopro_Preset_CALLBACK NULL
 #define open_gopro_Preset_DEFAULT (const pb_byte_t*)"\x10\xff\xff\xff\xff\xff\xff\xff\xff\xff\x01\x00"
 #define open_gopro_Preset_setting_array_MSGTYPE open_gopro_PresetSetting
 
@@ -422,13 +428,13 @@ X(a, STATIC,   OPTIONAL, BOOL,     visible,           2)
 
 #define open_gopro_PresetGroup_FIELDLIST(X, a) \
 X(a, STATIC,   OPTIONAL, UENUM,    id,                1) \
-X(a, CALLBACK, REPEATED, MESSAGE,  preset_array,      2) \
+X(a, STATIC,   REPEATED, MESSAGE,  preset_array,      2) \
 X(a, STATIC,   OPTIONAL, BOOL,     can_add_preset,    3) \
 X(a, STATIC,   OPTIONAL, UENUM,    icon,              4) \
-X(a, CALLBACK, REPEATED, ENUM,     mode_array,        5) \
-X(a, CALLBACK, OPTIONAL, STRING,   custom_name,       6) \
+X(a, STATIC,   REPEATED, ENUM,     mode_array,        5) \
+X(a, STATIC,   OPTIONAL, STRING,   custom_name,       6) \
 X(a, STATIC,   OPTIONAL, INT32,    active_preset_id,   7)
-#define open_gopro_PresetGroup_CALLBACK pb_default_field_callback
+#define open_gopro_PresetGroup_CALLBACK NULL
 #define open_gopro_PresetGroup_DEFAULT (const pb_byte_t*)"\x08\xe8\x07\x00"
 #define open_gopro_PresetGroup_preset_array_MSGTYPE open_gopro_Preset
 
@@ -455,12 +461,12 @@ extern const pb_msgdesc_t open_gopro_PresetSetting_msg;
 #define open_gopro_PresetSetting_fields &open_gopro_PresetSetting_msg
 
 /* Maximum encoded size of messages (where known) */
-/* open_gopro_NotifyPresetStatus_size depends on runtime parameters */
-/* open_gopro_Preset_size depends on runtime parameters */
 /* open_gopro_RequestCustomPresetUpdate_size depends on runtime parameters */
-/* open_gopro_PresetGroup_size depends on runtime parameters */
-#define OPEN_GOPRO_PRESET_STATUS_PB_H_MAX_SIZE   open_gopro_PresetSetting_size
+#define OPEN_GOPRO_PRESET_STATUS_PB_H_MAX_SIZE   open_gopro_NotifyPresetStatus_size
+#define open_gopro_NotifyPresetStatus_size       9692
+#define open_gopro_PresetGroup_size              2420
 #define open_gopro_PresetSetting_size            24
+#define open_gopro_Preset_size                   273
 #define open_gopro_RequestPresetSetVisibility_size 13
 
 #ifdef __cplusplus

@@ -6,10 +6,10 @@
 #error Regenerate this file with the current version of nanopb generator.
 #endif
 
-PB_BIND(open_gopro_NotifyPresetStatus, open_gopro_NotifyPresetStatus, AUTO)
+PB_BIND(open_gopro_NotifyPresetStatus, open_gopro_NotifyPresetStatus, 4)
 
 
-PB_BIND(open_gopro_Preset, open_gopro_Preset, AUTO)
+PB_BIND(open_gopro_Preset, open_gopro_Preset, 2)
 
 
 PB_BIND(open_gopro_RequestCustomPresetUpdate, open_gopro_RequestCustomPresetUpdate, AUTO)
@@ -18,7 +18,7 @@ PB_BIND(open_gopro_RequestCustomPresetUpdate, open_gopro_RequestCustomPresetUpda
 PB_BIND(open_gopro_RequestPresetSetVisibility, open_gopro_RequestPresetSetVisibility, AUTO)
 
 
-PB_BIND(open_gopro_PresetGroup, open_gopro_PresetGroup, AUTO)
+PB_BIND(open_gopro_PresetGroup, open_gopro_PresetGroup, 2)
 
 
 PB_BIND(open_gopro_PresetSetting, open_gopro_PresetSetting, AUTO)
