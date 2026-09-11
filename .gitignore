@@ -1,6 +1,7 @@
 /build/
 .DS_Store
-
+.vscode/
+.venv/
 # Build artifacts
 *.exe
 *.obj
