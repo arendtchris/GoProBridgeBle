@@ -1,7 +1,7 @@
 #include <cstdio>
 #include <cstdint>
 
-#include "../ProtoBuff.h"
+#include "../src/ProtoBuff.h"
 
 static bool testKnownMessage()
 {
