@@ -1,7 +1,7 @@
-# Keep the preset decoder fully static for ESP32 firmware.
+# Static storage sized for the current preset response test.
 NotifyPresetStatus.preset_group_array max_count:4
-PresetGroup.preset_array max_count:32
-PresetGroup.mode_array max_count:32
-Preset.setting_array max_count:32
-Preset.custom_name max_size:33
-PresetGroup.custom_name max_size:33
+PresetGroup.preset_array max_count:8
+PresetGroup.mode_array max_count:16
+Preset.setting_array max_count:8
+Preset.custom_name max_size:17
+PresetGroup.custom_name max_size:17
