@@ -70,6 +70,26 @@ Works with analog, HDZero, Walksnail, DJI video links — the ESP talks to the *
 
 ---
 
+## Python / Nanopb
+
+Create the Python virtual environment from the project root:
+
+```bash
+python -m venv .venv
+```
+
+Activate it:
+
+```bash
+# Windows
+.venv\Scripts\activate
+
+# macOS / Linux
+source .venv/bin/activate
+```
+
+---
+
 ## Web terminal commands
 
 | Command | Action |
