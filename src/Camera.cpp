@@ -649,17 +649,13 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
     const uint8_t valueLen = data[i++];
     if (i + valueLen > length)
       break;
-    /*
 
-    Handling of setting capabilities can be added here if needed.
-     SerialDebug.printf("  Setting capability: ID=0x%02X len=%u value=", settingId, valueLen);
-     for (uint8_t j = 0; j < valueLen; ++j) {
-       SerialDebug.printf("%02X", data[i + j]);
-       if (j + 1 < valueLen) SerialDebug.printf(" ");
-     }
-    SerialDebug.printf("\n");
-    */
-
+    SerialDebug.printf("Setting id: %02X\n", settingId);
+    for (uint8_t j = 0; j < valueLen; ++j)
+      SerialDebug.printf("%02X ", data[i + j]);
+    SerialDebug.printf("\n"); 
+  
+    
     i += valueLen;
   }
 }
