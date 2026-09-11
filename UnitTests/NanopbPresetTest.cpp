@@ -3,13 +3,9 @@
 #include <cstddef>
 
 #include "../src/MsgAssembler.h"
+#include "../src/ProtoBuff.h"
 #include "../src/SerialDebug.h"
-#include "../src/protobuf/generated/preset_status.pb.h"
 #include "testmsg4.h"
-
-extern "C" {
-#include <pb_decode.h>
-}
 
 static bool assembleTestMessage(uint8_t* out, size_t outCapacity, size_t& outLength)
 {
@@ -43,7 +39,11 @@ static bool assembleTestMessage(uint8_t* out, size_t outCapacity, size_t& outLen
         return false;
     }
 
-    (void)outCapacity;
+    if (outLength > outCapacity) {
+        std::printf("FAIL: assembled message exceeds output buffer\n");
+        return false;
+    }
+
     return true;
 }
 
@@ -52,64 +52,72 @@ static bool testDecodePresetStatus()
     uint8_t message[MsgAssembler::kMax + 1] = {};
     size_t messageLength = 0;
 
-    if (!assembleTestMessage(message, sizeof(message), messageLength)) {
+    if (!assembleTestMessage(message, sizeof(message), messageLength))
+        return false;
+
+    ProtoBuff::PresetStatus status;
+    if (!ProtoBuff::decodePresetStatus(message, messageLength, status)) {
+        std::printf("FAIL: ProtoBuff::decodePresetStatus()\n");
         return false;
     }
 
-    const uint8_t* protobuf = message + 2;
-    const size_t protobufLength = messageLength - 2;
-
-    open_gopro_NotifyPresetStatus status = open_gopro_NotifyPresetStatus_init_zero;
-    pb_istream_t stream = pb_istream_from_buffer(protobuf, protobufLength);
-
-    if (!pb_decode(&stream, &open_gopro_NotifyPresetStatus_msg, &status)) {
-        std::printf("FAIL: pb_decode(): %s\n", PB_GET_ERROR(&stream));
-        return false;
-    }
-
-    if (status.preset_group_array_count != 3) {
+    if (status.groupCount != 3) {
         std::printf("FAIL: expected 3 preset groups, got %u\n",
-                    static_cast<unsigned>(status.preset_group_array_count));
+                    static_cast<unsigned>(status.groupCount));
         return false;
     }
+
+    unsigned totalPresets = 0;
+    unsigned totalSettings = 0;
 
     for (unsigned groupIndex = 0;
-         groupIndex < status.preset_group_array_count;
+         groupIndex < status.groupCount;
          ++groupIndex) {
-        const auto& group = status.preset_group_array[groupIndex];
+        const auto& group = status.groups[groupIndex];
+        totalPresets += group.presetCount;
 
-        std::printf("GROUP[%u] id=%d presets=%u settings=",
+        std::printf("GROUP[%u] id=%d presets=%u modes=%u name=\"%s\"\n",
                     groupIndex,
                     static_cast<int>(group.id),
-                    static_cast<unsigned>(group.preset_array_count));
+                    static_cast<unsigned>(group.presetCount),
+                    static_cast<unsigned>(group.modeCount),
+                    group.customName.c_str());
 
-        unsigned totalSettings = 0;
         for (unsigned presetIndex = 0;
-             presetIndex < group.preset_array_count;
+             presetIndex < group.presetCount;
              ++presetIndex) {
-            const auto& preset = group.preset_array[presetIndex];
-            totalSettings += static_cast<unsigned>(preset.setting_array_count);
+            const auto& preset = group.presets[presetIndex];
+            totalSettings += preset.settingCount;
 
-            std::printf("\n  PRESET[%u] id=%d mode=%d title=%d settings=%u",
+            std::printf("  PRESET[%u] id=%d mode=%d title=%d settings=%u name=\"%s\"\n",
                         presetIndex,
                         static_cast<int>(preset.id),
                         static_cast<int>(preset.mode),
-                        static_cast<int>(preset.title_id),
-                        static_cast<unsigned>(preset.setting_array_count));
+                        static_cast<int>(preset.titleId),
+                        static_cast<unsigned>(preset.settingCount),
+                        preset.customName.c_str());
 
             for (unsigned settingIndex = 0;
-                 settingIndex < preset.setting_array_count;
+                 settingIndex < preset.settingCount;
                  ++settingIndex) {
-                const auto& setting = preset.setting_array[settingIndex];
-                std::printf("\n    SETTING[%u] id=%d value=%d caption=%s",
+                const auto& setting = preset.settings[settingIndex];
+                std::printf("    SETTING[%u] id=%d value=%d caption=%s\n",
                             settingIndex,
                             static_cast<int>(setting.id),
                             static_cast<int>(setting.value),
-                            setting.is_caption ? "true" : "false");
+                            setting.isCaption ? "true" : "false");
             }
         }
+    }
 
-        std::printf("\n  TOTAL SETTINGS=%u\n", totalSettings);
+    if (totalPresets != 14) {
+        std::printf("FAIL: expected 14 presets, got %u\n", totalPresets);
+        return false;
+    }
+
+    if (totalSettings != 38) {
+        std::printf("FAIL: expected 38 settings, got %u\n", totalSettings);
+        return false;
     }
 
     return true;
@@ -120,6 +128,6 @@ int main()
     SerialDebug.setDebug(false);
 
     const bool passed = testDecodePresetStatus();
-    std::printf("\nNanopb preset decode: %s\n", passed ? "PASS" : "FAIL");
+    std::printf("\nProtoBuff preset decode: %s\n", passed ? "PASS" : "FAIL");
     return passed ? 0 : 1;
 }
