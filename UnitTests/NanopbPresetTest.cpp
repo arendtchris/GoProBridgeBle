@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstddef>
 
+#include "../src/Camera.h"
 #include "../src/MsgAssembler.h"
 #include "../src/ProtoBuff.h"
 #include "../src/SerialDebug.h"
@@ -47,14 +48,8 @@ static bool assembleTestMessage(uint8_t* out, size_t outCapacity, size_t& outLen
     return true;
 }
 
-static bool testDecodePresetStatus()
+static bool testProtoBuffTranslation(const uint8_t* message, size_t messageLength)
 {
-    uint8_t message[MsgAssembler::kMax + 1] = {};
-    size_t messageLength = 0;
-
-    if (!assembleTestMessage(message, sizeof(message), messageLength))
-        return false;
-
     ProtoBuff::PresetStatus status;
     if (!ProtoBuff::decodePresetStatus(message, messageLength, status)) {
         std::printf("FAIL: ProtoBuff::decodePresetStatus()\n");
@@ -123,11 +118,70 @@ static bool testDecodePresetStatus()
     return true;
 }
 
+static bool testCameraIntegration(const uint8_t* message, size_t messageLength)
+{
+    Camera camera;
+    camera.setDebug(false);
+    camera.onQueryResponse(const_cast<uint8_t*>(message), messageLength);
+
+    if (camera.getPresetGroupCount() != 3) {
+        std::printf("FAIL: Camera expected 3 preset groups, got %u\n",
+                    static_cast<unsigned>(camera.getPresetGroupCount()));
+        return false;
+    }
+
+    if (camera.getPresetCount() != 14) {
+        std::printf("FAIL: Camera expected 14 presets, got %u\n",
+                    static_cast<unsigned>(camera.getPresetCount()));
+        return false;
+    }
+
+    const Camera::PresetInfo* firstPreset = camera.getPreset(0);
+    if (!firstPreset) {
+        std::printf("FAIL: Camera first preset missing\n");
+        return false;
+    }
+
+    if (firstPreset->id != 0 || firstPreset->groupId != 1000 ||
+        firstPreset->mode != 12 || firstPreset->titleId != 1) {
+        std::printf("FAIL: Camera first preset translation mismatch\n");
+        return false;
+    }
+
+    if (firstPreset->settingCount != 3) {
+        std::printf("FAIL: Camera first preset expected 3 settings, got %u\n",
+                    static_cast<unsigned>(firstPreset->settingCount));
+        return false;
+    }
+
+    if (firstPreset->settings[0].id != 2 ||
+        firstPreset->settings[0].value != 1 ||
+        !firstPreset->settings[0].isCaption) {
+        std::printf("FAIL: Camera first setting translation mismatch\n");
+        return false;
+    }
+
+    const Camera::PresetGroupInfo* firstGroup = camera.getPresetGroup(0);
+    if (!firstGroup || firstGroup->id != 1000 || firstGroup->presetCount != 5) {
+        std::printf("FAIL: Camera first group translation mismatch\n");
+        return false;
+    }
+
+    return true;
+}
+
 int main()
 {
     SerialDebug.setDebug(false);
 
-    const bool passed = testDecodePresetStatus();
-    std::printf("\nProtoBuff preset decode: %s\n", passed ? "PASS" : "FAIL");
-    return passed ? 0 : 1;
+    uint8_t message[MsgAssembler::kMax + 1] = {};
+    size_t messageLength = 0;
+
+    const bool assembled = assembleTestMessage(message, sizeof(message), messageLength);
+    const bool protoPassed = assembled && testProtoBuffTranslation(message, messageLength);
+    const bool cameraPassed = assembled && testCameraIntegration(message, messageLength);
+
+    std::printf("\nProtoBuff preset decode: %s\n", protoPassed ? "PASS" : "FAIL");
+    std::printf("Camera protobuf integration: %s\n", cameraPassed ? "PASS" : "FAIL");
+    return (assembled && protoPassed && cameraPassed) ? 0 : 1;
 }
