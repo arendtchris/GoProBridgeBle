@@ -2,8 +2,8 @@
 #include <cstdint>
 #include <cstddef>
 
-#include "../MsgAssembler.h"
-#include "../SerialDebug.h"
+#include "../src/MsgAssembler.h"
+#include "../src/SerialDebug.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
 #include "testmsg4.h"
