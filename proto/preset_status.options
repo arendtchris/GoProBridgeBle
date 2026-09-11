@@ -1,0 +1,9 @@
+# Static storage for the preset status response used by testmsg4.
+# The .proto declares package open_gopro, so nanopb matches the
+# fully-qualified descriptor names here.
+open_gopro.NotifyPresetStatus.preset_group_array max_count:4 type:FT_STATIC
+open_gopro.PresetGroup.preset_array max_count:8 type:FT_STATIC
+open_gopro.PresetGroup.mode_array max_count:16 type:FT_STATIC
+open_gopro.Preset.setting_array max_count:8 type:FT_STATIC
+open_gopro.Preset.custom_name max_size:17 type:FT_STATIC
+open_gopro.PresetGroup.custom_name max_size:17 type:FT_STATIC
