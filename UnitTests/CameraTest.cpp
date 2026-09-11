@@ -2,9 +2,9 @@
 #include <cstdint>
 #include <cstddef>
 
-#include "../Camera.h"
-#include "../MsgAssembler.h"
-#include "../SerialDebug.h"
+#include "../src/Camera.h"
+#include "../src/MsgAssembler.h"
+#include "../src/SerialDebug.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
 #include "testmsg2.h"
@@ -41,8 +41,6 @@ static bool runMessageTest(const TestMessage& test, Camera& camera, CameraHandle
             std::printf("HEX: ");
             SerialDebug.printHex(message, messageLength);
 
-            // No BLE UUID is involved here. The assembled message is sent
-            // directly to the Camera response handler for this test.
             (camera.*handler)(message, messageLength);
         }
     }
@@ -77,9 +75,6 @@ static bool testCommandResponse(Camera& camera)
 
 static bool testQueryResponses(Camera& camera)
 {
-    // These are the recorded regular query responses. The protobuf response
-    // test is intentionally kept separate because it has a different payload
-    // format and must not be treated as a regular query response.
     const TestMessage* tests[] = {
         &testmsg2,
         &testmsg3,
@@ -98,9 +93,6 @@ static bool testQueryResponses(Camera& camera)
 
 static bool testProtobufResponse(Camera& camera)
 {
-    // testmsg4 is a protobuf response (F5/F2), not a regular query response.
-    // Keep it as a dedicated test case so its protobuf parsing can be tested
-    // independently from the normal query-response messages.
     camera.clearPresets();
 
     if (!runMessageTest(testmsg4, camera, &Camera::onQueryResponse)) {
@@ -118,13 +110,11 @@ static bool testProtobufResponse(Camera& camera)
 
 static bool testSettingResponse(Camera& camera)
 {
-    // A minimal assembled setting response. The Camera handler only needs
-    // the response ID and status for this routing test.
     static const uint8_t settingPacket[] = {
-        0x03,       // short start header, message length = 3
-        0x22,       // setting response ID
-        0x00,       // status: SUCCESS
-        0x00,       // third message byte
+        0x03,
+        0x22,
+        0x00,
+        0x00,
     };
     static const TestPacket packets[] = {
         { settingPacket, sizeof(settingPacket) },
