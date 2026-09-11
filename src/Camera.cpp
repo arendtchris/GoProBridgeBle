@@ -538,7 +538,13 @@ void Camera::onQueryResponse(uint8_t *data, size_t length)
     {
     case ProtoBuff::Action::GetAvailablePresets:
     {
-      ProtoBuff::PresetStatus status;
+      // PresetStatus is intentionally kept out of the NimBLE host task stack.
+      // The translated application model is much larger than a normal query
+      // response, so an automatic local here can trigger the ESP32-C3 hardware
+      // stack guard while this callback runs in nimble_host.
+      static ProtoBuff::PresetStatus status;
+      status.clear();
+
       if (!ProtoBuff::decodePresetStatus(data, length, status))
       {
         SerialDebug.printf("Failed to decode preset protobuf response\n");
