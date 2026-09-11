@@ -16,6 +16,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PROTO_DIR = ROOT / "proto"
 OUT_DIR = ROOT / "src" / "protobuf" / "generated"
+OPTIONS_FILE = PROTO_DIR / "preset_status.options"
+GENERATED_HEADER = OUT_DIR / "preset_status.pb.h"
 
 
 def find_generator() -> list[str]:
@@ -23,18 +25,45 @@ def find_generator() -> list[str]:
     if executable:
         return [executable]
 
-    # The PyPI package installs the generator as a console script. This
-    # fallback also gives a useful error if only the package is missing.
     return [sys.executable, "-m", "nanopb.generator.nanopb_generator"]
+
+
+def verify_static_layout() -> None:
+    """Fail early if nanopb generated callbacks instead of static storage."""
+    header = GENERATED_HEADER.read_text(encoding="utf-8")
+    required_markers = (
+        "preset_group_array_count",
+        "preset_group_array[4]",
+        "preset_array_count",
+        "preset_array[8]",
+        "mode_array_count",
+        "mode_array[16]",
+        "setting_array_count",
+        "setting_array[8]",
+        "char custom_name[17]",
+    )
+
+    missing = [marker for marker in required_markers if marker not in header]
+    if missing:
+        raise RuntimeError(
+            "Nanopb did not generate the required static preset layout. "
+            "Missing: " + ", ".join(missing)
+        )
 
 
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    if not OPTIONS_FILE.is_file():
+        print(f"ERROR: missing Nanopb options file: {OPTIONS_FILE}", file=sys.stderr)
+        return 1
+
     generator = find_generator()
     command = generator + [
         "-I",
         str(PROTO_DIR),
+        "-f",
+        str(OPTIONS_FILE),
         "-T",
         "--error-on-unmatched",
         "--output-dir",
@@ -46,6 +75,7 @@ def main() -> int:
     print(" ".join(command))
     try:
         subprocess.run(command, cwd=ROOT, check=True)
+        verify_static_layout()
     except FileNotFoundError:
         print(
             "ERROR: nanopb_generator not found. Install nanopb with "
@@ -55,8 +85,11 @@ def main() -> int:
         return 1
     except subprocess.CalledProcessError as exc:
         return exc.returncode
+    except (OSError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
-    print(f"Generated sources are in {OUT_DIR}")
+    print(f"Generated static nanopb sources are in {OUT_DIR}")
     return 0
 
 
