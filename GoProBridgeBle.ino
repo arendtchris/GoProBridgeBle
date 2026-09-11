@@ -4,12 +4,12 @@
  */
 
 #include <Arduino.h>
-#include "config.h"
-#include "AppSettings.h"
-#include "License.h"
-#include "msp.h"
-#include "Esp32CamBridge.h"
-#include "WebTerminal.h"
+#include "src/config.h"
+#include "src/AppSettings.h"
+#include "src/License.h"
+#include "src/msp.h"
+#include "src/Esp32CamBridge.h"
+#include "src/WebTerminal.h"
 #include "esp_system.h"
 
 bool appDebug = true;
