@@ -15,23 +15,18 @@ static bool assembleTestMessage(uint8_t* out, size_t outCapacity, size_t& outLen
     size_t completedMessages = 0;
 
     for (size_t i = 0; i < testmsg4.packetCount; ++i) {
-        if (assembler.feed(testmsg4.packets[i].data,
-                           testmsg4.packets[i].length,
-                           out,
-                           outLength)) {
+        if (assembler.feed(testmsg4.packets[i].data, testmsg4.packets[i].length, out, outLength)) {
             ++completedMessages;
         }
     }
 
     if (completedMessages != 1) {
-        std::printf("FAIL: expected one assembled protobuf message, got %zu\n",
-                    completedMessages);
+        std::printf("FAIL: expected one assembled protobuf message, got %zu\n", completedMessages);
         return false;
     }
 
     if (outLength != testmsg4.expectedOutputLength) {
-        std::printf("FAIL: expected %zu assembled bytes, got %zu\n",
-                    testmsg4.expectedOutputLength, outLength);
+        std::printf("FAIL: expected %zu assembled bytes, got %zu\n", testmsg4.expectedOutputLength, outLength);
         return false;
     }
 
@@ -57,17 +52,14 @@ static bool testProtoBuffTranslation(const uint8_t* message, size_t messageLengt
     }
 
     if (status.groupCount != 3) {
-        std::printf("FAIL: expected 3 preset groups, got %u\n",
-                    static_cast<unsigned>(status.groupCount));
+        std::printf("FAIL: expected 3 preset groups, got %u\n",  static_cast<unsigned>(status.groupCount));
         return false;
     }
 
     unsigned totalPresets = 0;
     unsigned totalSettings = 0;
 
-    for (unsigned groupIndex = 0;
-         groupIndex < status.groupCount;
-         ++groupIndex) {
+    for (unsigned groupIndex = 0; groupIndex < status.groupCount; ++groupIndex) {
         const auto& group = status.groups[groupIndex];
         totalPresets += group.presetCount;
 
@@ -78,9 +70,7 @@ static bool testProtoBuffTranslation(const uint8_t* message, size_t messageLengt
                     static_cast<unsigned>(group.modeCount),
                     group.customName.c_str());
 
-        for (unsigned presetIndex = 0;
-             presetIndex < group.presetCount;
-             ++presetIndex) {
+        for (unsigned presetIndex = 0; presetIndex < group.presetCount; ++presetIndex) {
             const auto& preset = group.presets[presetIndex];
             totalSettings += preset.settingCount;
 

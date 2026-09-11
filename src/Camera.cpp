@@ -186,8 +186,7 @@ size_t Camera::buildQuerySingleSetting(uint8_t queryId, uint8_t *out, size_t max
   return 3;
 }
 
-size_t Camera::buildSetSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
-                               uint8_t *out, size_t maxLen) const
+size_t Camera::buildSetSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen, uint8_t *out, size_t maxLen) const
 {
   if (!out || !value || valueLen == 0 || valueLen > 16)
     return 0;
