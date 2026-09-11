@@ -18,6 +18,10 @@ PROTO_DIR = ROOT / "proto"
 OUT_DIR = ROOT / "src" / "protobuf" / "generated"
 OPTIONS_FILE = PROTO_DIR / "preset_status.options"
 GENERATED_HEADER = OUT_DIR / "preset_status.pb.h"
+PROTO_FILES = (
+    PROTO_DIR / "response_generic.proto",
+    PROTO_DIR / "preset_status.proto",
+)
 
 
 def find_generator() -> list[str]:
@@ -51,6 +55,26 @@ def verify_static_layout() -> None:
         )
 
 
+def generate_proto(generator: list[str], proto_file: Path) -> None:
+    command = generator + [
+        "-I",
+        str(PROTO_DIR),
+        "-T",
+        "--error-on-unmatched",
+        "--output-dir",
+        str(OUT_DIR),
+    ]
+
+    if proto_file == PROTO_DIR / "preset_status.proto":
+        command += ["-f", str(OPTIONS_FILE)]
+
+    command.append(str(proto_file))
+
+    print("Generating nanopb sources:")
+    print(" ".join(command))
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -58,23 +82,15 @@ def main() -> int:
         print(f"ERROR: missing Nanopb options file: {OPTIONS_FILE}", file=sys.stderr)
         return 1
 
-    generator = find_generator()
-    command = generator + [
-        "-I",
-        str(PROTO_DIR),
-        "-f",
-        str(OPTIONS_FILE),
-        "-T",
-        "--error-on-unmatched",
-        "--output-dir",
-        str(OUT_DIR),
-        str(PROTO_DIR / "preset_status.proto"),
-    ]
+    for proto_file in PROTO_FILES:
+        if not proto_file.is_file():
+            print(f"ERROR: missing proto file: {proto_file}", file=sys.stderr)
+            return 1
 
-    print("Generating nanopb sources:")
-    print(" ".join(command))
+    generator = find_generator()
     try:
-        subprocess.run(command, cwd=ROOT, check=True)
+        for proto_file in PROTO_FILES:
+            generate_proto(generator, proto_file)
         verify_static_layout()
     except FileNotFoundError:
         print(
