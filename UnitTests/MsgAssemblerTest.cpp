@@ -2,19 +2,11 @@
 #include <cstdint>
 #include <cstddef>
 
-#include "../MsgAssembler.h"
+#include "../src/MsgAssembler.h"
+#include "../src/SerialDebug.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
-
-static void printHex(const uint8_t* data, size_t length)
-{
-    for (size_t i = 0; i < length; ++i) {
-        std::printf("%02X", data[i]);
-        if (i + 1 < length)
-            std::printf(" ");
-    }
-    std::printf("\n");
-}
+#include "testmsg4.h"
 
 static bool runTest(const TestMessage& test)
 {
@@ -25,7 +17,6 @@ static bool runTest(const TestMessage& test)
     std::printf("========================================\n");
 
     MsgAssembler assembler;
-    assembler.setDebug(true);
 
     uint8_t output[MsgAssembler::kMax + 1] = {};
     size_t outputLength = 0;
@@ -36,29 +27,26 @@ static bool runTest(const TestMessage& test)
 
         std::printf("[PACKET %zu] LEN=%zu\n", i, packet.length);
         std::printf("RX: ");
-        printHex(packet.data, packet.length);
+        SerialDebug.printHex(packet.data, packet.length);
 
-        const bool complete = assembler.feed(
-            packet.data, packet.length, output, outputLength);
+        const bool complete = assembler.feed(packet.data, packet.length, output, outputLength);
 
         if (complete) {
             ++completedMessages;
 
             std::printf("MESSAGE COMPLETE: %zu bytes\n", outputLength);
             std::printf("HEX: ");
-            printHex(output, outputLength);
+            SerialDebug.printHex(output, outputLength);
         }
     }
 
     if (completedMessages != 1) {
-        std::printf("FAIL: Expected exactly one completed message, got %zu.\n",
-                    completedMessages);
+        std::printf("FAIL: Expected exactly one completed message, got %zu.\n", completedMessages);
         return false;
     }
 
     if (outputLength != test.expectedOutputLength) {
-        std::printf("FAIL: Expected %zu output bytes, got %zu.\n",
-                    test.expectedOutputLength, outputLength);
+        std::printf("FAIL: Expected %zu output bytes, got %zu.\n", test.expectedOutputLength, outputLength);
         return false;
     }
 
@@ -68,11 +56,13 @@ static bool runTest(const TestMessage& test)
 
 int main()
 {
+    SerialDebug.setDebug(true);
+
     std::printf("========================================\n");
     std::printf(" MsgAssembler test: testmsg1\n");
     std::printf("========================================\n");
 
-    const bool passed = runTest(testmsg1);
+    const bool passed = runTest(testmsg4);
 
     std::printf("\n========================================\n");
     std::printf(" TEST RESULT\n");

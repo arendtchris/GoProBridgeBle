@@ -19,7 +19,6 @@ public:
   // Keep enough room for larger Open GoPro protobuf/query messages as well.
   static const size_t kMax = 2048;
 
-  void setDebug(bool on) { debug_ = on; }
   void reset();
 
   /**
@@ -36,5 +35,5 @@ private:
   size_t   expected_ = 0;
   size_t   got_ = 0;
   bool     assembling_ = false;
-  bool     debug_ = false;
+  size_t   pktcounter_ = 0;
 };
