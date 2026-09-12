@@ -5,9 +5,9 @@
 
 // Reset the assembler to the idle state.
 //
-// expected_    = number of message bytes announced by the BLE start header
-// got_         = number of message bytes currently stored in buf_
-// assembling_ = true while a message is being reconstructed
+// expected_     = number of message bytes announced by the BLE start header
+// got_          = number of message bytes currently stored in buf_
+// assembling_  = true while a multi-packet message is being reconstructed
 void MsgAssembler::reset() {
   expected_ = 0;
   got_ = 0;
@@ -17,29 +17,39 @@ void MsgAssembler::reset() {
 
 // Feed one raw GoPro BLE notification into the assembler.
 //
-// A BLE notification is a transport packet, not necessarily a complete GoPro
-// message. GoPro uses a packet header to indicate either a new message, or a
-// continuation of the previous message.
+// A BLE notification is a TRANSPORT packet, not necessarily a complete GoPro
+// message. GoPro uses a small packet header to indicate either:
 //
-// This function removes those transport headers and appends only the actual
-// GoPro message bytes to buf_. Once expected_ bytes have been collected, the
-// complete message is copied to out and the function returns true.
+//   1. a new message (start packet), including the message length, or
+//   2. a continuation packet belonging to the previous start packet.
+//
+// The packet header is removed here. The bytes belonging to the actual GoPro
+// message are accumulated in buf_. Once expected_ bytes have been received,
+// the complete message is copied to out and the function returns true.
 //
 // Example from testmsg1:
 //
-//   Packet 0: 20 5B 3C 00 04 ...
-//             ^^^^^ transport header
-//                   ^^^^^^^^^ message data
+//   Packet 0:
+//     20 5B 3C 00 04 ...
+//     ^^^^^ transport header
+//           ^^^^^^^^^^^^^ message bytes
 //
-//   Packet 1: 80 63 6B 04 ...
-//             ^^ transport header (continuation #0)
-//                ^^^^^^^^^ message data
+//   Packet 1:
+//     80 63 6B 04 ...
+//     ^^ transport header (continuation #0)
+//        ^^^^^^^^^^^^^^^ message bytes
 //
-//   Packet 2: 81 32 2E 30 ...
-//             ^^ continuation #1
-//                ^^^^^^^^^ message data
+//   Packet 2:
+//     81 32 2E 30 ...
+//     ^^ continuation #1
+//        ^^^^^^^^^^^^^^^ message bytes
+//
+// The resulting buf_ therefore contains one contiguous GoPro message instead
+// of several BLE transport packets.
 bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t& outLen) {
   outLen = 0;
+
+  // Nothing useful can be assembled without an input packet or output buffer.
   if (!pkt || pktLen == 0 || !out) return false;
 
   const uint8_t b0 = pkt[0];
@@ -47,8 +57,8 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   // --------------------------------------------------------------------------
   // CONTINUATION PACKET
   // --------------------------------------------------------------------------
-  // Bit 7 set means that this packet continues a message whose start packet
-  // has already been received.
+  // Bit 7 set means this packet continues a message whose start packet has
+  // already been received.
   //
   // The first byte is the continuation sequence number:
   //
@@ -58,8 +68,8 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   //   0x83 -> continuation packet 3
   //   ...
   //
-  // The sequence byte is transport information and is NOT copied into the
-  // reconstructed message. Only bytes from pkt[1] onward are payload.
+  // The sequence byte itself is transport information and is NOT copied into
+  // the reconstructed message. Only bytes from pkt[1] onward are payload.
   if (b0 & 0x80) {
     // A continuation packet without a preceding start packet cannot be
     // associated with a message, so discard it.
@@ -96,14 +106,14 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   // --------------------------------------------------------------------------
   // START PACKET
   // --------------------------------------------------------------------------
-  // Bit 7 clear means that this packet starts a new GoPro message.
+  // Bit 7 clear means this packet starts a new GoPro message.
   //
-  // The upper header bits select the length-header format. The assembler
-  // supports these three start-header forms:
+  // The upper header bits select the size of the length field. GoPro supports
+  // three useful start-header forms here:
   //
-  //   hdrType 0:  [1 byte]  length = b0 & 0x1F
-  //   hdrType 1:  [2 bytes] length = ((b0 & 0x1F) << 8) | pkt[1]
-  //   hdrType 2:  [3 bytes] length = (pkt[1] << 8) | pkt[2]
+  //   hdrType 0:  [1 byte header]   length = b0 & 0x1F
+  //   hdrType 1:  [2 byte header]   length = ((b0 & 0x1F) << 8) | pkt[1]
+  //   hdrType 2:  [3 byte header]   length = (pkt[1] << 8) | pkt[2]
   //
   // For testmsg1 the first packet is:
   //
@@ -112,7 +122,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
   //   |  +-- extended length information
   //   +----- start/extended-header indicator
   //
-  // The actual GoPro message therefore starts at pkt[2]:
+  // Therefore hdrLen is 2 and the actual GoPro message starts at pkt[2]:
   //
   //   3C 00 04 00 00 00 ...
   else {
@@ -157,7 +167,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
       return false;
     }
 
-    // A valid start packet begins a new assembly operation.
+    // We have a valid start packet, so begin a new assembly operation.
     assembling_ = true;
     got_ = 0;
 
@@ -190,7 +200,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     memcpy(out, buf_, expected_);
     outLen = expected_;
 
-    // The message has been delivered. Prepare for the next independent
+    // The message has been delivered. Prepare for the next independent BLE
     // message.
     reset();
     return true;
