@@ -2,7 +2,7 @@
 """Generate the GoPro preset protobuf sources with nanopb.
 
 Prerequisites:
-    python -m pip install nanopb==0.4.9.2
+    python -m pip install nanopb==0.4.9.1
 
 The nanopb generator also needs a working protoc implementation. The current
 nanopb releases can use grpcio-tools as the protoc backend.
@@ -99,7 +99,7 @@ def main() -> int:
     except FileNotFoundError:
         print(
             "ERROR: nanopb_generator not found. Install nanopb with "
-            "'python -m pip install nanopb==0.4.9.2'.",
+            "'python -m pip install nanopb==0.4.9.1'.",
             file=sys.stderr,
         )
         return 1
