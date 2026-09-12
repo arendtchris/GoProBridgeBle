@@ -79,18 +79,23 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
     }
 
     if ((b0 & 0x0F) != (pktcounter_ & 0x0F)) {
-      SerialDebug.printf("MsgAssembler::[Asm] Continuation packet out of order: expected %zu, got %zu\n", (pktcounter_ & 0x0F), (b0 & 0x0F));
+      SerialDebug.printf("MsgAssembler::[Asm] Continuation packet out of order: expected %zu, got %zu\n",
+                         static_cast<size_t>(pktcounter_ & 0x0F),
+                         static_cast<size_t>(b0 & 0x0F));
       reset();
       return false;
     }
 
-    SerialDebug.printf("MsgAssembler::[Asm] continuation packet %zu (pktcounter_=%zu)\n", (b0 & 0x0F), (pktcounter_ & 0x0F));
+    SerialDebug.printf("MsgAssembler::[Asm] continuation packet %zu (pktcounter_=%zu)\n",
+                       static_cast<size_t>(b0 & 0x0F),
+                       static_cast<size_t>(pktcounter_ & 0x0F));
 
     // One byte is consumed by the continuation header.
     const size_t chunk = pktLen - 1;
 
-    // Never allow incoming data to exceed our fixed assembly buffer.
-    if (got_ + chunk > kMax) {
+    // Never allow incoming data to exceed our fixed assembly buffer or the
+    // announced message size.
+    if (got_ + chunk > kMax || got_ + chunk > expected_) {
       SerialDebug.printf("MsgAssembler::[Asm] Buffer Overflow\n");
       reset();
       return false;
@@ -173,7 +178,7 @@ bool MsgAssembler::feed(const uint8_t* pkt, size_t pktLen, uint8_t* out, size_t&
 
     // Everything after the start header belongs to the actual GoPro message.
     const size_t chunk = pktLen - hdrLen;
-    if (chunk > kMax) {
+    if (chunk > kMax || chunk > expected_) {
       reset();
       return false;
     }
