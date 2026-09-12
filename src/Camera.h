@@ -1,6 +1,7 @@
 #pragma once
 
-#include <Arduino.h>
+#include "SerialDebug.h"
+#include "ProtoBuff.h"
 #include <stdint.h>
 #include <string.h>
 #include <string>
@@ -8,6 +9,14 @@
 class Camera {
 public:
   static constexpr uint8_t MAX_PRESETS = 32;
+  static constexpr uint8_t MAX_PRESET_GROUPS = ProtoBuff::MAX_PRESET_GROUPS;
+  static constexpr uint8_t MAX_SETTINGS_PER_PRESET = ProtoBuff::MAX_SETTINGS_PER_PRESET;
+
+  struct PresetSettingInfo {
+    int32_t id = 0;
+    int32_t value = 0;
+    bool isCaption = false;
+  };
 
   struct PresetInfo {
     int32_t id = 0;
@@ -21,6 +30,21 @@ public:
     bool fixed = false;
     bool visible = true;
     std::string customName;
+
+    uint8_t settingCount = 0;
+    PresetSettingInfo settings[MAX_SETTINGS_PER_PRESET];
+  };
+
+  struct PresetGroupInfo {
+    int32_t id = 0;
+    int32_t icon = 0;
+    bool canAddPreset = false;
+    int32_t activePresetId = 0;
+    std::string customName;
+
+    uint8_t modeCount = 0;
+    int32_t modes[16] = {};
+    uint8_t presetCount = 0;
   };
 
   Camera() = default;
@@ -56,6 +80,9 @@ public:
   bool hasPresets() const { return presetCount_ > 0; }
   void clearPresets();
 
+  uint8_t getPresetGroupCount() const { return presetGroupCount_; }
+  const PresetGroupInfo* getPresetGroup(uint8_t index) const;
+
   bool     cmdResponseReceived() const     { return cmdResponseReceived_; }
   uint8_t  lastCmdId() const               { return lastCmdId_; }
   uint8_t  lastCmdStatus() const           { return lastCmdStatus_; }
@@ -86,10 +113,8 @@ private:
   void onQuerySettingValuesResponse(uint8_t* data, size_t length);
   void onQueryStatusValuesResponse(uint8_t* data, size_t length);
   void onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length);
-  void onGetAvailablePresetsResponse(const uint8_t* data, size_t length);
 
-  bool parsePresetGroup(const uint8_t* data, size_t length, int32_t groupId);
-  bool parsePreset(const uint8_t* data, size_t length, int32_t groupId);
+  void applyPresetStatus(const ProtoBuff::PresetStatus& status);
   void addPreset(const PresetInfo& preset);
 
   bool debugEnabled_ = false;
@@ -109,6 +134,9 @@ private:
   std::string modelName_;
   std::string firmwareVersion_;
   std::string serialNumber_;
+
+  PresetGroupInfo presetGroupList_[MAX_PRESET_GROUPS];
+  uint8_t presetGroupCount_ = 0;
 
   PresetInfo presetList_[MAX_PRESETS];
   uint8_t presetCount_ = 0;

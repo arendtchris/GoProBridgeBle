@@ -4,12 +4,12 @@
  */
 
 #include <Arduino.h>
-#include "config.h"
-#include "AppSettings.h"
-#include "License.h"
-#include "msp.h"
-#include "Esp32CamBridge.h"
-#include "WebTerminal.h"
+#include "src/config.h"
+#include "src/AppSettings.h"
+#include "src/License.h"
+#include "src/msp.h"
+#include "src/Esp32CamBridge.h"
+#include "src/WebTerminal.h"
 #include "esp_system.h"
 
 bool appDebug = true;
@@ -75,7 +75,8 @@ void startBridge() {
   delay(50); msp.sendV1(1);
   if(!bridge.connectAuto(5000))Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   delay(150); bridge.registerStatusUpdates(); delay(150); bridge.registerSettingUpdates();
-  delay(150); bridge.queryAvailablePresets();
+  // Preset protobuf/query temporarily disabled while isolating the ESP32-C3 stack crash.
+  // delay(150); bridge.queryAvailablePresets();
   
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",settings.getRcShutterChannel(),MSP_RC_HIGH_THRESHOLD,MSP_RC_LOW_THRESHOLD);
   Serial.println("\nSerial + Web: same text commands (help)");

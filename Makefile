@@ -1,0 +1,136 @@
+# Portable host test build for the GoProBridgeBle nanopb preset decoder.
+#
+# Usage:
+#   make generate   - regenerate nanopb sources
+#   make test       - generate, build and run the host test
+#   make clean      - remove host-test build artifacts
+
+PYTHON ?= python
+
+BUILD_DIR := build/nanopb-test
+GENERATED_DIR := src/protobuf/generated
+NANOPB_DIR := nanopb
+
+CPP_TEST := UnitTests/NanopbPresetTest.cpp
+CPP_SOURCES := src/Camera.cpp src/MsgAssembler.cpp src/SerialDebug.cpp src/ProtoBuff.cpp
+
+CPP_OBJECTS := \
+	$(BUILD_DIR)/NanopbPresetTest.o \
+	$(BUILD_DIR)/Camera.o \
+	$(BUILD_DIR)/MsgAssembler.o \
+	$(BUILD_DIR)/SerialDebug.o \
+	$(BUILD_DIR)/ProtoBuff.o
+
+C_OBJECTS := \
+	$(BUILD_DIR)/preset_status.pb.o \
+	$(BUILD_DIR)/response_generic.pb.o \
+	$(BUILD_DIR)/pb_common.o \
+	$(BUILD_DIR)/pb_decode.o \
+	$(BUILD_DIR)/pb_encode.o
+
+OBJECTS := $(CPP_OBJECTS) $(C_OBJECTS)
+
+ifeq ($(OS),Windows_NT)
+    EXE := $(BUILD_DIR)/NanopbPresetTest.exe
+    CXX ?= cl
+    CC ?= cl
+    MSVC := 1
+else
+    EXE := $(BUILD_DIR)/NanopbPresetTest
+    CXX ?= $(shell command -v clang++ 2>/dev/null || command -v g++)
+    CC ?= $(shell command -v clang 2>/dev/null || command -v gcc)
+endif
+
+UNIX_INCLUDES := -Isrc -Isrc/protobuf/generated -Inanopb
+MSVC_INCLUDES := /Isrc /Isrc/protobuf/generated /Inanopb
+
+ifdef MSVC
+    CXXFLAGS := /nologo /EHsc /W4 $(MSVC_INCLUDES)
+    CFLAGS := /nologo /W4 $(MSVC_INCLUDES)
+    LDFLAGS := /link /OUT:$(EXE)
+else
+    CXXFLAGS := -std=c++17 -Wall -Wextra $(UNIX_INCLUDES)
+    CFLAGS := -Wall -Wextra $(UNIX_INCLUDES)
+    LDFLAGS := -o $(EXE)
+endif
+
+.PHONY: all generate test clean
+
+all: test
+
+generate:
+	$(PYTHON) tools/generate_nanopb.py
+
+$(BUILD_DIR):
+	$(PYTHON) -c "from pathlib import Path; Path('$(BUILD_DIR)').mkdir(parents=True, exist_ok=True)"
+
+ifdef MSVC
+$(BUILD_DIR)/NanopbPresetTest.o: $(CPP_TEST) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/Camera.o: src/Camera.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/MsgAssembler.o: src/MsgAssembler.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/SerialDebug.o: src/SerialDebug.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/ProtoBuff.o: src/ProtoBuff.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/preset_status.pb.o: $(GENERATED_DIR)/preset_status.pb.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/response_generic.pb.o: $(GENERATED_DIR)/response_generic.pb.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/pb_common.o: $(NANOPB_DIR)/pb_common.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/pb_decode.o: $(NANOPB_DIR)/pb_decode.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/pb_encode.o: $(NANOPB_DIR)/pb_encode.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) /c $< /Fo$@
+
+$(EXE): generate $(OBJECTS)
+	$(CXX) $(OBJECTS) $(LDFLAGS)
+else
+$(BUILD_DIR)/%.o: UnitTests/%.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/Camera.o: src/Camera.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/MsgAssembler.o: src/MsgAssembler.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/SerialDebug.o: src/SerialDebug.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/ProtoBuff.o: src/ProtoBuff.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/%.pb.o: $(GENERATED_DIR)/%.pb.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/pb_common.o: $(NANOPB_DIR)/pb_common.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/pb_decode.o: $(NANOPB_DIR)/pb_decode.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/pb_encode.o: $(NANOPB_DIR)/pb_encode.c | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(EXE): generate $(OBJECTS)
+	$(CXX) $(OBJECTS) $(LDFLAGS)
+endif
+
+test: $(EXE)
+	$(EXE)
+
+clean:
+	$(PYTHON) -c "import shutil; shutil.rmtree('$(BUILD_DIR)', ignore_errors=True)"

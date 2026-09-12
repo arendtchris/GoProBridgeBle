@@ -82,9 +82,7 @@ private:
   static std::string uuidToStr(const NimBLEUUID& uuid);
 
   Camera cam_;
-  MsgAssembler cmdAssembler_;
-  MsgAssembler queryAssembler_;
-  MsgAssembler settingAssembler_;
+  MsgAssembler msgAssembler_;
 
   NimBLEAdvertisedDevice* device_ = nullptr;
   NimBLEClient*           client_ = nullptr;

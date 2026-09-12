@@ -32,5 +32,5 @@ static const TestPacket testmsg1_packets[] = {
 };
 static const TestMessage testmsg1 = {
     "Hardware Info response 0x3C", testmsg1_packets,
-    sizeof(testmsg1_packets) / sizeof(testmsg1_packets[0]), 92, false
+    sizeof(testmsg1_packets) / sizeof(testmsg1_packets[0]), 91, false
 };

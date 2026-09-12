@@ -24,9 +24,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks {
     b->connected_ = b->encrypted_ = b->bonded_ = false;
     b->presetsQueried_ = false;
     b->characteristics_.clear();
-    b->cmdAssembler_.reset();
-    b->queryAssembler_.reset();
-    b->settingAssembler_.reset();
+    b->msgAssembler_.reset();
     Serial.printf(">>> onDisconnect reason=%d\n", reason);
   }
   void onAuthenticationComplete(NimBLEConnInfo& info) override {
@@ -47,8 +45,7 @@ class BridgeScanCallbacks : public NimBLEScanCallbacks {
   }
 };
 
-void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic,
-                          uint8_t* data, size_t length, bool /*isNotify*/) {
+void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool /*isNotify*/) {
   Esp32CamBridge* b = Esp32CamBridge::instance_;
   if (!b || !characteristic || !data) return;
 
@@ -68,19 +65,20 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic,
   size_t msgLen = 0;
   const NimBLEUUID uuid = characteristic->getUUID();
 
+  // All GoPro response channels use the same message framing. Assemble first,
+  // then route the complete message according to its characteristic UUID.
+  if (!b->msgAssembler_.feed(data, length, msg, msgLen)) return;
+
   if (uuid.equals(NimBLEUUID(GoProBle::QUERY_RSP))) {
-    if (b->queryAssembler_.feed(data, length, msg, msgLen))
-      b->cam_.onQueryResponse(msg, msgLen);
+    b->cam_.onQueryResponse(msg, msgLen);
     return;
   }
   if (uuid.equals(NimBLEUUID(GoProBle::CMD_RSP))) {
-    if (b->cmdAssembler_.feed(data, length, msg, msgLen))
-      b->cam_.onCommandResponse(msg, msgLen);
+    b->cam_.onCommandResponse(msg, msgLen);
     return;
   }
   if (uuid.equals(NimBLEUUID(GoProBle::SETTINGS_RSP))) {
-    if (b->settingAssembler_.feed(data, length, msg, msgLen))
-      b->cam_.onSettingResponse(msg, msgLen);
+    b->cam_.onSettingResponse(msg, msgLen);
     return;
   }
 }
@@ -394,9 +392,7 @@ void Esp32CamBridge::disconnect() {
   wantConnected_ = false;
   presetsQueried_ = false;
   characteristics_.clear();
-  cmdAssembler_.reset();
-  queryAssembler_.reset();
-  settingAssembler_.reset();
+  msgAssembler_.reset();
   connected_ = encrypted_ = bonded_ = false;
   if (client_ && client_->isConnected()) {
     client_->disconnect();

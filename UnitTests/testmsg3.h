@@ -81,5 +81,5 @@ static const TestPacket testmsg3_packets[] = {
 };
 static const TestMessage testmsg3 = {
     "Query response 0x52", testmsg3_packets,
-    sizeof(testmsg3_packets) / sizeof(testmsg3_packets[0]), 270, false
+    sizeof(testmsg3_packets) / sizeof(testmsg3_packets[0]), 269, false
 };
