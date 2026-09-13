@@ -8,11 +8,9 @@ class ProtoBuff
 {
 public:
   static constexpr uint8_t MAX_PRESET_GROUPS = 4;
-  static constexpr uint8_t MAX_PRESETS_PER_GROUP = 8;
+  static constexpr uint8_t MAX_PRESETS_PER_GROUP = 32;
   static constexpr uint8_t MAX_SETTINGS_PER_PRESET = 8;
 
-  // Application-facing data model. The generated nanopb structures never
-  // leave ProtoBuff; this keeps protobuf/nanopb details out of Camera.
   struct PresetSetting
   {
     int32_t id = 0;
@@ -60,15 +58,12 @@ public:
     void clear();
   };
 
-  // The action identifies the protobuf handler that should process the
-  // message. Add new handlers here as protobuf support is extended.
   enum class Action : uint8_t
   {
     None = 0,
     GetAvailablePresets,
   };
 
-  // One entry from the GoPro protobuf Feature ID / Action ID table.
   struct Message
   {
     uint8_t featureId;
@@ -81,8 +76,8 @@ public:
   static bool isProtoMessage(const uint8_t* data, size_t length);
   static Action getAction(uint8_t featureId, uint8_t actionId);
 
-  // Decode a complete GoPro protobuf payload including its two-byte
-  // Feature ID / Action ID header and translate it into application data.
+  // Lightweight decoder: extracts only preset IDs from NotifyPresetStatus.
+  // No generated nanopb object is created or decoded here.
   static bool decodePresetStatus(const uint8_t* data, size_t length,
                                  PresetStatus& out);
 };
