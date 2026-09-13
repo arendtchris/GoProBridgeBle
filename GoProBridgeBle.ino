@@ -75,8 +75,11 @@ void startBridge() {
   delay(50); msp.sendV1(1);
   if(!bridge.connectAuto(5000))Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   delay(150); bridge.registerStatusUpdates(); delay(150); bridge.registerSettingUpdates();
-  // Preset protobuf/query temporarily disabled while isolating the ESP32-C3 stack crash.
-  // delay(150); bridge.queryAvailablePresets();
+
+  // Get Available Presets is implemented in Camera as the F5/F2 protobuf query.
+  // The response is assembled by MsgAssembler and routed back into Camera,
+  // where ProtoBuff decodes it and the preset model is stored.
+  delay(150); bridge.queryAvailablePresets();
   
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",settings.getRcShutterChannel(),MSP_RC_HIGH_THRESHOLD,MSP_RC_LOW_THRESHOLD);
   Serial.println("\nSerial + Web: same text commands (help)");
