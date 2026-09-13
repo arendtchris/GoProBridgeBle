@@ -2,13 +2,14 @@
 
 #include "SerialDebug.h"
 #include "ProtoBuff.h"
+#include "PresetIdParser.h"
 #include <stdint.h>
 #include <string.h>
 #include <string>
 
 class Camera {
 public:
-  static constexpr uint8_t MAX_PRESETS = 32;
+  static constexpr uint8_t MAX_PRESETS = PresetIdParser::MAX_PRESETS;
   static constexpr uint8_t MAX_PRESET_GROUPS = ProtoBuff::MAX_PRESET_GROUPS;
   static constexpr uint8_t MAX_SETTINGS_PER_PRESET = ProtoBuff::MAX_SETTINGS_PER_PRESET;
 
@@ -77,11 +78,13 @@ public:
 
   uint8_t getPresetCount() const { return presetCount_; }
   const PresetInfo* getPreset(uint8_t index) const;
+  uint32_t getPresetId(uint8_t index) const;
   bool hasPresets() const { return presetCount_ > 0; }
   void clearPresets();
 
   uint8_t getPresetGroupCount() const { return presetGroupCount_; }
   const PresetGroupInfo* getPresetGroup(uint8_t index) const;
+  uint32_t getCurrentPresetId() const { return currentPresetId_; }
 
   bool     cmdResponseReceived() const     { return cmdResponseReceived_; }
   uint8_t  lastCmdId() const               { return lastCmdId_; }
@@ -102,6 +105,7 @@ public:
   size_t buildQueryAvailablePresets(uint8_t* out, size_t maxLen) const;
   size_t buildQuerySingleStatus(uint8_t queryId, uint8_t* out, size_t maxLen) const;
   size_t buildQuerySingleSetting(uint8_t queryId, uint8_t* out, size_t maxLen) const;
+  size_t buildLoadPreset(uint32_t presetId, uint8_t* out, size_t maxLen) const;
   size_t buildSetSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
                          uint8_t* out, size_t maxLen) const;
 
@@ -114,7 +118,7 @@ private:
   void onQueryStatusValuesResponse(uint8_t* data, size_t length);
   void onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length);
 
-  void applyPresetStatus(const ProtoBuff::PresetStatus& status);
+  void applyPresetIds(const PresetIdParser& parser);
   void addPreset(const PresetInfo& preset);
 
   bool debugEnabled_ = false;
@@ -140,6 +144,7 @@ private:
 
   PresetInfo presetList_[MAX_PRESETS];
   uint8_t presetCount_ = 0;
+  uint32_t currentPresetId_ = 0;
 
   volatile bool    cmdResponseReceived_ = false;
   volatile uint8_t lastCmdId_ = 0;
