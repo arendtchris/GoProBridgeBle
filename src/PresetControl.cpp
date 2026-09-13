@@ -1,4 +1,5 @@
 #include "Esp32CamBridge.h"
+#include "AppLog.h"
 
 bool Esp32CamBridge::loadPreset(uint8_t index)
 {
