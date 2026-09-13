@@ -74,7 +74,6 @@ bool ProtoBuff::decodePresetStatus(const uint8_t* data, size_t length, PresetSta
   for (uint8_t i = 0; i < group.presetCount; ++i)
   {
     group.presets[i].id = static_cast<int32_t>(parser.id(i));
-    group.presets[i].groupId = group.id;
     group.presets[i].visible = true;
   }
 
