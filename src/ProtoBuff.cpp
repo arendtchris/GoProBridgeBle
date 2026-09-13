@@ -63,9 +63,11 @@ bool ProtoBuff::decodePresetStatus(const uint8_t* data, size_t length,
       data[0] != 0xF5 || data[1] != 0xF2)
     return false;
 
-  open_gopro_NotifyPresetStatus decoded = open_gopro_NotifyPresetStatus_init_zero;
-  pb_istream_t stream = pb_istream_from_buffer(data + 2, length - 2);
+  // Keep the generated nanopb structure off the constrained ESP32-C3 task stack.
+  static open_gopro_NotifyPresetStatus decoded;
+  decoded = open_gopro_NotifyPresetStatus_init_zero;
 
+  pb_istream_t stream = pb_istream_from_buffer(data + 2, length - 2);
   if (!pb_decode(&stream, &open_gopro_NotifyPresetStatus_msg, &decoded))
     return false;
 

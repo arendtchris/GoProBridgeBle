@@ -86,6 +86,7 @@ bool License::activate(const String& serverHash) {
 
 void License::clear() {
   settings_.clearLicenseHash();
+  active_ = false;
  
   Serial.println("License hash cleared");
 }

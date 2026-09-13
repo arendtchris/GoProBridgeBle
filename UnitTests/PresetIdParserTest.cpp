@@ -1,27 +1,63 @@
-#include "PresetIdParser.h"
-
-#include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 
+#include "../src/MsgAssembler.h"
+#include "../src/PresetIdParser.h"
+#include "testmsg4.h"
+
 int main()
 {
-  // F5/F2 + two PresetGroups + three Presets.
-  // Preset IDs: 2, 300, 1001.
-  const uint8_t message[] = {
-      0xF5, 0xF2,
-      0x0A, 0x04, 0x12, 0x02, 0x08, 0x02,
-      0x0A, 0x0A,
-      0x12, 0x03, 0x08, 0xAC, 0x02,
-      0x12, 0x03, 0x08, 0xE9, 0x07};
+  MsgAssembler assembler;
+  uint8_t assembled[MsgAssembler::kMax + 1] = {};
+  size_t assembledLength = 0;
+  bool complete = false;
+
+  for (size_t i = 0; i < testmsg4.packetCount; ++i)
+  {
+    if (assembler.feed(testmsg4.packets[i].data,
+                       testmsg4.packets[i].length,
+                       assembled,
+                       assembledLength))
+    {
+      complete = true;
+      break;
+    }
+  }
+
+  if (!complete)
+  {
+    std::printf("FAIL: MsgAssembler did not complete testmsg4\n");
+    return 1;
+  }
+
+  if (assembledLength != testmsg4.expectedOutputLength)
+  {
+    std::printf("FAIL: assembled length=%zu expected=%zu\n",
+                assembledLength, testmsg4.expectedOutputLength);
+    return 1;
+  }
 
   PresetIdParser parser;
-  assert(parser.parse(message, sizeof(message)));
-  assert(parser.count() == 3);
-  assert(parser.id(0) == 2);
-  assert(parser.id(1) == 300);
-  assert(parser.id(2) == 1001);
+  if (!parser.parse(assembled, assembledLength))
+  {
+    std::printf("FAIL: PresetIdParser rejected F5/F2 message\n");
+    return 1;
+  }
 
-  std::printf("Preset ID parser: PASS (%u IDs)\n", parser.count());
+  if (parser.count() != 14)
+  {
+    std::printf("FAIL: preset count=%u expected=14\n",
+                static_cast<unsigned>(parser.count()));
+    return 1;
+  }
+
+  std::printf("Preset IDs (%u):\n", static_cast<unsigned>(parser.count()));
+  for (uint8_t i = 0; i < parser.count(); ++i)
+    std::printf("  PRESET[%u] id=%lu\n",
+                static_cast<unsigned>(i),
+                static_cast<unsigned long>(parser.id(i)));
+
+  std::printf("PresetIdParser test: PASS\n");
   return 0;
 }

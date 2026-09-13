@@ -338,6 +338,8 @@ void Camera::onCommandResponse(uint8_t *data, size_t length)
       return true;
     };
 
+    if (i >= length)
+      return;
     uint8_t mnLen = data[i++];
     if (mnLen > 16 || i + mnLen > length)
       return;
@@ -446,13 +448,10 @@ void Camera::onQueryStatusValuesResponse(uint8_t *data, size_t length)
       SerialDebug.printHex(data + i, valueLen);
       SerialDebug.printf("\n");
 
-      uint32_t be = 0, le = 0;
+      uint32_t be = 0;
       for (uint8_t j = 0; j < valueLen && j < 4; ++j)
-      {
         be = (be << 8) | data[i + j];
-        le |= (uint32_t)data[i + j] << (8 * j);
-      }
-      sdRemaining_ = (be != 0) ? be : le;
+      sdRemaining_ = be;
       break;
     }
 
@@ -462,13 +461,10 @@ void Camera::onQueryStatusValuesResponse(uint8_t *data, size_t length)
       SerialDebug.printHex(data + i, valueLen);
       SerialDebug.printf("\n");
 
-      uint32_t be = 0, le = 0;
+      uint32_t be = 0;
       for (uint8_t j = 0; j < valueLen && j < 4; ++j)
-      {
         be = (be << 8) | data[i + j];
-        le |= (uint32_t)data[i + j] << (8 * j);
-      }
-      sdCapacity_ = (be != 0) ? be : le;
+      sdCapacity_ = be;
       break;
     }
 

@@ -9,6 +9,7 @@ bool readVarint(const uint8_t* data, size_t length, size_t& pos, uint64_t& value
 {
   value = 0;
   uint8_t shift = 0;
+
   while (pos < length && shift < 64)
   {
     const uint8_t byte = data[pos++];
@@ -17,13 +18,49 @@ bool readVarint(const uint8_t* data, size_t length, size_t& pos, uint64_t& value
       return true;
     shift += 7;
   }
+
   return false;
+}
+
+bool skipField(const uint8_t* data, size_t length, size_t& pos, uint8_t wire)
+{
+  switch (wire)
+  {
+  case 0:
+  {
+    uint64_t ignored = 0;
+    return readVarint(data, length, pos, ignored);
+  }
+  case 1:
+    if (pos + 8 > length)
+      return false;
+    pos += 8;
+    return true;
+  case 2:
+  {
+    uint64_t size = 0;
+    if (!readVarint(data, length, pos, size) || size > length - pos)
+      return false;
+    pos += static_cast<size_t>(size);
+    return true;
+  }
+  case 5:
+    if (pos + 4 > length)
+      return false;
+    pos += 4;
+    return true;
+  default:
+    return false;
+  }
 }
 
 bool readField(const uint8_t* data, size_t length, size_t& pos,
                uint32_t& field, uint8_t& wire,
                uint64_t& value, const uint8_t*& bytes, size_t& bytesLength)
 {
+  if (pos >= length)
+    return false;
+
   uint64_t key = 0;
   if (!readVarint(data, length, pos, key) || key == 0)
     return false;
@@ -48,7 +85,7 @@ bool readField(const uint8_t* data, size_t length, size_t& pos,
     return true;
   }
 
-  return false;
+  return skipField(data, length, pos, wire);
 }
 } // namespace
 
@@ -84,10 +121,10 @@ bool PresetIdParser::parsePreset(const uint8_t* data, size_t length)
     if (!readField(data, length, pos, field, wire, value, bytes, bytesLength))
       return false;
 
-    // Preset.id = field 1.
-    if (field == 1 && wire == 0)
-      return addId(static_cast<uint32_t>(value));
+    if (field == 1 && wire == 0 && !addId(static_cast<uint32_t>(value)))
+      return false;
   }
+
   return true;
 }
 
@@ -105,10 +142,10 @@ bool PresetIdParser::parseGroup(const uint8_t* data, size_t length)
     if (!readField(data, length, pos, field, wire, value, bytes, bytesLength))
       return false;
 
-    // PresetGroup.preset_array = field 2.
     if (field == 2 && wire == 2 && bytes && !parsePreset(bytes, bytesLength))
       return false;
   }
+
   return true;
 }
 
@@ -130,9 +167,9 @@ bool PresetIdParser::parse(const uint8_t* data, size_t length)
     if (!readField(data, length, pos, field, wire, value, bytes, bytesLength))
       return false;
 
-    // NotifyPresetStatus.preset_group_array = field 1.
     if (field == 1 && wire == 2 && bytes && !parseGroup(bytes, bytesLength))
       return false;
   }
+
   return true;
 }
