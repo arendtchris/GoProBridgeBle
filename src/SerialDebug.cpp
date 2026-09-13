@@ -75,9 +75,15 @@ ClassNameSpan getClassName(const char* function)
             methodScope = p;
     }
 
-    // Global/free function: use the function name as the source label.
-    if (!methodScope)
-        return {function, static_cast<size_t>(end - function)};
+    // Global/free function: use only the function name.
+    if (!methodScope) {
+        const char* functionBegin = function;
+        for (const char* p = function; p < end; ++p) {
+            if (*p == ' ' || *p == '\t')
+                functionBegin = p + 1;
+        }
+        return {functionBegin, static_cast<size_t>(end - functionBegin)};
+    }
 
     // If namespaces or nested classes are present, use the innermost class
     // name immediately before the member function.
