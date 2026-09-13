@@ -76,13 +76,13 @@ void startBridge() {
   if(!bridge.connectAuto(5000))Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   delay(150); bridge.registerStatusUpdates(); delay(150); bridge.registerSettingUpdates();
 
-  // Get Available Presets is implemented in Camera as the F5/F2 protobuf query.
-  // The response is assembled by MsgAssembler and routed back into Camera,
-  // where ProtoBuff decodes it and the preset model is stored.
+  // Lightweight preset discovery: only uint32 preset IDs are retained.
+  // Current preset ID is queried separately via legacy status 0x61.
   delay(150); bridge.queryAvailablePresets();
+  delay(50); bridge.querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
   
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n",settings.getRcShutterChannel(),MSP_RC_HIGH_THRESHOLD,MSP_RC_LOW_THRESHOLD);
-  Serial.println("\nSerial + Web: same text commands (help)");
+  Serial.println("\nSerial + Web: same commands (help)");
   Serial.println("Web terminal: same commands as serial");
   Serial.print("Web URL: http://"); Serial.println(web.localIP());
 }
