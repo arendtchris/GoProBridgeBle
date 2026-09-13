@@ -49,17 +49,11 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
   Esp32CamBridge* b = Esp32CamBridge::instance_;
   if (!b || !characteristic || !data) return;
 
-  if (b->isDebug()) {
-    Serial.print("\n[BLE NOTIFY] ");
-    Serial.print(characteristic->getUUID().toString().c_str());
-    Serial.printf("  LEN=%d\nHEX: ", (int)length);
-    for (size_t i = 0; i < length; i++) {
-      if (data[i] < 0x10) Serial.print("0");
-      Serial.print(data[i], HEX);
-      Serial.print(" ");
-    }
-    Serial.println();
-  }
+    SerialDebug.print("\n[BLE NOTIFY] ");
+    SerialDebug.print(characteristic->getUUID().toString().c_str());
+            
+    SerialDebug.printHex(data, length);
+ 
 
   uint8_t msg[MsgAssembler::kMax + 1];
   size_t msgLen = 0;

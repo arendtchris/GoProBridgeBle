@@ -56,8 +56,7 @@ ProtoBuff::Action ProtoBuff::getAction(uint8_t featureId, uint8_t actionId)
   return msg ? msg->action : Action::None;
 }
 
-bool ProtoBuff::decodePresetStatus(const uint8_t* data, size_t length,
-                                   PresetStatus& out)
+bool ProtoBuff::decodePresetStatus(const uint8_t* data, size_t length, PresetStatus& out)
 {
   if (!data || length < 2 ||
       data[0] != 0xF5 || data[1] != 0xF2)
