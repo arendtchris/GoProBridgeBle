@@ -1,9 +1,11 @@
 # Portable host test build for the GoProBridgeBle nanopb preset decoder.
 #
 # Usage:
-#   make generate   - regenerate nanopb sources
-#   make test       - generate, build and run the host test
-#   make clean      - remove host-test build artifacts
+#   make generate           - regenerate nanopb sources
+#   make test               - run all host tests
+#   make test-nanopb        - build and run the nanopb preset test
+#   make test-preset-parser - build and run the lightweight preset ID parser test
+#   make clean              - remove host-test build artifacts
 
 PYTHON ?= python
 
@@ -12,6 +14,8 @@ GENERATED_DIR := src/protobuf/generated
 NANOPB_DIR := nanopb
 
 CPP_TEST := UnitTests/NanopbPresetTest.cpp
+PRESET_PARSER_TEST := UnitTests/PresetIdParserTest.cpp
+
 CPP_SOURCES := src/Camera.cpp src/MsgAssembler.cpp src/SerialDebug.cpp src/ProtoBuff.cpp
 
 CPP_OBJECTS := \
@@ -20,6 +24,12 @@ CPP_OBJECTS := \
 	$(BUILD_DIR)/MsgAssembler.o \
 	$(BUILD_DIR)/SerialDebug.o \
 	$(BUILD_DIR)/ProtoBuff.o
+
+PRESET_PARSER_OBJECTS := \
+	$(BUILD_DIR)/PresetIdParserTest.o \
+	$(BUILD_DIR)/MsgAssembler.o \
+	$(BUILD_DIR)/SerialDebug.o \
+	$(BUILD_DIR)/PresetIdParser.o
 
 C_OBJECTS := \
 	$(BUILD_DIR)/preset_status.pb.o \
@@ -32,11 +42,13 @@ OBJECTS := $(CPP_OBJECTS) $(C_OBJECTS)
 
 ifeq ($(OS),Windows_NT)
     EXE := $(BUILD_DIR)/NanopbPresetTest.exe
+    PRESET_PARSER_EXE := $(BUILD_DIR)/PresetIdParserTest.exe
     CXX ?= cl
     CC ?= cl
     MSVC := 1
 else
     EXE := $(BUILD_DIR)/NanopbPresetTest
+    PRESET_PARSER_EXE := $(BUILD_DIR)/PresetIdParserTest
     CXX ?= $(shell command -v clang++ 2>/dev/null || command -v g++)
     CC ?= $(shell command -v clang 2>/dev/null || command -v gcc)
 endif
@@ -48,13 +60,15 @@ ifdef MSVC
     CXXFLAGS := /nologo /EHsc /W4 $(MSVC_INCLUDES)
     CFLAGS := /nologo /W4 $(MSVC_INCLUDES)
     LDFLAGS := /link /OUT:$(EXE)
+    PRESET_PARSER_LDFLAGS := /link /OUT:$(PRESET_PARSER_EXE)
 else
     CXXFLAGS := -std=c++17 -Wall -Wextra $(UNIX_INCLUDES)
     CFLAGS := -Wall -Wextra $(UNIX_INCLUDES)
     LDFLAGS := -o $(EXE)
+    PRESET_PARSER_LDFLAGS := -o $(PRESET_PARSER_EXE)
 endif
 
-.PHONY: all generate test clean
+.PHONY: all generate test test-nanopb test-preset-parser clean
 
 all: test
 
@@ -68,6 +82,9 @@ ifdef MSVC
 $(BUILD_DIR)/NanopbPresetTest.o: $(CPP_TEST) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) /c $< /Fo$@
 
+$(BUILD_DIR)/PresetIdParserTest.o: $(PRESET_PARSER_TEST) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
 $(BUILD_DIR)/Camera.o: src/Camera.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) /c $< /Fo$@
 
@@ -75,6 +92,9 @@ $(BUILD_DIR)/MsgAssembler.o: src/MsgAssembler.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) /c $< /Fo$@
 
 $(BUILD_DIR)/SerialDebug.o: src/SerialDebug.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) /c $< /Fo$@
+
+$(BUILD_DIR)/PresetIdParser.o: src/PresetIdParser.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) /c $< /Fo$@
 
 $(BUILD_DIR)/ProtoBuff.o: src/ProtoBuff.cpp | $(BUILD_DIR)
@@ -97,8 +117,14 @@ $(BUILD_DIR)/pb_encode.o: $(NANOPB_DIR)/pb_encode.c | $(BUILD_DIR)
 
 $(EXE): generate $(OBJECTS)
 	$(CXX) $(OBJECTS) $(LDFLAGS)
+
+$(PRESET_PARSER_EXE): $(PRESET_PARSER_OBJECTS)
+	$(CXX) $(PRESET_PARSER_OBJECTS) $(PRESET_PARSER_LDFLAGS)
 else
-$(BUILD_DIR)/%.o: UnitTests/%.cpp | $(BUILD_DIR)
+$(BUILD_DIR)/NanopbPresetTest.o: $(CPP_TEST) | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/PresetIdParserTest.o: $(PRESET_PARSER_TEST) | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/Camera.o: src/Camera.cpp | $(BUILD_DIR)
@@ -108,6 +134,9 @@ $(BUILD_DIR)/MsgAssembler.o: src/MsgAssembler.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/SerialDebug.o: src/SerialDebug.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/PresetIdParser.o: src/PresetIdParser.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/ProtoBuff.o: src/ProtoBuff.cpp | $(BUILD_DIR)
@@ -127,10 +156,18 @@ $(BUILD_DIR)/pb_encode.o: $(NANOPB_DIR)/pb_encode.c | $(BUILD_DIR)
 
 $(EXE): generate $(OBJECTS)
 	$(CXX) $(OBJECTS) $(LDFLAGS)
+
+$(PRESET_PARSER_EXE): $(PRESET_PARSER_OBJECTS)
+	$(CXX) $(PRESET_PARSER_OBJECTS) $(PRESET_PARSER_LDFLAGS)
 endif
 
-test: $(EXE)
+test-nanopb: $(EXE)
 	$(EXE)
+
+test-preset-parser: $(PRESET_PARSER_EXE)
+	$(PRESET_PARSER_EXE)
+
+test: test-nanopb test-preset-parser
 
 clean:
 	$(PYTHON) -c "import shutil; shutil.rmtree('$(BUILD_DIR)', ignore_errors=True)"
