@@ -8,52 +8,64 @@
 
 #include <Preferences.h>
 
-Esp32CamBridge* Esp32CamBridge::instance_ = nullptr;
+Esp32CamBridge *Esp32CamBridge::instance_ = nullptr;
 
 // ---- Client callbacks ----
-class BridgeClientCallbacks : public NimBLEClientCallbacks {
-  void onConnect(NimBLEClient* /*c*/) override {
-    if (Esp32CamBridge::instance_) {
+class BridgeClientCallbacks : public NimBLEClientCallbacks
+{
+  void onConnect(NimBLEClient * /*c*/) override
+  {
+    if (Esp32CamBridge::instance_)
+    {
       Esp32CamBridge::instance_->connected_ = true;
       Serial.println(">>> onConnect");
     }
   }
-  void onDisconnect(NimBLEClient* /*c*/, int reason) override {
-    if (!Esp32CamBridge::instance_) return;
-    Esp32CamBridge* b = Esp32CamBridge::instance_;
+  void onDisconnect(NimBLEClient * /*c*/, int reason) override
+  {
+    if (!Esp32CamBridge::instance_)
+      return;
+    Esp32CamBridge *b = Esp32CamBridge::instance_;
     b->connected_ = b->encrypted_ = b->bonded_ = false;
     b->presetsQueried_ = false;
     b->characteristics_.clear();
     b->msgAssembler_.reset();
     Serial.printf(">>> onDisconnect reason=%d\n", reason);
   }
-  void onAuthenticationComplete(NimBLEConnInfo& info) override {
-    if (!Esp32CamBridge::instance_) return;
-    Esp32CamBridge* b = Esp32CamBridge::instance_;
+  void onAuthenticationComplete(NimBLEConnInfo &info) override
+  {
+    if (!Esp32CamBridge::instance_)
+      return;
+    Esp32CamBridge *b = Esp32CamBridge::instance_;
     b->encrypted_ = info.isEncrypted();
     b->bonded_ = info.isBonded();
     Serial.println(">>> Authentication complete");
   }
 };
 
-class BridgeScanCallbacks : public NimBLEScanCallbacks {
-  void onResult(const NimBLEAdvertisedDevice* advertisedDevice) override {
-    if (!advertisedDevice) return;
-    if (advertisedDevice->isAdvertisingService(NimBLEUUID(GoProBle::SERVICE))) {
-      Esp32CamBridge::instance_->device_ = const_cast<NimBLEAdvertisedDevice*>(advertisedDevice);
+class BridgeScanCallbacks : public NimBLEScanCallbacks
+{
+  void onResult(const NimBLEAdvertisedDevice *advertisedDevice) override
+  {
+    if (!advertisedDevice)
+      return;
+    if (advertisedDevice->isAdvertisingService(NimBLEUUID(GoProBle::SERVICE)))
+    {
+      Esp32CamBridge::instance_->device_ = const_cast<NimBLEAdvertisedDevice *>(advertisedDevice);
     }
   }
 };
 
-void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* data, size_t length, bool /*isNotify*/) {
-  Esp32CamBridge* b = Esp32CamBridge::instance_;
-  if (!b || !characteristic || !data) return;
+void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *data, size_t length, bool /*isNotify*/)
+{
+  Esp32CamBridge *b = Esp32CamBridge::instance_;
+  if (!b || !characteristic || !data)
+    return;
 
-    SerialDebug.printf("\n[BLE NOTIFY] ");
-    SerialDebug.printf(characteristic->getUUID().toString().c_str());
-            
-    SerialDebug.printHex(data, length);
- 
+  SerialDebug.printf("\n[BLE NOTIFY] ");
+  SerialDebug.printf(characteristic->getUUID().toString().c_str());
+
+  SerialDebug.printHex(data, length);
 
   uint8_t msg[MsgAssembler::kMax + 1];
   size_t msgLen = 0;
@@ -61,38 +73,48 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic* characteristic, uint8_t* d
 
   // All GoPro response channels use the same message framing. Assemble first,
   // then route the complete message according to its characteristic UUID.
-  if (!b->msgAssembler_.feed(data, length, msg, msgLen)) return;
+  if (!b->msgAssembler_.feed(data, length, msg, msgLen))
+    return;
 
-  if (uuid.equals(NimBLEUUID(GoProBle::QUERY_RSP))) {
+  if (uuid.equals(NimBLEUUID(GoProBle::QUERY_RSP)))
+  {
     b->cam_.onQueryResponse(msg, msgLen);
     return;
   }
-  if (uuid.equals(NimBLEUUID(GoProBle::CMD_RSP))) {
+  if (uuid.equals(NimBLEUUID(GoProBle::CMD_RSP)))
+  {
     b->cam_.onCommandResponse(msg, msgLen);
     return;
   }
-  if (uuid.equals(NimBLEUUID(GoProBle::SETTINGS_RSP))) {
+  if (uuid.equals(NimBLEUUID(GoProBle::SETTINGS_RSP)))
+  {
     b->cam_.onSettingResponse(msg, msgLen);
     return;
   }
 }
 
 // ---- Construction / Setup ----
-Esp32CamBridge::Esp32CamBridge() {
+Esp32CamBridge::Esp32CamBridge()
+{
   instance_ = this;
   loadNameStore();
 }
 
-Esp32CamBridge::~Esp32CamBridge() {
-  if (client_) {
-    if (client_->isConnected()) client_->disconnect();
+Esp32CamBridge::~Esp32CamBridge()
+{
+  if (client_)
+  {
+    if (client_->isConnected())
+      client_->disconnect();
     NimBLEDevice::deleteClient(client_);
     client_ = nullptr;
   }
-  if (instance_ == this) instance_ = nullptr;
+  if (instance_ == this)
+    instance_ = nullptr;
 }
 
-bool Esp32CamBridge::begin() {
+bool Esp32CamBridge::begin()
+{
   NimBLEDevice::init("");
   NimBLEDevice::setSecurityAuth(BLE_SM_PAIR_AUTHREQ_BOND | BLE_SM_PAIR_AUTHREQ_MITM);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
@@ -101,74 +123,94 @@ bool Esp32CamBridge::begin() {
   return true;
 }
 
-void Esp32CamBridge::setDebug(bool on) {
+void Esp32CamBridge::setDebug(bool on)
+{
   debugEnabled_ = on;
   cam_.setDebug(on);
 }
 
 // ---- Helpers ----
-std::string Esp32CamBridge::uuidToStr(const NimBLEUUID& uuid) {
+std::string Esp32CamBridge::uuidToStr(const NimBLEUUID &uuid)
+{
   return std::string(uuid.toString().c_str());
 }
 
-bool Esp32CamBridge::waitForFlag(volatile bool& flag, uint32_t timeoutMs) {
+bool Esp32CamBridge::waitForFlag(volatile bool &flag, uint32_t timeoutMs)
+{
   uint32_t t0 = millis();
-  while (!flag && millis() - t0 < timeoutMs) delay(10);
+  while (!flag && millis() - t0 < timeoutMs)
+    delay(10);
   return flag;
 }
 
-bool Esp32CamBridge::waitForCommandResponse(uint32_t timeoutMs) {
+bool Esp32CamBridge::waitForCommandResponse(uint32_t timeoutMs)
+{
   uint32_t t0 = millis();
-  while (!cam_.cmdResponseReceived()) {
-    if (millis() - t0 > timeoutMs) return false;
+  while (!cam_.cmdResponseReceived())
+  {
+    if (millis() - t0 > timeoutMs)
+      return false;
     delay(10);
   }
   return cam_.lastCmdStatus() == 0x00;
 }
 
 // ---- NVS peer names ----
-void Esp32CamBridge::loadNameStore() {
+void Esp32CamBridge::loadNameStore()
+{
   Preferences p;
-  if (!p.begin("goprobridge", true)) return;
+  if (!p.begin("goprobridge", true))
+    return;
   p.end();
 }
 
-void Esp32CamBridge::saveNameStore() {
+void Esp32CamBridge::saveNameStore()
+{
   Preferences p;
-  if (!p.begin("goprobridge", false)) return;
-  for (auto& kv : peerNames_) {
+  if (!p.begin("goprobridge", false))
+    return;
+  for (auto &kv : peerNames_)
+  {
     p.putString(kv.first.c_str(), kv.second.c_str());
   }
   p.end();
 }
 
-void Esp32CamBridge::rememberPeerName(const std::string& addr, const std::string& name) {
-  if (addr.empty() || name.empty()) return;
+void Esp32CamBridge::rememberPeerName(const std::string &addr, const std::string &name)
+{
+  if (addr.empty() || name.empty())
+    return;
   peerNames_[addr] = name;
   Preferences p;
-  if (p.begin("goprobridge", false)) {
+  if (p.begin("goprobridge", false))
+  {
     p.putString(addr.c_str(), name.c_str());
     p.end();
   }
 }
 
-std::string Esp32CamBridge::getPeerName(const std::string& addr) const {
+std::string Esp32CamBridge::getPeerName(const std::string &addr) const
+{
   auto it = peerNames_.find(addr);
-  if (it != peerNames_.end()) return it->second;
+  if (it != peerNames_.end())
+    return it->second;
   Preferences p;
-  if (p.begin("goprobridge", true)) {
+  if (p.begin("goprobridge", true))
+  {
     String s = p.getString(addr.c_str(), "");
     p.end();
-    if (s.length()) return std::string(s.c_str());
+    if (s.length())
+      return std::string(s.c_str());
   }
   return {};
 }
 
 // ---- Scan / Connect ----
-bool Esp32CamBridge::scan(uint32_t timeoutMs) {
+bool Esp32CamBridge::scan(uint32_t timeoutMs)
+{
   AppLog::println("Scanning...");
   device_ = nullptr;
-  NimBLEScan* scan = NimBLEDevice::getScan();
+  NimBLEScan *scan = NimBLEDevice::getScan();
   scan->setScanCallbacks(new BridgeScanCallbacks(), false);
   scan->setActiveScan(true);
   scan->setInterval(45);
@@ -176,10 +218,12 @@ bool Esp32CamBridge::scan(uint32_t timeoutMs) {
   scan->start(timeoutMs, false);
 
   uint32_t t0 = millis();
-  while (!device_ && millis() - t0 < timeoutMs + 500) delay(50);
+  while (!device_ && millis() - t0 < timeoutMs + 500)
+    delay(50);
   scan->stop();
 
-  if (!device_) {
+  if (!device_)
+  {
     AppLog::println("No GoPro found.");
     return false;
   }
@@ -187,12 +231,15 @@ bool Esp32CamBridge::scan(uint32_t timeoutMs) {
   return true;
 }
 
-bool Esp32CamBridge::finishConnect() {
-  if (!client_) {
+bool Esp32CamBridge::finishConnect()
+{
+  if (!client_)
+  {
     Serial.println("finishConnect: no client");
     return false;
   }
-  if (!waitForFlag(connected_, 3000)) {
+  if (!waitForFlag(connected_, 3000))
+  {
     Serial.println("Timeout: onConnect");
     return false;
   }
@@ -208,64 +255,91 @@ bool Esp32CamBridge::finishConnect() {
   delay(200);
   client_->getServices(true);
 
-  NimBLERemoteService* service = nullptr;
-  for (int attempt = 0; attempt < 5 && !service; attempt++) {
+  NimBLERemoteService *service = nullptr;
+  for (int attempt = 0; attempt < 5 && !service; attempt++)
+  {
     service = client_->getService(goproUUID_);
-    if (!service) {
+    if (!service)
+    {
       Serial.printf("FEA6 not ready yet, retry %d/5...\n", attempt + 1);
       delay(150);
       client_->getServices(true);
     }
   }
 
-  if (!service) {
+  if (!service)
+  {
     Serial.println("FEA6 service not found");
     Serial.println("Note: Open GoPro (FEA6) typically HERO9+; HERO7 not supported.");
     characteristics_.clear();
     wantConnected_ = false;
     connected_ = encrypted_ = bonded_ = false;
-    if (client_->isConnected()) { client_->disconnect(); delay(150); }
+    if (client_->isConnected())
+    {
+      client_->disconnect();
+      delay(150);
+    }
     return false;
   }
 
   characteristics_.clear();
   auto chars = service->getCharacteristics(true);
-  if (chars.empty()) {
+  if (chars.empty())
+  {
     Serial.println("No characteristics under FEA6");
     wantConnected_ = false;
     connected_ = encrypted_ = bonded_ = false;
-    if (client_->isConnected()) { client_->disconnect(); delay(150); }
+    if (client_->isConnected())
+    {
+      client_->disconnect();
+      delay(150);
+    }
     return false;
   }
 
-  for (auto* c : chars) {
-    if (c) characteristics_[uuidToStr(c->getUUID())] = c;
+  for (auto *c : chars)
+  {
+    if (c)
+      characteristics_[uuidToStr(c->getUUID())] = c;
   }
   Serial.printf("FEA6: %u characteristics loaded\n", (unsigned)characteristics_.size());
 
-  if (!setupNotifications()) {
+  if (!setupNotifications())
+  {
     Serial.println("setupNotifications failed");
     characteristics_.clear();
     wantConnected_ = false;
     connected_ = encrypted_ = bonded_ = false;
-    if (client_->isConnected()) { client_->disconnect(); delay(150); }
+    if (client_->isConnected())
+    {
+      client_->disconnect();
+      delay(150);
+    }
     return false;
   }
 
   if (characteristics_.find(GoProBle::QUERY_REQ) == characteristics_.end() ||
-      characteristics_.find(GoProBle::CMD_REQ) == characteristics_.end()) {
+      characteristics_.find(GoProBle::CMD_REQ) == characteristics_.end())
+  {
     Serial.println("Required characteristics missing (72/76)");
     characteristics_.clear();
     wantConnected_ = false;
     connected_ = encrypted_ = bonded_ = false;
-    if (client_->isConnected()) { client_->disconnect(); delay(150); }
+    if (client_->isConnected())
+    {
+      client_->disconnect();
+      delay(150);
+    }
     return false;
   }
 
-  if (client_) {
+  if (client_)
+  {
     lastPeerAddr_ = std::string(client_->getPeerAddress().toString().c_str());
-    if (lastPeerName_.empty()) lastPeerName_ = getPeerName(lastPeerAddr_);
-    if (!lastPeerName_.empty()) rememberPeerName(lastPeerAddr_, lastPeerName_);
+    if (lastPeerName_.empty())
+      lastPeerName_ = getPeerName(lastPeerAddr_);
+    if (!lastPeerName_.empty())
+      rememberPeerName(lastPeerAddr_, lastPeerName_);
   }
 
   wantConnected_ = true;
@@ -279,32 +353,39 @@ bool Esp32CamBridge::finishConnect() {
   return true;
 }
 
-bool Esp32CamBridge::connect() {
-  if (!device_) {
+bool Esp32CamBridge::connect()
+{
+  if (!device_)
+  {
     Serial.println("No scan device – run scan() first");
     return false;
   }
   Serial.println("=== Connecting to GoPro (scan) ===");
   instance_ = this;
 
-  if (client_) {
-    if (client_->isConnected()) client_->disconnect();
+  if (client_)
+  {
+    if (client_->isConnected())
+      client_->disconnect();
     NimBLEDevice::deleteClient(client_);
     client_ = nullptr;
   }
   client_ = NimBLEDevice::createClient();
   client_->setClientCallbacks(new BridgeClientCallbacks(), false);
 
-  if (!client_->connect(device_)) {
+  if (!client_->connect(device_))
+  {
     Serial.println("*** Connect failed ***");
     return false;
   }
   return finishConnect();
 }
 
-bool Esp32CamBridge::connectBonded(int index) {
+bool Esp32CamBridge::connectBonded(int index)
+{
   int n = NimBLEDevice::getNumBonds();
-  if (index < 0 || index >= n) {
+  if (index < 0 || index >= n)
+  {
     Serial.printf("Invalid bond index %d (0 … %d)\n", index, n - 1);
     return false;
   }
@@ -312,61 +393,75 @@ bool Esp32CamBridge::connectBonded(int index) {
   Serial.printf("=== Connecting bonded [%d] %s ===\n", index, addr.toString().c_str());
   instance_ = this;
 
-  if (client_) {
-    if (client_->isConnected()) client_->disconnect();
+  if (client_)
+  {
+    if (client_->isConnected())
+      client_->disconnect();
     NimBLEDevice::deleteClient(client_);
     client_ = nullptr;
   }
   client_ = NimBLEDevice::createClient();
   client_->setClientCallbacks(new BridgeClientCallbacks(), false);
 
-  if (!client_->connect(addr)) {
+  if (!client_->connect(addr))
+  {
     Serial.println("*** Connect (bonded) failed ***");
     return false;
   }
   return finishConnect();
 }
 
-int Esp32CamBridge::getNumBonds() const {
+int Esp32CamBridge::getNumBonds() const
+{
   return NimBLEDevice::getNumBonds();
 }
 
-bool Esp32CamBridge::connectBondedTryAll() {
+bool Esp32CamBridge::connectBondedTryAll()
+{
   int n = NimBLEDevice::getNumBonds();
-  if (n <= 0) {
+  if (n <= 0)
+  {
     Serial.println("No bonds in store");
     return false;
   }
   Serial.printf("=== Bonded try all (%d) ===\n", n);
-  for (int i = 0; i < n; i++) {
-    if (connectBonded(i)) return true;
+  for (int i = 0; i < n; i++)
+  {
+    if (connectBonded(i))
+      return true;
   }
   Serial.println("No bond connect succeeded");
   return false;
 }
 
-bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs) {
+bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs)
+{
   int nBonds = NimBLEDevice::getNumBonds();
   Serial.printf("=== Bonded devices (%d) ===\n", nBonds);
-  for (int i = 0; i < nBonds; i++) {
+  for (int i = 0; i < nBonds; i++)
+  {
     auto a = NimBLEDevice::getBondedAddress(i);
     std::string as = std::string(a.toString().c_str());
     Serial.printf("  [%d] %s \"%s\"\n", i, as.c_str(), getPeerName(as).c_str());
   }
 
   device_ = nullptr;
-  NimBLEScan* sc = NimBLEDevice::getScan();
+  NimBLEScan *sc = NimBLEDevice::getScan();
   sc->setScanCallbacks(new BridgeScanCallbacks(), false);
   sc->setActiveScan(true);
   sc->start(scanTimeoutMs > 3000 ? 2500 : scanTimeoutMs, false);
   uint32_t t0 = millis();
-  while (!device_ && millis() - t0 < 2800) delay(30);
+  while (!device_ && millis() - t0 < 2800)
+    delay(30);
   sc->stop();
 
-  if (device_) {
+  if (device_)
+  {
     std::string found = std::string(device_->getAddress().toString().c_str());
-    for (int i = 0; i < nBonds; i++) {
-      if (found == std::string(NimBLEDevice::getBondedAddress(i).toString().c_str())) {
+    for (int i = 0; i < nBonds; i++)
+    {
+      if (found == std::string(NimBLEDevice::getBondedAddress(i).toString().c_str()))
+      {
         Serial.println("[Bridge] Scan match with bond – connect");
         return connect();
       }
@@ -375,140 +470,178 @@ bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs) {
     return connect();
   }
 
-  for (int i = 0; i < nBonds; i++) {
-    if (connectBonded(i)) return true;
+  for (int i = 0; i < nBonds; i++)
+  {
+    if (connectBonded(i))
+      return true;
   }
-  if (scan(scanTimeoutMs) && connect()) return true;
+  if (scan(scanTimeoutMs) && connect())
+    return true;
   return false;
 }
 
-void Esp32CamBridge::disconnect() {
+void Esp32CamBridge::disconnect()
+{
   wantConnected_ = false;
   presetsQueried_ = false;
   characteristics_.clear();
   msgAssembler_.reset();
   connected_ = encrypted_ = bonded_ = false;
-  if (client_ && client_->isConnected()) {
+  if (client_ && client_->isConnected())
+  {
     client_->disconnect();
     delay(50);
   }
 }
 
-void Esp32CamBridge::update() {
-  if (wantConnected_ && !connected_) {
-    if (millis() - lastReconnectAttempt_ >= RECONNECT_INTERVAL_MS) {
+void Esp32CamBridge::update()
+{
+  if (wantConnected_ && !connected_)
+  {
+    if (millis() - lastReconnectAttempt_ >= RECONNECT_INTERVAL_MS)
+    {
       lastReconnectAttempt_ = millis();
       Serial.println(">>> Auto-reconnect attempt...");
       bool ok = false;
       int n = NimBLEDevice::getNumBonds();
-      for (int i = 0; i < n && !ok; i++) ok = connectBonded(i);
-      if (!ok && device_) ok = connect();
-      if (!ok && scan(3000)) ok = connect();
+      for (int i = 0; i < n && !ok; i++)
+        ok = connectBonded(i);
+      if (!ok && device_)
+        ok = connect();
+      if (!ok && scan(3000))
+        ok = connect();
     }
     return;
   }
 }
 
-bool Esp32CamBridge::setupNotifications() {
+bool Esp32CamBridge::setupNotifications()
+{
   int n = 0;
-  for (auto& kv : characteristics_) {
-    NimBLERemoteCharacteristic* c = kv.second;
-    if (c && c->canNotify()) {
-      if (c->subscribe(true, bridgeNotifyCallback, true)) n++;
+  for (auto &kv : characteristics_)
+  {
+    NimBLERemoteCharacteristic *c = kv.second;
+    if (c && c->canNotify())
+    {
+      if (c->subscribe(true, bridgeNotifyCallback, true))
+        n++;
     }
   }
   Serial.printf("Notifications: %d subscribed\n", n);
   return n > 0;
 }
 
-bool Esp32CamBridge::writeChar(const char* uuid, const uint8_t* data, size_t len, bool response) {
-  if (!connected_ || !data || len == 0) return false;
+bool Esp32CamBridge::writeChar(const char *uuid, const uint8_t *data, size_t len, bool response)
+{
+  if (!connected_ || !data || len == 0)
+    return false;
   auto it = characteristics_.find(uuid);
-  if (it == characteristics_.end() || !it->second) {
+  if (it == characteristics_.end() || !it->second)
+  {
     Serial.printf("Characteristic %s not found\n", uuid);
     return false;
   }
   return it->second->writeValue(data, len, response);
 }
 
-bool Esp32CamBridge::sendCommand(const uint8_t* data, size_t len) {
-  if (!connected_) {
+bool Esp32CamBridge::sendCommand(const uint8_t *data, size_t len)
+{
+  if (!connected_)
+  {
     Serial.println("sendCommand: not connected");
     return false;
   }
   cam_.clearCmdResponse();
-  if (!writeChar(GoProBle::CMD_REQ, data, len, false)) return false;
+  if (!writeChar(GoProBle::CMD_REQ, data, len, false))
+    return false;
   return waitForCommandResponse(3000);
 }
 
-bool Esp32CamBridge::shutter(bool on) {
+bool Esp32CamBridge::shutter(bool on)
+{
   uint8_t buf[8];
   size_t n = cam_.buildShutter(on, buf, sizeof(buf));
-  if (!n) return false;
+  if (!n)
+    return false;
   Serial.printf("\n=== SHUTTER %s ===\n", on ? "ON" : "OFF");
   bool ok = sendCommand(buf, n);
   Serial.println(ok ? ">>> Shutter SUCCESS" : ">>> Shutter FAILED");
   return ok;
 }
 
-bool Esp32CamBridge::queryStatus() {
+bool Esp32CamBridge::queryStatus()
+{
   uint8_t buf[16];
   size_t n = cam_.buildQueryStatus(buf, sizeof(buf));
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
-bool Esp32CamBridge::registerStatusUpdates() {
+bool Esp32CamBridge::registerStatusUpdates()
+{
   uint8_t buf[16];
   size_t n = cam_.buildRegisterStatusUpdates(buf, sizeof(buf));
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
-bool Esp32CamBridge::querySettings() {
+bool Esp32CamBridge::querySettings()
+{
   uint8_t buf[8];
   size_t n = cam_.buildQuerySettings(buf, sizeof(buf));
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
-bool Esp32CamBridge::registerSettingUpdates() {
+bool Esp32CamBridge::registerSettingUpdates()
+{
   uint8_t buf[8];
   size_t n = cam_.buildRegisterSettingUpdates(buf, sizeof(buf));
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
-bool Esp32CamBridge::queryHardwareInfo() {
+bool Esp32CamBridge::queryHardwareInfo()
+{
   uint8_t buf[4];
   size_t n = cam_.buildQueryHardwareInfo(buf, sizeof(buf));
-  if (!n) return false;
+  if (!n)
+    return false;
   AppLog::println("=== Query Hardware Info (0x3C) ===");
   bool ok = sendCommand(buf, n);
-  if (ok && !cam_.getModelName().empty()) {
+  if (ok && !cam_.getModelName().empty())
+  {
     AppLog::printf("  Modell : %s (nr %u)\n",
                    cam_.getModelName().c_str(), cam_.getModelNumber());
     AppLog::printf("  FW     : %s\n", cam_.getFirmwareVersion().c_str());
     AppLog::printf("  Serial : %s\n", cam_.getSerialNumber().c_str());
-    if (!lastPeerAddr_.empty()) {
+    if (!lastPeerAddr_.empty())
+    {
       rememberPeerName(lastPeerAddr_, cam_.getModelName());
       lastPeerName_ = cam_.getModelName();
     }
-  } else if (!ok) {
+  }
+  else if (!ok)
+  {
     AppLog::println("Hardware info: no response / error");
   }
   return ok;
 }
 
-bool Esp32CamBridge::queryAvailablePresets() {
-  if (!connected_) {
+bool Esp32CamBridge::queryAvailablePresets()
+{
+  if (!connected_)
+  {
     AppLog::println("Get Available Presets: not connected");
     return false;
   }
 
   uint8_t buf[16];
   const size_t n = cam_.buildQueryAvailablePresets(buf, sizeof(buf));
-  if (!n) return false;
+  if (!n)
+    return false;
 
-  if (debugEnabled_) {
+  if (debugEnabled_)
+  {
     Serial.print("[Preset] TX: ");
-    for (size_t i = 0; i < n; ++i) {
+    for (size_t i = 0; i < n; ++i)
+    {
       Serial.printf("%02X%s", buf[i], i + 1 < n ? " " : "");
     }
     Serial.println();
@@ -517,87 +650,113 @@ bool Esp32CamBridge::queryAvailablePresets() {
   return writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
-bool Esp32CamBridge::querySingleStatus(uint8_t queryId) {
+bool Esp32CamBridge::querySingleStatus(uint8_t queryId)
+{
   uint8_t buf[4];
   size_t n = cam_.buildQuerySingleStatus(queryId, buf, sizeof(buf));
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
-bool Esp32CamBridge::querySingleSetting(uint8_t queryId) {
+bool Esp32CamBridge::querySingleSetting(uint8_t queryId)
+{
   uint8_t buf[4];
   size_t n = cam_.buildQuerySingleSetting(queryId, buf, sizeof(buf));
   return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
 }
 
-bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
-                                uint8_t* statusOut, uint32_t timeoutMs) {
-  if (statusOut) *statusOut = 2;
-  if (!connected_) return false;
+bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
+                                uint8_t *statusOut, uint32_t timeoutMs)
+{
+  if (statusOut)
+    *statusOut = 2;
+  if (!connected_)
+    return false;
   uint8_t buf[20];
   size_t n = cam_.buildSetSetting(settingId, value, valueLen, buf, sizeof(buf));
-  if (!n) {
-    if (statusOut) *statusOut = 3;
+  if (!n)
+  {
+    if (statusOut)
+      *statusOut = 3;
     return false;
   }
   cam_.clearSettingResponse();
-  if (!writeChar(GoProBle::SETTINGS, buf, n, false)) {
-    if (statusOut) *statusOut = 1;
+  if (!writeChar(GoProBle::SETTINGS, buf, n, false))
+  {
+    if (statusOut)
+      *statusOut = 1;
     return false;
   }
   uint32_t t0 = millis();
-  while (!cam_.settingResponseReceived()) {
-    if (millis() - t0 > timeoutMs) {
-      if (statusOut) *statusOut = 4;
+  while (!cam_.settingResponseReceived())
+  {
+    if (millis() - t0 > timeoutMs)
+    {
+      if (statusOut)
+        *statusOut = 4;
       return false;
     }
     delay(10);
   }
-  if (statusOut) *statusOut = (cam_.lastSettingStatus() == 0x00) ? 0 : 1;
+  if (statusOut)
+    *statusOut = (cam_.lastSettingStatus() == 0x00) ? 0 : 1;
   return cam_.lastSettingStatus() == 0x00;
 }
 
-bool Esp32CamBridge::applyRcShutter(uint16_t rcValue) {
+bool Esp32CamBridge::applyRcShutter(uint16_t rcValue)
+{
   lastRcValue_ = rcValue;
   int8_t state = -1;
-  if (rcValue >= MSP_RC_HIGH_THRESHOLD) state = 1;
-  else if (rcValue <= MSP_RC_LOW_THRESHOLD) state = 0;
-  else return false;
-  if (state == lastRcShutterState_) return false;
+  if (rcValue >= MSP_RC_HIGH_THRESHOLD)
+    state = 1;
+  else if (rcValue <= MSP_RC_LOW_THRESHOLD)
+    state = 0;
+  else
+    return false;
+  if (state == lastRcShutterState_)
+    return false;
   lastRcShutterState_ = state;
   Serial.printf("[RC] val=%u → Shutter %s\n", rcValue, state ? "ON" : "OFF");
   return shutter(state == 1);
 }
 
-void Esp32CamBridge::printBonds() {
+void Esp32CamBridge::printBonds()
+{
   int n = NimBLEDevice::getNumBonds();
   AppLog::printf("=== Bonded devices (%d) ===\n", n);
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < n; i++)
+  {
     auto a = NimBLEDevice::getBondedAddress(i);
     std::string as = std::string(a.toString().c_str());
     AppLog::printf("  [%d] %s \"%s\"\n", i, as.c_str(), getPeerName(as).c_str());
   }
 }
 
-bool Esp32CamBridge::deleteAllBonds() {
+bool Esp32CamBridge::deleteAllBonds()
+{
   int n = NimBLEDevice::getNumBonds();
   for (int i = n - 1; i >= 0; i--)
     NimBLEDevice::deleteBond(NimBLEDevice::getBondedAddress(i));
   return true;
 }
 
-bool Esp32CamBridge::deleteBond(int index) {
+bool Esp32CamBridge::deleteBond(int index)
+{
   int n = NimBLEDevice::getNumBonds();
-  if (index < 0 || index >= n) return false;
+  if (index < 0 || index >= n)
+    return false;
   return NimBLEDevice::deleteBond(NimBLEDevice::getBondedAddress(index));
 }
 
-void Esp32CamBridge::printChannels() {
+void Esp32CamBridge::printChannels()
+{
   AppLog::println("\n=== GoPro BLE Channels ===");
-  if (characteristics_.empty()) {
+  if (characteristics_.empty())
+  {
     AppLog::println("(no characteristics)");
     return;
   }
-  for (auto& kv : characteristics_) {
+  for (auto &kv : characteristics_)
+  {
     AppLog::printf("  %s\n", kv.first.c_str());
   }
 }
