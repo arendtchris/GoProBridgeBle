@@ -625,40 +625,12 @@ bool Esp32CamBridge::queryAvailablePresets()
   if (!n)
     return false;
 
-  SerialDebug.printf("[Preset] TX: ");
-  SerialDebug.printHex(cmdBuf_, n);
+  
+    SerialDebug.printf("[Preset] TX: ");
+    SerialDebug.printHex(cmdBuf_,n);
+    
 
   return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
-}
-
-bool Esp32CamBridge::loadPreset(uint8_t index)
-{
-  if (!connected_)
-  {
-    return false;
-  }
-
-  if (index >= cam_.getPresetCount())
-  {
-    return false;
-  }
-
-  const auto *preset = cam_.getPreset(index);
-  if (!preset)
-  {
-    return false;
-  }
-
-  const size_t n = cam_.buildLoadPreset((uint32_t)preset->id, cmdBuf_);
-  if (!n)
-  {
-    return false;
-  }
-
-  AppLog::printf("[Preset] Load [%u] id=%ld\n",
-                 (unsigned)index, (long)preset->id);
-
-  return sendCommand(cmdBuf_, n);
 }
 
 bool Esp32CamBridge::querySingleStatus(uint8_t queryId)
