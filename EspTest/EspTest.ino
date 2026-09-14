@@ -8,7 +8,9 @@
 
 // Select exactly one static test case for a test run.
 // Change this line to MspTestCase::Kiss when testing a KISS FC.
-constexpr MspTestCase TEST_CASE = MspTestCase::Betaflight;
+
+//constexpr MspTestCase TEST_CASE = MspTestCase::Betaflight;
+constexpr MspTestCase TEST_CASE = MspTestCase::Kiss;
 
 HardwareSerial mspSerial(1);
 MSP msp;
@@ -35,6 +37,11 @@ static void onMspFrame(const MspFrame &frame)
     if (msp.rcChannel(frame, value)) {
       Serial.printf("[MSP] RC: CH%u=%u\n", (unsigned)(msp.getRcChannel() + 1), (unsigned)value);
     }
+    return;
+  }
+
+  if (frame.cmd == 0x00B6) {
+    //Serial.printf("[MSP] DISPLAYPORT: %s cmd=0x%04X size=%u\n", frame.isV2 ? "v2" : "v1", frame.cmd, frame.size);
     return;
   }
 

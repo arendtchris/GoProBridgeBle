@@ -306,7 +306,8 @@ void mspSequentialTestHandleFrame(const MspFrame& frame)
 
   // DisplayPort is normally asynchronous from the FC. Always show its payload,
   // even when it is not the command currently being queried.
-  if (frame.cmd == 182) {
+
+/*  if (frame.cmd == 182) {
     Serial.printf("[MSP] RX: v1 cmd=0x%04X size=%u\n", frame.cmd, frame.size);
     printPayloadHex(frame);
     decodeKnownPayload({182, "MSP_DISPLAYPORT"}, frame);
@@ -314,7 +315,7 @@ void mspSequentialTestHandleFrame(const MspFrame& frame)
     // KISS has DISPLAYPORT in its static list, so continue below only if it is
     // actually the current query response.
   }
-
+*/
   if (!waiting || frame.direction != '>') return;
 
   const TestCommand& test = activeTests[currentIndex];
