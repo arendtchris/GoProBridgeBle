@@ -166,7 +166,9 @@ void Esp32CamBridge::saveNameStore()
   if (!p.begin("goprobridge", false))
     return;
   for (auto &kv : peerNames_)
+  {
     p.putString(kv.first.c_str(), kv.second.c_str());
+  }
   p.end();
 }
 
@@ -292,8 +294,12 @@ bool Esp32CamBridge::finishConnect()
   }
 
   for (auto *c : chars)
+  {
     if (c)
+    {
       characteristics_[uuidToStr(c->getUUID())] = c;
+    }
+  }
 
   Serial.printf("FEA6: %u characteristics loaded\n", (unsigned)characteristics_.size());
 
@@ -419,8 +425,12 @@ bool Esp32CamBridge::connectBondedTryAll()
   }
   Serial.printf("=== Bonded try all (%d) ===\n", n);
   for (int i = 0; i < n; i++)
+  {
     if (connectBonded(i))
+    {
       return true;
+    }
+  }
   Serial.println("No bond connect succeeded");
   return false;
 }
@@ -462,8 +472,12 @@ bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs)
   }
 
   for (int i = 0; i < nBonds; i++)
+  {
     if (connectBonded(i))
+    {
       return true;
+    }
+  }
   if (scan(scanTimeoutMs) && connect())
     return true;
   return false;
@@ -621,7 +635,9 @@ bool Esp32CamBridge::queryAvailablePresets()
   {
     Serial.print("[Preset] TX: ");
     for (size_t i = 0; i < n; ++i)
+    {
       Serial.printf("%02X%s", cmdBuf_[i], i + 1 < n ? " " : "");
+    }
     Serial.println();
   }
 
