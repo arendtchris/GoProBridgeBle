@@ -467,6 +467,35 @@ void WebTerminal::handleUserCommand(const String &cmd)
     }
     return;
   }
+  if (c.startsWith("load ") || c.startsWith("LOAD "))
+  {
+    if (!bridge_->isConnected())
+    {
+      println("Not connected");
+      return;
+    }
+
+    int sp = c.indexOf(' ');
+    int index = c.substring(sp + 1).toInt();
+    uint8_t count = bridge_->camera().getPresetCount();
+    if (index < 0 || index >= count)
+    {
+      printf("Preset index 0…%u expected\n", count > 0 ? (unsigned)count - 1 : 0);
+      return;
+    }
+
+    const auto *preset = bridge_->camera().getPreset((uint8_t)index);
+    if (!preset)
+    {
+      println("Preset not available");
+      return;
+    }
+
+    printf("Load preset [%d] id=%ld…\n", index, (long)preset->id);
+    bool ok = bridge_->loadPreset((uint8_t)index);
+    println(ok ? "Preset load OK" : "Preset load FAILED");
+    return;
+  }
   if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?"))
   {
     println("Commands (Serial = Web):");
@@ -486,6 +515,7 @@ void WebTerminal::handleUserCommand(const String &cmd)
     println("  get <id>         Query setting ID");
     println("  set <id> <val>   Set setting (1 byte)");
     println("  presets          List cached GoPro presets");
+    println("  load <index>     Load cached GoPro preset");
     println("  osd              Show OSD lines");
     println("  device           Device ID / license");
     println("  LICENSE:<json>   Activate license");
