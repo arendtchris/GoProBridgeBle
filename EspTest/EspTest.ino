@@ -5,7 +5,6 @@
 #include "../src/msp.h"
 #include "../src/msp.cpp"
 #include "MspSequentialQueryTest.h"
-#include "MspSequentialQueryTest.cpp"
 
 HardwareSerial mspSerial(1);
 MSP msp;
