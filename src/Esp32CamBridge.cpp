@@ -69,8 +69,6 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *d
   size_t msgLen = 0;
   const NimBLEUUID uuid = characteristic->getUUID();
 
-  // All GoPro response channels use the same message framing. Assemble first,
-  // then route the complete message according to its characteristic UUID.
   if (!b->msgAssembler_.feed(data, length, msg, msgLen))
     return;
 
@@ -168,9 +166,7 @@ void Esp32CamBridge::saveNameStore()
   if (!p.begin("goprobridge", false))
     return;
   for (auto &kv : peerNames_)
-  {
     p.putString(kv.first.c_str(), kv.second.c_str());
-  }
   p.end();
 }
 
@@ -296,10 +292,9 @@ bool Esp32CamBridge::finishConnect()
   }
 
   for (auto *c : chars)
-  {
     if (c)
       characteristics_[uuidToStr(c->getUUID())] = c;
-  }
+
   Serial.printf("FEA6: %u characteristics loaded\n", (unsigned)characteristics_.size());
 
   if (!setupNotifications())
@@ -424,10 +419,8 @@ bool Esp32CamBridge::connectBondedTryAll()
   }
   Serial.printf("=== Bonded try all (%d) ===\n", n);
   for (int i = 0; i < n; i++)
-  {
     if (connectBonded(i))
       return true;
-  }
   Serial.println("No bond connect succeeded");
   return false;
 }
@@ -469,10 +462,8 @@ bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs)
   }
 
   for (int i = 0; i < nBonds; i++)
-  {
     if (connectBonded(i))
       return true;
-  }
   if (scan(scanTimeoutMs) && connect())
     return true;
   return false;
@@ -557,52 +548,46 @@ bool Esp32CamBridge::sendCommand(const uint8_t *data, size_t len)
 
 bool Esp32CamBridge::shutter(bool on)
 {
-  uint8_t buf[8];
-  size_t n = cam_.buildShutter(on, buf, sizeof(buf));
+  size_t n = cam_.buildShutter(on, cmdBuf_, CMD_BUFFER_SIZE);
   if (!n)
     return false;
   Serial.printf("\n=== SHUTTER %s ===\n", on ? "ON" : "OFF");
-  bool ok = sendCommand(buf, n);
+  bool ok = sendCommand(cmdBuf_, n);
   Serial.println(ok ? ">>> Shutter SUCCESS" : ">>> Shutter FAILED");
   return ok;
 }
 
 bool Esp32CamBridge::queryStatus()
 {
-  uint8_t buf[16];
-  size_t n = cam_.buildQueryStatus(buf, sizeof(buf));
-  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+  size_t n = cam_.buildQueryStatus(cmdBuf_, CMD_BUFFER_SIZE);
+  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::registerStatusUpdates()
 {
-  uint8_t buf[16];
-  size_t n = cam_.buildRegisterStatusUpdates(buf, sizeof(buf));
-  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+  size_t n = cam_.buildRegisterStatusUpdates(cmdBuf_, CMD_BUFFER_SIZE);
+  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::querySettings()
 {
-  uint8_t buf[8];
-  size_t n = cam_.buildQuerySettings(buf, sizeof(buf));
-  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+  size_t n = cam_.buildQuerySettings(cmdBuf_, CMD_BUFFER_SIZE);
+  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::registerSettingUpdates()
 {
-  uint8_t buf[8];
-  size_t n = cam_.buildRegisterSettingUpdates(buf, sizeof(buf));
-  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+  size_t n = cam_.buildRegisterSettingUpdates(cmdBuf_, CMD_BUFFER_SIZE);
+  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::queryHardwareInfo()
 {
-  uint8_t buf[4];
-  size_t n = cam_.buildQueryHardwareInfo(buf, sizeof(buf));
+  size_t n = cam_.buildQueryHardwareInfo(cmdBuf_, CMD_BUFFER_SIZE);
   if (!n)
     return false;
   AppLog::println("=== Query Hardware Info (0x3C) ===");
-  bool ok = sendCommand(buf, n);
+  bool ok = sendCommand(cmdBuf_, n);
   if (ok && !cam_.getModelName().empty())
   {
     AppLog::printf("  Modell : %s (nr %u)\n",
@@ -616,9 +601,7 @@ bool Esp32CamBridge::queryHardwareInfo()
     }
   }
   else if (!ok)
-  {
     AppLog::println("Hardware info: no response / error");
-  }
   return ok;
 }
 
@@ -630,8 +613,7 @@ bool Esp32CamBridge::queryAvailablePresets()
     return false;
   }
 
-  uint8_t buf[16];
-  const size_t n = cam_.buildQueryAvailablePresets(buf, sizeof(buf));
+  const size_t n = cam_.buildQueryAvailablePresets(cmdBuf_, CMD_BUFFER_SIZE);
   if (!n)
     return false;
 
@@ -639,27 +621,23 @@ bool Esp32CamBridge::queryAvailablePresets()
   {
     Serial.print("[Preset] TX: ");
     for (size_t i = 0; i < n; ++i)
-    {
-      Serial.printf("%02X%s", buf[i], i + 1 < n ? " " : "");
-    }
+      Serial.printf("%02X%s", cmdBuf_[i], i + 1 < n ? " " : "");
     Serial.println();
   }
 
-  return writeChar(GoProBle::QUERY_REQ, buf, n, true);
+  return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::querySingleStatus(uint8_t queryId)
 {
-  uint8_t buf[4];
-  size_t n = cam_.buildQuerySingleStatus(queryId, buf, sizeof(buf));
-  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+  size_t n = cam_.buildQuerySingleStatus(queryId, cmdBuf_, CMD_BUFFER_SIZE);
+  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::querySingleSetting(uint8_t queryId)
 {
-  uint8_t buf[4];
-  size_t n = cam_.buildQuerySingleSetting(queryId, buf, sizeof(buf));
-  return n && writeChar(GoProBle::QUERY_REQ, buf, n, true);
+  size_t n = cam_.buildQuerySingleSetting(queryId, cmdBuf_, CMD_BUFFER_SIZE);
+  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
@@ -669,8 +647,7 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
     *statusOut = 2;
   if (!connected_)
     return false;
-  uint8_t buf[20];
-  size_t n = cam_.buildSetSetting(settingId, value, valueLen, buf, sizeof(buf));
+  size_t n = cam_.buildSetSetting(settingId, value, valueLen, cmdBuf_, CMD_BUFFER_SIZE);
   if (!n)
   {
     if (statusOut)
@@ -678,7 +655,7 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
     return false;
   }
   cam_.clearSettingResponse();
-  if (!writeChar(GoProBle::SETTINGS, buf, n, false))
+  if (!writeChar(GoProBle::SETTINGS, cmdBuf_, n, false))
   {
     if (statusOut)
       *statusOut = 1;
@@ -754,7 +731,5 @@ void Esp32CamBridge::printChannels()
     return;
   }
   for (auto &kv : characteristics_)
-  {
     AppLog::printf("  %s\n", kv.first.c_str());
-  }
 }
