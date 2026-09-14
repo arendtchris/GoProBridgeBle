@@ -249,17 +249,15 @@ size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
   return 7;
 }
 
-size_t Camera::buildSetSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
-                               uint8_t *out) const
+size_t Camera::buildSetSetting(uint8_t settingId, uint8_t value, uint8_t *out) const
 {
-  if (!out || !value || valueLen == 0 || valueLen > 16)
+  if (!out )
     return 0;
-  const uint8_t body = 2 + valueLen;
-  out[0] = body;
+  out[0] = 0x04;
   out[1] = settingId;
-  out[2] = valueLen;
-  memcpy(&out[3], value, valueLen);
-  return static_cast<size_t>(body + 1);
+  out[2] = 0x01;
+  out[3] = value;
+  return 4;
 }
 
 // ---- Camera preset data ----

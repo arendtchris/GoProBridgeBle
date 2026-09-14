@@ -106,8 +106,7 @@ public:
   size_t buildQuerySingleStatus(uint8_t queryId, uint8_t* out) const;
   size_t buildQuerySingleSetting(uint8_t queryId, uint8_t* out) const;
   size_t buildLoadPreset(uint32_t presetId, uint8_t* out) const;
-  size_t buildSetSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
-                         uint8_t* out) const;
+  size_t buildSetSetting(uint8_t settingId,  uint8_t value, uint8_t* out) const;
 
   void onQueryResponse(uint8_t* data, size_t length);
   void onCommandResponse(uint8_t* data, size_t length);
