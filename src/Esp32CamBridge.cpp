@@ -62,9 +62,7 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *d
   if (!b || !characteristic || !data)
     return;
 
-  SerialDebug.printf("\n[BLE NOTIFY] ");
-  SerialDebug.printf(characteristic->getUUID().toString().c_str());
-
+  SerialDebug.printf("[BLE NOTIFY] %s\n", characteristic->getUUID().toString().c_str());
   SerialDebug.printHex(data, length);
 
   uint8_t msg[MsgAssembler::kMax + 1];

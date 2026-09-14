@@ -14,7 +14,7 @@
 #include "src/SerialDebug.h"
 
 
-bool appDebug = true;
+bool appDebug = false;
 HardwareSerial MSPSerial(1);
 MSP msp;
 Esp32CamBridge bridge;
@@ -106,7 +106,7 @@ void updateOsdFromCamera() {
 void startBridge() {
   if (bridgeStarted) return;
   bridgeStarted = true;
-  SerialDebug.setDebug(true);
+  SerialDebug.setDebug(appDebug);
   if (!webLockedOff) web.begin();
   else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
   bridge.begin();
