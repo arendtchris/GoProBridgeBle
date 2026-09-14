@@ -16,11 +16,13 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
     return false;
   }
 
-  uint8_t buf[7];
-  const size_t n = cam_.buildLoadPreset(presetId, buf, sizeof(buf));
-  if (!n) return false;
+  const size_t n = cam_.buildLoadPreset(presetId, cmdBuf_);
+  if (!n)
+  {
+    return false;
+  }
 
   AppLog::printf("Load preset [%u] id=%lu\n",
                  index, static_cast<unsigned long>(presetId));
-  return sendCommand(buf, n);
+  return sendCommand(cmdBuf_, n);
 }
