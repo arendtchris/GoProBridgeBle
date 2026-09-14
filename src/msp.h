@@ -98,14 +98,6 @@ public:
   /** REPORT: Resolution (id 0x02) + FPS (id 0x03). */
   void sendSettingsReport(uint8_t resolution, uint8_t fps);
 
-  // ---- Debug ----
-  void setDebug(bool enable)      { debugEnabled = enable; }
-  void setRawDump(bool enable)    { rawDumpEnabled = enable; }
-  void setForwardRaw(bool enable) { forwardRaw = enable; }
-
-  bool isDebug() const   { return debugEnabled; }
-  bool isRawDump() const { return rawDumpEnabled; }
-
   // ---- Frame-Auswertung (STATUS / RC) ----
   static constexpr uint16_t CMD_STATUS = 101;  // MSP_STATUS
   static constexpr uint16_t CMD_RC     = 105;  // MSP_RC

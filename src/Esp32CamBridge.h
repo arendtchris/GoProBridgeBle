@@ -8,8 +8,6 @@
 #include "GoProProtocol.h"
 #include "MsgAssembler.h"
 
-// Backward-compatible aliases for the BLE UUID names used by Esp32CamBridge.
-// The actual protocol definitions live in GoProProtocol.h.
 namespace GoProBle {
   static constexpr const char* SERVICE      = GoProProtocol::Ble::SERVICE;
   static constexpr const char* CMD_REQ      = GoProProtocol::Ble::CMD_REQ;
@@ -26,8 +24,6 @@ public:
   ~Esp32CamBridge();
 
   bool begin();
-  void setDebug(bool on);
-  bool isDebug() const { return debugEnabled_; }
 
   bool scan(uint32_t timeoutMs = 5000);
   bool connect();
@@ -53,6 +49,7 @@ public:
   bool queryAvailablePresets();
   bool querySingleStatus(uint8_t queryId);
   bool querySingleSetting(uint8_t queryId);
+  bool loadPreset(uint8_t index);
   bool setSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
                   uint8_t* statusOut = nullptr, uint32_t timeoutMs = 3000);
 
@@ -70,6 +67,8 @@ public:
   std::string getLastPeerName() const { return lastPeerName_; }
 
 private:
+  static constexpr size_t CMD_BUFFER_SIZE = 32;
+
   void loadNameStore();
   void saveNameStore();
   bool waitForFlag(volatile bool& flag, uint32_t timeoutMs);
@@ -83,6 +82,7 @@ private:
 
   Camera cam_;
   MsgAssembler msgAssembler_;
+  uint8_t cmdBuf_[CMD_BUFFER_SIZE] = {};
 
   NimBLEAdvertisedDevice* device_ = nullptr;
   NimBLEClient*           client_ = nullptr;
@@ -93,7 +93,6 @@ private:
   volatile bool encrypted_ = false;
   volatile bool bonded_ = false;
   bool wantConnected_ = false;
-  bool debugEnabled_ = false;
   bool presetsQueried_ = false;
 
   uint32_t lastReconnectAttempt_ = 0;

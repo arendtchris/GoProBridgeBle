@@ -36,6 +36,7 @@ static constexpr uint8_t STATUS_VALUE_UPDATE  = 0x93;
 
 static constexpr uint8_t SETTING = 0x22;
 static constexpr uint8_t HARDWARE_INFO = 0x3C;
+static constexpr uint8_t LOAD_PRESET = 0x40;
 static constexpr uint8_t SHUTTER = 0x01;
 
 } // namespace Command
@@ -45,13 +46,11 @@ static constexpr uint8_t SHUTTER = 0x01;
 // -----------------------------------------------------------------------------
 namespace Proto {
 
-// Open GoPro RequestGetPresetStatus / NotifyPresetStatus.
 static constexpr uint8_t PRESET_STATUS_FEATURE       = 0xF5;
 static constexpr uint8_t GET_PRESET_STATUS           = 0x72;
 static constexpr uint8_t GET_PRESET_STATUS_RESPONSE  = 0xF2;
 static constexpr uint8_t PRESET_MODIFIED_NOTIFICATION = 0xF3;
 
-// RequestGetPresetStatus fields.
 static constexpr uint8_t PRESET_STATUS_REGISTER       = 1;
 static constexpr uint8_t PRESET_STATUS_UNREGISTER     = 2;
 static constexpr uint8_t PRESET_STATUS_CONSTANT_IDS   = 3;
@@ -83,6 +82,7 @@ static constexpr uint8_t REMAINING_VIDEO_TIME_1 = 0x22;
 static constexpr uint8_t REMAINING_VIDEO_TIME_2 = 0x23;
 static constexpr uint8_t BATTERY_BARS           = 0x02;
 static constexpr uint8_t SYSTEM_BUSY            = 0x08;
+static constexpr uint8_t CURRENT_PRESET_ID      = 0x61;
 
 } // namespace Status
 

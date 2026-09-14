@@ -3,7 +3,7 @@
 
 #ifndef PB_OPEN_GOPRO_PRESET_STATUS_PB_H_INCLUDED
 #define PB_OPEN_GOPRO_PRESET_STATUS_PB_H_INCLUDED
-#include <pb.h>
+#include "pb.h"
 #include "response_generic.pb.h"
 
 #if PB_PROTO_HEADER_VERSION != 40
