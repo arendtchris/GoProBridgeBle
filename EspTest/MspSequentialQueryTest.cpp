@@ -49,6 +49,202 @@ bool running = false;
 uint16_t okCount = 0;
 uint16_t timeoutCount = 0;
 
+uint16_t readU16(const uint8_t* p)
+{
+  return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
+}
+
+int16_t readS16(const uint8_t* p)
+{
+  return (int16_t)readU16(p);
+}
+
+uint32_t readU32(const uint8_t* p)
+{
+  return (uint32_t)p[0] |
+         ((uint32_t)p[1] << 8) |
+         ((uint32_t)p[2] << 16) |
+         ((uint32_t)p[3] << 24);
+}
+
+void printPayloadHex(const MspFrame& frame)
+{
+  Serial.print("   PAYLOAD: ");
+  for (uint16_t i = 0; i < frame.size; ++i) {
+    Serial.printf("%02X", frame.payload[i]);
+    if (i + 1 < frame.size) Serial.print(' ');
+  }
+  Serial.println();
+}
+
+void printPayloadAscii(const MspFrame& frame)
+{
+  if (frame.size == 0) return;
+
+  bool printable = true;
+  for (uint16_t i = 0; i < frame.size; ++i) {
+    const uint8_t c = frame.payload[i];
+    if (c != 0 && (c < 32 || c > 126)) {
+      printable = false;
+      break;
+    }
+  }
+
+  if (!printable) return;
+
+  Serial.print("   ASCII:   ");
+  Serial.print('"');
+  for (uint16_t i = 0; i < frame.size; ++i) {
+    const char c = (char)frame.payload[i];
+    if (c == 0) break;
+    Serial.print(c);
+  }
+  Serial.println('"');
+}
+
+void decodeKnownPayload(const TestCommand& test, const MspFrame& frame)
+{
+  const uint8_t* p = frame.payload;
+  const uint16_t n = frame.size;
+
+  switch (test.cmd) {
+    case 1: // MSP_API_VERSION
+      if (n >= 3) {
+        Serial.printf("   API:      protocol=%u version=%u.%u\n",
+                      (unsigned)p[0], (unsigned)p[1], (unsigned)p[2]);
+      }
+      break;
+
+    case 2: // MSP_FC_VARIANT
+      printPayloadAscii(frame);
+      break;
+
+    case 3: // MSP_FC_VERSION
+      if (n >= 3) {
+        Serial.printf("   FC:       version=%u.%u.%u\n",
+                      (unsigned)p[0], (unsigned)p[1], (unsigned)p[2]);
+      }
+      break;
+
+    case 10: // MSP_NAME
+      printPayloadAscii(frame);
+      break;
+
+    case 101: // MSP_STATUS
+      if (n >= 11) {
+        const uint16_t cycleTime = readU16(&p[0]);
+        const uint16_t i2cErrors = readU16(&p[2]);
+        const uint16_t sensors = readU16(&p[4]);
+        const uint32_t flags = readU32(&p[6]);
+        const uint8_t currentProfile = p[10];
+        const uint8_t userFlags = (uint8_t)((flags >> 24) & 0x0F);
+
+        Serial.printf("   STATUS:   cycle=%u i2c=%u sensors=0x%04X flags=0x%08lX profile=%u\n",
+                      (unsigned)cycleTime,
+                      (unsigned)i2cErrors,
+                      (unsigned)sensors,
+                      (unsigned long)flags,
+                      (unsigned)currentProfile);
+        Serial.printf("   USER:     USER1=%s USER2=%s USER3=%s USER4=%s\n",
+                      (userFlags & 0x01) ? "ON" : "OFF",
+                      (userFlags & 0x02) ? "ON" : "OFF",
+                      (userFlags & 0x04) ? "ON" : "OFF",
+                      (userFlags & 0x08) ? "ON" : "OFF");
+      } else {
+        Serial.printf("   STATUS:   payload too short for standard decode (%u bytes)\n",
+                      (unsigned)n);
+      }
+      break;
+
+    case 105: // MSP_RC
+      if (n >= 2) {
+        Serial.print("   RC:       ");
+        const uint8_t channelCount = (uint8_t)(n / 2);
+        for (uint8_t i = 0; i < channelCount; ++i) {
+          if (i) Serial.print(' ');
+          Serial.printf("CH%u=%u", (unsigned)(i + 1), (unsigned)readU16(&p[i * 2]));
+        }
+        Serial.println();
+      }
+      break;
+
+    case 108: // MSP_ATTITUDE
+      if (n >= 6) {
+        Serial.printf("   ATTITUDE: roll=%d pitch=%d yaw=%d\n",
+                      (int)readS16(&p[0]), (int)readS16(&p[2]), (int)readS16(&p[4]));
+      }
+      break;
+
+    case 109: // MSP_ALTITUDE
+      if (n >= 4) {
+        Serial.printf("   ALTITUDE: altitude=%ld vario=%d\n",
+                      (long)readU32(&p[0]),
+                      n >= 6 ? (int)readS16(&p[4]) : 0);
+      }
+      break;
+
+    case 110: // MSP_ANALOG
+      if (n >= 7) {
+        Serial.printf("   ANALOG:   voltage=%u battery=%u rssi=%u current=%d capacity=%u\n",
+                      (unsigned)p[0],
+                      (unsigned)p[1],
+                      (unsigned)p[2],
+                      (int)readS16(&p[3]),
+                      (unsigned)readU16(&p[5]));
+      }
+      break;
+
+    case 116: // MSP_BOXNAMES
+    case 117: // MSP_PIDNAMES
+      printPayloadAscii(frame);
+      break;
+
+    case 118: // MSP_BOXIDS
+      if (n > 0) {
+        Serial.print("   BOX IDS:  ");
+        for (uint16_t i = 0; i < n; ++i) {
+          if (i) Serial.print(' ');
+          Serial.printf("%u", (unsigned)p[i]);
+        }
+        Serial.println();
+      }
+      break;
+
+    case 61: // MSP_RX_MAP
+      if (n >= 16) {
+        Serial.print("   RX MAP:   ");
+        for (uint8_t i = 0; i < 16; ++i) {
+          if (i) Serial.print(' ');
+          Serial.printf("%u", (unsigned)p[i]);
+        }
+        Serial.println();
+      }
+      break;
+
+    case 82: // MSP_UID
+      if (n >= 12) {
+        Serial.printf("   UID:      %02X%02X%02X%02X-%02X%02X%02X%02X-%02X%02X%02X%02X\n",
+                      p[0], p[1], p[2], p[3],
+                      p[4], p[5], p[6], p[7],
+                      p[8], p[9], p[10], p[11]);
+      }
+      break;
+
+    default:
+      break;
+  }
+}
+
+void printResponse(const TestCommand& test, const MspFrame& frame)
+{
+  Serial.printf("[MSP TEST] #%u CMD=%u %s <- RX OK len=%u\n",
+                (unsigned)(currentIndex + 1), (unsigned)test.cmd,
+                test.name, (unsigned)frame.size);
+  printPayloadHex(frame);
+  printPayloadAscii(frame);
+  decodeKnownPayload(test, frame);
+}
+
 void sendCurrent()
 {
   const TestCommand& test = commands[currentIndex];
@@ -115,9 +311,7 @@ void mspSequentialTestHandleFrame(const MspFrame& frame)
   if (frame.cmd != test.cmd) return;
 
   ++okCount;
-  Serial.printf("[MSP TEST] #%u CMD=%u %s <- RX OK len=%u\n",
-                (unsigned)(currentIndex + 1), (unsigned)test.cmd,
-                test.name, (unsigned)frame.size);
+  printResponse(test, frame);
   advance();
 }
 
