@@ -130,56 +130,64 @@ size_t Camera::buildShutter(bool on, uint8_t *out) const
 
 size_t Camera::buildQueryStatus(uint8_t *out) const
 {
-  static const uint8_t k[] = {
-      0x09, GoProProtocol::Command::GET_STATUS_VALUES,
-      GoProProtocol::Status::BATTERY_PERCENT,
-      0x02, GoProProtocol::Status::ENCODING_ACTIVE,
-      GoProProtocol::Status::ENCODING_DURATION,
-      GoProProtocol::Status::SYSTEM_BUSY,
-      GoProProtocol::Status::SD_REMAINING,
-      GoProProtocol::Status::SD_CAPACITY,
-      GoProProtocol::Status::REMAINING_VIDEO_TIME_2};
   if (!out)
     return 0;
-  memcpy(out, k, sizeof(k));
-  return sizeof(k);
+
+  out[0] = 0x09;
+  out[1] = GoProProtocol::Command::GET_STATUS_VALUES;
+  out[2] = GoProProtocol::Status::BATTERY_PERCENT;
+  out[3] = 0x02;
+  out[4] = GoProProtocol::Status::ENCODING_ACTIVE;
+  out[5] = GoProProtocol::Status::ENCODING_DURATION;
+  out[6] = GoProProtocol::Status::SYSTEM_BUSY;
+  out[7] = GoProProtocol::Status::SD_REMAINING;
+  out[8] = GoProProtocol::Status::SD_CAPACITY;
+  out[9] = GoProProtocol::Status::REMAINING_VIDEO_TIME_2;
+
+  return 10;
 }
 
 size_t Camera::buildRegisterStatusUpdates(uint8_t *out) const
 {
-  static const uint8_t k[] = {
-      0x09, GoProProtocol::Command::REGISTER_STATUS_UPDATES,
-      GoProProtocol::Status::BATTERY_PERCENT,
-      0x02, GoProProtocol::Status::ENCODING_ACTIVE,
-      GoProProtocol::Status::ENCODING_DURATION,
-      GoProProtocol::Status::SYSTEM_BUSY,
-      GoProProtocol::Status::SD_REMAINING,
-      GoProProtocol::Status::SD_CAPACITY,
-      GoProProtocol::Status::REMAINING_VIDEO_TIME_2};
   if (!out)
     return 0;
-  memcpy(out, k, sizeof(k));
-  return sizeof(k);
+
+  out[0] = 0x09;
+  out[1] = GoProProtocol::Command::REGISTER_STATUS_UPDATES;
+  out[2] = GoProProtocol::Status::BATTERY_PERCENT;
+  out[3] = 0x02;
+  out[4] = GoProProtocol::Status::ENCODING_ACTIVE;
+  out[5] = GoProProtocol::Status::ENCODING_DURATION;
+  out[6] = GoProProtocol::Status::SYSTEM_BUSY;
+  out[7] = GoProProtocol::Status::SD_REMAINING;
+  out[8] = GoProProtocol::Status::SD_CAPACITY;
+  out[9] = GoProProtocol::Status::REMAINING_VIDEO_TIME_2;
+
+  return 10;
 }
 
 size_t Camera::buildQuerySettings(uint8_t *out) const
 {
-  static const uint8_t k[] = {
-      0x03, GoProProtocol::Command::GET_SETTING_VALUES,
-      GoProProtocol::Setting::RESOLUTION, GoProProtocol::Setting::FPS};
   if (!out)
     return 0;
-  memcpy(out, k, sizeof(k));
-  return sizeof(k);
+
+  out[0] = 0x03;
+  out[1] = GoProProtocol::Command::GET_SETTING_VALUES;
+  out[2] = GoProProtocol::Setting::RESOLUTION;
+  out[3] = GoProProtocol::Setting::FPS;
+
+  return 4;
 }
 
 size_t Camera::buildRegisterSettingUpdates(uint8_t *out) const
 {
-  static const uint8_t k[] = {0x01, GoProProtocol::Command::REGISTER_SETTING_UPDATES};
   if (!out)
     return 0;
-  memcpy(out, k, sizeof(k));
-  return sizeof(k);
+
+  out[0] = 0x01;
+  out[1] = GoProProtocol::Command::REGISTER_SETTING_UPDATES;
+
+  return 2;
 }
 
 size_t Camera::buildQueryHardwareInfo(uint8_t *out) const
@@ -193,16 +201,18 @@ size_t Camera::buildQueryHardwareInfo(uint8_t *out) const
 
 size_t Camera::buildQueryAvailablePresets(uint8_t *out) const
 {
-  static const uint8_t k[] = {
-      0x06,
-      GoProProtocol::Proto::PRESET_STATUS_FEATURE,
-      GoProProtocol::Proto::GET_PRESET_STATUS,
-      0x18, 0x01,
-      0x20, 0x01};
   if (!out)
     return 0;
-  memcpy(out, k, sizeof(k));
-  return sizeof(k);
+
+  out[0] = 0x06;
+  out[1] = GoProProtocol::Proto::PRESET_STATUS_FEATURE;
+  out[2] = GoProProtocol::Proto::GET_PRESET_STATUS;
+  out[3] = 0x18;
+  out[4] = 0x01;
+  out[5] = 0x20;
+  out[6] = 0x01;
+
+  return 7;
 }
 
 size_t Camera::buildQuerySingleStatus(uint8_t queryId, uint8_t *out) const
