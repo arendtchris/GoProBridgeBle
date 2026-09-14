@@ -338,6 +338,7 @@ bool Esp32CamBridge::finishConnect()
   wantConnected_ = true;
   presetsQueried_ = false;
   lastStatusQuery_ = millis();
+  lastKeepAlive_ = millis();
   AppLog::printf("Connect OK  name=\"%s\"  Addr=%s\n",
                  lastPeerName_.empty() ? "-" : lastPeerName_.c_str(),
                  lastPeerAddr_.c_str());
@@ -481,6 +482,7 @@ void Esp32CamBridge::disconnect()
 {
   wantConnected_ = false;
   presetsQueried_ = false;
+  lastKeepAlive_ = 0;
   characteristics_.clear();
   msgAssembler_.reset();
   connected_ = encrypted_ = bonded_ = false;
@@ -509,6 +511,12 @@ void Esp32CamBridge::update()
         ok = connect();
     }
     return;
+  }
+
+  if (connected_ && wantConnected_ && millis() - lastKeepAlive_ >= KEEP_ALIVE_INTERVAL_MS)
+  {
+    lastKeepAlive_ = millis();
+    sendKeepAlive();
   }
 }
 
@@ -552,6 +560,16 @@ bool Esp32CamBridge::sendCommand(const uint8_t *data, size_t len)
   if (!writeChar(GoProBle::CMD_REQ, data, len, false))
     return false;
   return waitForCommandResponse(3000);
+}
+
+bool Esp32CamBridge::sendKeepAlive()
+{
+  // Open GoPro Keep Alive: write 0x5B 0x01 0x42 to FEA6 SETTINGS (0x74).
+  // The camera uses this as its BLE keep-alive heartbeat.
+  static const uint8_t keepAlive[] = {0x5B, 0x01, 0x42};
+  bool ok = writeChar(GoProBle::SETTINGS, keepAlive, sizeof(keepAlive), false);
+  Serial.printf("[BLE KEEP-ALIVE] %s\n", ok ? "sent" : "failed");
+  return ok;
 }
 
 bool Esp32CamBridge::shutter(bool on)
