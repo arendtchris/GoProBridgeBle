@@ -117,9 +117,9 @@ const char *Camera::framesPerSecondLabel() const
 
 // ---- Payload builders ----
 
-size_t Camera::buildShutter(bool on, uint8_t *out, size_t maxLen) const
+size_t Camera::buildShutter(bool on, uint8_t *out) const
 {
-  if (!out || maxLen < 4)
+  if (!out)
     return 0;
   out[0] = 0x03;
   out[1] = GoProProtocol::Command::SHUTTER;
@@ -128,7 +128,7 @@ size_t Camera::buildShutter(bool on, uint8_t *out, size_t maxLen) const
   return 4;
 }
 
-size_t Camera::buildQueryStatus(uint8_t *out, size_t maxLen) const
+size_t Camera::buildQueryStatus(uint8_t *out) const
 {
   static const uint8_t k[] = {
       0x09, GoProProtocol::Command::GET_STATUS_VALUES,
@@ -139,13 +139,13 @@ size_t Camera::buildQueryStatus(uint8_t *out, size_t maxLen) const
       GoProProtocol::Status::SD_REMAINING,
       GoProProtocol::Status::SD_CAPACITY,
       GoProProtocol::Status::REMAINING_VIDEO_TIME_2};
-  if (!out || maxLen < sizeof(k))
+  if (!out)
     return 0;
   memcpy(out, k, sizeof(k));
   return sizeof(k);
 }
 
-size_t Camera::buildRegisterStatusUpdates(uint8_t *out, size_t maxLen) const
+size_t Camera::buildRegisterStatusUpdates(uint8_t *out) const
 {
   static const uint8_t k[] = {
       0x09, GoProProtocol::Command::REGISTER_STATUS_UPDATES,
@@ -156,42 +156,42 @@ size_t Camera::buildRegisterStatusUpdates(uint8_t *out, size_t maxLen) const
       GoProProtocol::Status::SD_REMAINING,
       GoProProtocol::Status::SD_CAPACITY,
       GoProProtocol::Status::REMAINING_VIDEO_TIME_2};
-  if (!out || maxLen < sizeof(k))
+  if (!out)
     return 0;
   memcpy(out, k, sizeof(k));
   return sizeof(k);
 }
 
-size_t Camera::buildQuerySettings(uint8_t *out, size_t maxLen) const
+size_t Camera::buildQuerySettings(uint8_t *out) const
 {
   static const uint8_t k[] = {
       0x03, GoProProtocol::Command::GET_SETTING_VALUES,
       GoProProtocol::Setting::RESOLUTION, GoProProtocol::Setting::FPS};
-  if (!out || maxLen < sizeof(k))
+  if (!out)
     return 0;
   memcpy(out, k, sizeof(k));
   return sizeof(k);
 }
 
-size_t Camera::buildRegisterSettingUpdates(uint8_t *out, size_t maxLen) const
+size_t Camera::buildRegisterSettingUpdates(uint8_t *out) const
 {
   static const uint8_t k[] = {0x01, GoProProtocol::Command::REGISTER_SETTING_UPDATES};
-  if (!out || maxLen < sizeof(k))
+  if (!out)
     return 0;
   memcpy(out, k, sizeof(k));
   return sizeof(k);
 }
 
-size_t Camera::buildQueryHardwareInfo(uint8_t *out, size_t maxLen) const
+size_t Camera::buildQueryHardwareInfo(uint8_t *out) const
 {
-  if (!out || maxLen < 2)
+  if (!out)
     return 0;
   out[0] = 0x01;
   out[1] = GoProProtocol::Command::HARDWARE_INFO;
   return 2;
 }
 
-size_t Camera::buildQueryAvailablePresets(uint8_t *out, size_t maxLen) const
+size_t Camera::buildQueryAvailablePresets(uint8_t *out) const
 {
   static const uint8_t k[] = {
       0x06,
@@ -199,15 +199,15 @@ size_t Camera::buildQueryAvailablePresets(uint8_t *out, size_t maxLen) const
       GoProProtocol::Proto::GET_PRESET_STATUS,
       0x18, 0x01,
       0x20, 0x01};
-  if (!out || maxLen < sizeof(k))
+  if (!out)
     return 0;
   memcpy(out, k, sizeof(k));
   return sizeof(k);
 }
 
-size_t Camera::buildQuerySingleStatus(uint8_t queryId, uint8_t *out, size_t maxLen) const
+size_t Camera::buildQuerySingleStatus(uint8_t queryId, uint8_t *out) const
 {
-  if (!out || maxLen < 3)
+  if (!out)
     return 0;
   out[0] = 0x02;
   out[1] = GoProProtocol::Command::GET_STATUS_VALUES;
@@ -215,9 +215,9 @@ size_t Camera::buildQuerySingleStatus(uint8_t queryId, uint8_t *out, size_t maxL
   return 3;
 }
 
-size_t Camera::buildQuerySingleSetting(uint8_t queryId, uint8_t *out, size_t maxLen) const
+size_t Camera::buildQuerySingleSetting(uint8_t queryId, uint8_t *out) const
 {
-  if (!out || maxLen < 3)
+  if (!out)
     return 0;
   out[0] = 0x02;
   out[1] = GoProProtocol::Command::GET_SETTING_VALUES;
@@ -225,9 +225,9 @@ size_t Camera::buildQuerySingleSetting(uint8_t queryId, uint8_t *out, size_t max
   return 3;
 }
 
-size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out, size_t maxLen) const
+size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
 {
-  if (!out || maxLen < 7)
+  if (!out)
     return 0;
   out[0] = 0x06;
   out[1] = GoProProtocol::Command::LOAD_PRESET;
@@ -240,13 +240,11 @@ size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out, size_t maxLen) c
 }
 
 size_t Camera::buildSetSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
-                               uint8_t *out, size_t maxLen) const
+                               uint8_t *out) const
 {
   if (!out || !value || valueLen == 0 || valueLen > 16)
     return 0;
   const uint8_t body = 2 + valueLen;
-  if (maxLen < static_cast<size_t>(body + 1))
-    return 0;
   out[0] = body;
   out[1] = settingId;
   out[2] = valueLen;
