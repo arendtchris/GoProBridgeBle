@@ -373,9 +373,7 @@ void Camera::onSettingResponse(uint8_t *data, size_t length)
   lastSettingId_ = data[0];
   lastSettingStatus_ = data[1];
   settingResponseReceived_ = true;
-  SerialDebug.printf("→ Setting response: ID=0x%02X Status=0x%02X (%s)\n",
-                     lastSettingId_, lastSettingStatus_,
-                     lastSettingStatus_ == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
+  SerialDebug.printf("→ Setting response: ID=0x%02X Status=0x%02X (%s)\n", lastSettingId_, lastSettingStatus_, lastSettingStatus_ == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
 }
 
 void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
