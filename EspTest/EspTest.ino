@@ -6,6 +6,10 @@
 #include "../src/msp.cpp"
 #include "MspSequentialQueryTest.h"
 
+// Select exactly one static test case for a test run.
+// Change this line to MspTestCase::Kiss when testing a KISS FC.
+constexpr MspTestCase TEST_CASE = MspTestCase::Betaflight;
+
 HardwareSerial mspSerial(1);
 MSP msp;
 
@@ -48,12 +52,13 @@ void setup()
   Serial.println("================================");
   Serial.printf("MSP UART: RX=%d TX=%d baud=%u\n",
                 MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+  Serial.printf("Test case: %s\n", TEST_CASE == MspTestCase::Betaflight ? "Betaflight" : "KISS");
 
   msp.begin(mspSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
   msp.setRcChannel(MSP_RC_SHUTTER_CH);
   msp.onFrame(onMspFrame);
 
-  mspSequentialTestStart(msp);
+  mspSequentialTestStart(msp, TEST_CASE);
 }
 
 void loop()
