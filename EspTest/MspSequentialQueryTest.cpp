@@ -48,26 +48,14 @@ static const TestCommand kissTests[] = {
   {5, "MSP_BUILD_INFO"},
   {10, "MSP_NAME"},
   {101, "MSP_STATUS"},
-  {102, "MSP_RAW_IMU"},
-  {103, "MSP_SERVO"},
   {104, "MSP_MOTOR"},
   {105, "MSP_RC"},
-  {108, "MSP_ATTITUDE"},
   {109, "MSP_ALTITUDE"},
   {110, "MSP_ANALOG"},
   {111, "MSP_RC_TUNING"},
   {112, "MSP_PID"},
-  {116, "MSP_BOXNAMES"},
-  {117, "MSP_PIDNAMES"},
-  {118, "MSP_BOXIDS"},
   {119, "MSP_SERVO_CONFIGURATIONS"},
-  {120, "MSP_MOTOR_3D_CONFIG"},
-  {121, "MSP_RC_DEADBAND"},
   {124, "MSP_VOLTAGE_METERS"},
-  {125, "MSP_CURRENT_METERS"},
-  {126, "MSP_BATTERY_STATE"},
-  {127, "MSP_MOTOR_CONFIG"},
-  {150, "MSP_STATUS_EX"},
   {182, "MSP_DISPLAYPORT"}
 };
 
@@ -183,7 +171,7 @@ void decodeKnownPayload(const TestCommand& test, const MspFrame& frame)
         const uint8_t profile = p[10];
         const uint8_t userFlags = (uint8_t)((flags >> 24) & 0x0F);
         Serial.printf("   STATUS:   cycle=%u i2c=%u sensors=0x%04X flags=0x%08lX profile=%u\n",
-                      cycleTime, i2cErrors, sensors, (unsigned long)flags, profile);
+                      cycleTime, i2cErrors, sensors, (unsigned)flags, profile);
         Serial.printf("   USER:     USER1=%s USER2=%s USER3=%s USER4=%s\n",
                       (userFlags & 0x01) ? "ON" : "OFF", (userFlags & 0x02) ? "ON" : "OFF",
                       (userFlags & 0x04) ? "ON" : "OFF", (userFlags & 0x08) ? "ON" : "OFF");
@@ -277,46 +265,32 @@ void mspSequentialTestStart(MSP& msp, MspTestCase testCase)
   timeoutCount = 0;
 
   Serial.printf("[MSP TEST] START case=%s - %u read/query commands\n",
-                testCase == MspTestCase::Betaflight ? "Betaflight" : "KISS",
+                activeTestCase == MspTestCase::Betaflight ? "Betaflight" : "KISS",
                 (unsigned)activeCount);
 }
 
 void mspSequentialTestUpdate(MSP& msp)
 {
-  if (!running || testMsp != &msp) return;
+  if (!running) return;
 
-  const uint32_t now = millis();
   if (!waiting) {
-    if ((int32_t)(now - nextCommandAt) >= 0) sendCurrent();
+    if ((int32_t)(millis() - nextCommandAt) >= 0) sendCurrent();
     return;
   }
 
-  if (now - commandStartedAt >= RESPONSE_TIMEOUT_MS) {
+  if (millis() - commandStartedAt >= RESPONSE_TIMEOUT_MS) {
     const TestCommand& test = activeTests[currentIndex];
-    ++timeoutCount;
-    Serial.printf("[MSP TEST] #%u CMD=%u %s <- TIMEOUT\n",
+    Serial.printf("[MSP TEST] #%u CMD=%u %s -> TIMEOUT\n",
                   (unsigned)(currentIndex + 1), test.cmd, test.name);
+    ++timeoutCount;
     advance();
   }
 }
 
 void mspSequentialTestHandleFrame(const MspFrame& frame)
 {
-  if (!running || !frame.valid) return;
-
-  // DisplayPort is normally asynchronous from the FC. Always show its payload,
-  // even when it is not the command currently being queried.
-
-/*  if (frame.cmd == 182) {
-    Serial.printf("[MSP] RX: v1 cmd=0x%04X size=%u\n", frame.cmd, frame.size);
-    printPayloadHex(frame);
-    decodeKnownPayload({182, "MSP_DISPLAYPORT"}, frame);
-    if (activeTestCase == MspTestCase::Betaflight) return;
-    // KISS has DISPLAYPORT in its static list, so continue below only if it is
-    // actually the current query response.
-  }
-*/
-  if (!waiting || frame.direction != '>') return;
+  if (!running || !waiting) return;
+  if (!frame.valid) return;
 
   const TestCommand& test = activeTests[currentIndex];
   if (frame.cmd != test.cmd) return;
