@@ -69,6 +69,8 @@ public:
   std::string getLastPeerName() const { return lastPeerName_; }
 
 private:
+  static constexpr size_t CMD_BUFFER_SIZE = 32;
+
   void loadNameStore();
   void saveNameStore();
   bool waitForFlag(volatile bool& flag, uint32_t timeoutMs);
@@ -82,6 +84,7 @@ private:
 
   Camera cam_;
   MsgAssembler msgAssembler_;
+  uint8_t cmdBuf_[CMD_BUFFER_SIZE] = {};
 
   NimBLEAdvertisedDevice* device_ = nullptr;
   NimBLEClient*           client_ = nullptr;
