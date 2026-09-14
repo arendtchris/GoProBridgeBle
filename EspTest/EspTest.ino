@@ -4,16 +4,21 @@
 // Reuse only the project's MSP implementation; no GoPro/BLE/WiFi code.
 #include "../src/msp.h"
 #include "../src/msp.cpp"
+#include "MspSequentialQueryTest.h"
+#include "MspSequentialQueryTest.cpp"
 
 HardwareSerial mspSerial(1);
 MSP msp;
 
-static uint32_t lastStatusRequest = 0;
-static uint32_t lastRcRequest = 0;
-
-static void onMspFrame(const MspFrame &frame) {
+static void onMspFrame(const MspFrame &frame)
+{
   if (!frame.valid) {
     Serial.printf("[MSP] invalid frame: cmd=0x%04X size=%u\n", frame.cmd, frame.size);
+    return;
+  }
+
+  if (mspSequentialTestIsRunning()) {
+    mspSequentialTestHandleFrame(frame);
     return;
   }
 
@@ -33,13 +38,14 @@ static void onMspFrame(const MspFrame &frame) {
   Serial.printf("[MSP] RX: %s cmd=0x%04X size=%u\n", frame.isV2 ? "v2" : "v1", frame.cmd, frame.size);
 }
 
-void setup() {
+void setup()
+{
   Serial.begin(115200);
   delay(500);
 
   Serial.println();
   Serial.println("================================");
-  Serial.println(" EspTest - MSP only");
+  Serial.println(" EspTest - sequential MSP query");
   Serial.println("================================");
   Serial.printf("MSP UART: RX=%d TX=%d baud=%u\n",
                 MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
@@ -48,24 +54,12 @@ void setup() {
   msp.setRcChannel(MSP_RC_SHUTTER_CH);
   msp.onFrame(onMspFrame);
 
-  Serial.println("MSP test started.");
-  Serial.println("Polling MSP_STATUS and MSP_RC...");
+  mspSequentialTestStart(msp);
 }
 
-void loop() {
+void loop()
+{
   msp.update();
-
-  const uint32_t now = millis();
-
-  if (now - lastStatusRequest >= +100) {
-    lastStatusRequest = now;
-    //msp.sendV1(MSP::CMD_STATUS);
-  }
-
-  if (now - lastRcRequest >= MSP_RC_POLL_MS) {
-    lastRcRequest = now;
-   // msp.sendV1(MSP::CMD_RC);
-  }
-
+  mspSequentialTestUpdate(msp);
   delay(1);
 }
