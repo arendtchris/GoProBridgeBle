@@ -96,18 +96,18 @@ public:
   uint8_t  lastSettingStatus() const       { return lastSettingStatus_; }
   void     clearSettingResponse()          { settingResponseReceived_ = false; }
 
-  size_t buildShutter(bool on, uint8_t* out, size_t maxLen) const;
-  size_t buildQueryStatus(uint8_t* out, size_t maxLen) const;
-  size_t buildRegisterStatusUpdates(uint8_t* out, size_t maxLen) const;
-  size_t buildQuerySettings(uint8_t* out, size_t maxLen) const;
-  size_t buildRegisterSettingUpdates(uint8_t* out, size_t maxLen) const;
-  size_t buildQueryHardwareInfo(uint8_t* out, size_t maxLen) const;
-  size_t buildQueryAvailablePresets(uint8_t* out, size_t maxLen) const;
-  size_t buildQuerySingleStatus(uint8_t queryId, uint8_t* out, size_t maxLen) const;
-  size_t buildQuerySingleSetting(uint8_t queryId, uint8_t* out, size_t maxLen) const;
-  size_t buildLoadPreset(uint32_t presetId, uint8_t* out, size_t maxLen) const;
+  size_t buildShutter(bool on, uint8_t* out) const;
+  size_t buildQueryStatus(uint8_t* out) const;
+  size_t buildRegisterStatusUpdates(uint8_t* out) const;
+  size_t buildQuerySettings(uint8_t* out) const;
+  size_t buildRegisterSettingUpdates(uint8_t* out) const;
+  size_t buildQueryHardwareInfo(uint8_t* out) const;
+  size_t buildQueryAvailablePresets(uint8_t* out) const;
+  size_t buildQuerySingleStatus(uint8_t queryId, uint8_t* out) const;
+  size_t buildQuerySingleSetting(uint8_t queryId, uint8_t* out) const;
+  size_t buildLoadPreset(uint32_t presetId, uint8_t* out) const;
   size_t buildSetSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
-                         uint8_t* out, size_t maxLen) const;
+                         uint8_t* out) const;
 
   void onQueryResponse(uint8_t* data, size_t length);
   void onCommandResponse(uint8_t* data, size_t length);
