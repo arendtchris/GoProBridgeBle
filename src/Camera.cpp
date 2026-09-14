@@ -304,14 +304,11 @@ void Camera::applyPresetIds(const PresetIdParser &parser)
     addPreset(preset);
   }
 
-  if (debugEnabled_)
-  {
+
     SerialDebug.printf("=== Available Preset IDs: %u ===\n", presetCount_);
     for (uint8_t i = 0; i < presetCount_; ++i)
-      SerialDebug.printf("  [%u] id=%lu%s\n", i,
-                         static_cast<unsigned long>(getPresetId(i)),
-                         getPresetId(i) == currentPresetId_ ? " ACTIVE" : "");
-  }
+      SerialDebug.printf("  [%u] id=%lu%s\n", i, static_cast<unsigned long>(getPresetId(i)), getPresetId(i) == currentPresetId_ ? " ACTIVE" : "");
+  
 }
 
 // ---- Response parsers ----

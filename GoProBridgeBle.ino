@@ -110,11 +110,8 @@ void startBridge() {
   if (!webLockedOff) web.begin();
   else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
   bridge.begin();
-  bridge.setDebug(appDebug);
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
   msp.setRcChannel(settings.getRcShutterChannel());
-  msp.setDebug(appDebug);
-  msp.setRawDump(appDebug);
   msp.onFrame(onMspFrame);
   delay(50);
   msp.sendV1(1);

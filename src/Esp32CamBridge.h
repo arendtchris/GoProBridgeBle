@@ -24,8 +24,6 @@ public:
   ~Esp32CamBridge();
 
   bool begin();
-  void setDebug(bool on);
-  bool isDebug() const { return debugEnabled_; }
 
   bool scan(uint32_t timeoutMs = 5000);
   bool connect();
@@ -95,7 +93,6 @@ private:
   volatile bool encrypted_ = false;
   volatile bool bonded_ = false;
   bool wantConnected_ = false;
-  bool debugEnabled_ = false;
   bool presetsQueried_ = false;
 
   uint32_t lastReconnectAttempt_ = 0;

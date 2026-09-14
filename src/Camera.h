@@ -50,9 +50,6 @@ public:
 
   Camera() = default;
 
-  void setDebug(bool on) { debugEnabled_ = on; }
-  bool isDebug() const { return debugEnabled_; }
-
   uint8_t  getBatteryPercent() const          { return batteryPercent_; }
   uint8_t  getBatteryBars() const             { return batteryBars_; }
   bool     isEncoding() const                 { return encodingActive_; }
@@ -119,8 +116,6 @@ private:
 
   void applyPresetIds(const PresetIdParser& parser);
   void addPreset(const PresetInfo& preset);
-
-  bool debugEnabled_ = false;
 
   uint8_t  batteryPercent_ = 0;
   uint8_t  batteryBars_ = 0;

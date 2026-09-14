@@ -119,12 +119,6 @@ bool Esp32CamBridge::begin()
   return true;
 }
 
-void Esp32CamBridge::setDebug(bool on)
-{
-  debugEnabled_ = on;
-  cam_.setDebug(on);
-}
-
 // ---- Helpers ----
 std::string Esp32CamBridge::uuidToStr(const NimBLEUUID &uuid)
 {
@@ -631,15 +625,10 @@ bool Esp32CamBridge::queryAvailablePresets()
   if (!n)
     return false;
 
-  if (debugEnabled_)
-  {
-    Serial.print("[Preset] TX: ");
-    for (size_t i = 0; i < n; ++i)
-    {
-      Serial.printf("%02X%s", cmdBuf_[i], i + 1 < n ? " " : "");
-    }
-    Serial.println();
-  }
+  
+    SerialDebug.printf("[Preset] TX: ");
+    SerialDebug.printHex(cmdBuf_,n);
+    
 
   return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
