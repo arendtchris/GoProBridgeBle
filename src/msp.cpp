@@ -1,9 +1,5 @@
 #include "msp.h"
 
-// ============================================================================
-// MspParser
-// ============================================================================
-
 MspParser::MspParser() { reset(); }
 
 void MspParser::reset() {
@@ -25,59 +21,42 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
     case IDLE:
       if (b == '$') state = HEADER_START;
       break;
-
     case HEADER_START:
-      if (b == 'M') {
-        frame.isV2 = false;
-        state = HEADER_M;
-      } else if (b == 'X') {
-        frame.isV2 = true;
-        state = HEADER_M;
-      } else {
-        state = IDLE;
-      }
+      if (b == 'M') { frame.isV2 = false; state = HEADER_M; }
+      else if (b == 'X') { frame.isV2 = true; state = HEADER_M; }
+      else state = IDLE;
       break;
-
     case HEADER_M:
-      if (b == '<' || b == '>') {
-        frame.direction = b;
-        state = HEADER_DIR;
-      } else {
-        state = IDLE;
-      }
+      if (b == '<' || b == '>') { frame.direction = b; state = HEADER_DIR; }
+      else state = IDLE;
       break;
-
     case HEADER_DIR:
       if (!frame.isV2) {
         frame.size = b;
         checksum = b;
         state = HEADER_SIZE;
       } else {
-        checksum = crc8_dvb_s2(0, b); // flags
+        checksum = crc8_dvb_s2(0, b);
         state = HEADER_CMD;
       }
       break;
-
     case HEADER_SIZE:
       frame.cmd = b;
       checksum ^= b;
       idx = 0;
       state = (frame.size > 0) ? PAYLOAD : CHECKSUM;
       break;
-
     case HEADER_CMD:
       frame.cmd = b;
       checksum = crc8_dvb_s2(checksum, b);
       state = HEADER_CMD_H;
       break;
-
     case HEADER_CMD_H:
       frame.cmd |= (uint16_t)b << 8;
       checksum = crc8_dvb_s2(checksum, b);
       idx = 0;
       state = HEADER_SIZE_H;
       break;
-
     case HEADER_SIZE_H:
       if (idx == 0) {
         frame.size = b;
@@ -90,20 +69,15 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
         state = (frame.size > 0) ? PAYLOAD : CHECKSUM;
       }
       break;
-
     case PAYLOAD:
-      // MspFrame has a fixed 256-byte payload. Oversized frames are consumed
-      // until checksum, but bytes beyond the buffer are not stored.
       if (idx < frame.size) {
         if (idx < sizeof(frame.payload))
           frame.payload[idx] = b;
         idx++;
         checksum = frame.isV2 ? crc8_dvb_s2(checksum, b) : (uint8_t)(checksum ^ b);
       }
-      if (idx >= frame.size)
-        state = CHECKSUM;
+      if (idx >= frame.size) state = CHECKSUM;
       break;
-
     case CHECKSUM:
       frame.checksum = b;
       frame.valid = (b == checksum);
@@ -114,10 +88,6 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
   return false;
 }
 
-// ============================================================================
-// MSP
-// ============================================================================
-
 MSP::MSP(bool debug)
   : port(nullptr), debugEnabled(debug), frameCb(nullptr) {}
 
@@ -127,8 +97,11 @@ void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t bau
   parser.reset();
   rcChannelCount_ = 0;
   rcValuesValid_ = false;
-  for (auto& range : userModeRanges_)
-    range = {};
+  for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
+    userModeRanges_[i] = {};
+    userModeRangeValid_[i] = false;
+    userModeRangeOverride_[i] = false;
+  }
   Serial.printf("[MSP] UART started – RX=%d TX=%d %lu baud\n", rxPin, txPin, baud);
 }
 
@@ -138,10 +111,8 @@ void MSP::update() {
   while (port->available()) {
     uint8_t b = port->read();
 
-    if (rawDumpEnabled)
-      debugRaw(b);
-    if (forwardRaw)
-      Serial.write(b);
+    if (rawDumpEnabled) debugRaw(b);
+    if (forwardRaw) Serial.write(b);
 
     if (parser.feed(b, last)) {
       if (last.valid) {
@@ -151,10 +122,8 @@ void MSP::update() {
           parseModeRanges(last);
       }
 
-      if (debugEnabled)
-        printFrame(last);
-      if (frameCb)
-        frameCb(last);
+      if (debugEnabled) printFrame(last);
+      if (frameCb) frameCb(last);
     }
   }
 }
@@ -163,9 +132,7 @@ void MSP::debugRaw(uint8_t b) {
   static char line[80];
   static uint8_t pos = 0;
 
-  if (pos == 0)
-    strcpy(line, "<< ");
-
+  if (pos == 0) strcpy(line, "<< ");
   sprintf(line + 3 + pos * 3, "%02X ", b);
   pos++;
 
@@ -196,18 +163,16 @@ void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   if (!port) return;
 
   uint8_t checksum = 0;
-
   port->write('$');
   port->write('X');
   port->write('<');
-  port->write(0); // flags
+  port->write(0);
   checksum = crc8(0, 0);
 
   port->write(cmd & 0xFF);
   checksum = crc8(checksum, cmd & 0xFF);
   port->write(cmd >> 8);
   checksum = crc8(checksum, cmd >> 8);
-
   port->write(size & 0xFF);
   checksum = crc8(checksum, size & 0xFF);
   port->write(size >> 8);
@@ -226,7 +191,6 @@ void MSP::sendCustomOsd(uint8_t index, const char* text) {
   uint8_t payload[18];
   uint8_t len = strlen(text);
   if (len > 16) len = 16;
-
   payload[0] = MSP2TEXT_CUSTOM_MSG_0 + index;
   payload[1] = len;
   memcpy(&payload[2], text, len);
@@ -234,10 +198,8 @@ void MSP::sendCustomOsd(uint8_t index, const char* text) {
 }
 
 void MSP::sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]) {
-  for (uint8_t i = 0; i < CUSTOM_MSG_MAX_NUM; i++) {
-    if (texts[i] && texts[i][0])
-      sendCustomOsd(i, texts[i]);
-  }
+  for (uint8_t i = 0; i < CUSTOM_MSG_MAX_NUM; i++)
+    if (texts[i] && texts[i][0]) sendCustomOsd(i, texts[i]);
 }
 
 void MSP::printFrame(const MspFrame& f) {
@@ -275,9 +237,8 @@ void MSP::printFrame(const MspFrame& f) {
       }
     }
 
-    // Show the USER mode state from the cached mode map.
     for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
-      if (userModeRanges_[i].valid) {
+      if (userModeRangeValid_[i]) {
         Serial.printf("     USER%u: AUX%u %s\n",
                       i + 1,
                       userModeRanges_[i].auxChannel + 1,
@@ -287,8 +248,8 @@ void MSP::printFrame(const MspFrame& f) {
   }
   else if (f.cmd == CMD_MODE_RANGES && f.valid) {
     for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
-      const ModeRange& r = userModeRanges_[i];
-      if (r.valid) {
+      if (userModeRangeValid_[i]) {
+        const ModeRange& r = userModeRanges_[i];
         Serial.printf("  → USER%u: AUX%u  step=%u..%u\n",
                       i + 1, r.auxChannel + 1, r.startStep, r.endStep);
       }
@@ -301,10 +262,7 @@ void MSP::printFrame(const MspFrame& f) {
       case MSP_DP_RELEASE: Serial.println("  → DP: RELEASE"); break;
       case MSP_DP_CLEAR_SCREEN: Serial.println("  → DP: CLEAR_SCREEN"); break;
       case MSP_DP_WRITE_STRING: {
-        if (f.size < 5) {
-          Serial.println("  → DP: WRITE_STRING (truncated)");
-          break;
-        }
+        if (f.size < 5) { Serial.println("  → DP: WRITE_STRING (truncated)"); break; }
         uint8_t row = f.payload[1];
         uint8_t col = f.payload[2];
         uint8_t attr = f.payload[3];
@@ -329,9 +287,7 @@ void MSP::printFrame(const MspFrame& f) {
                         f.payload[1], f.payload[2], f.payload[3]);
         else Serial.println("  → DP: SYS");
         break;
-      default:
-        Serial.printf("  → DP: UNKNOWN subcmd=%u\n", subcmd);
-        break;
+      default: Serial.printf("  → DP: UNKNOWN subcmd=%u\n", subcmd); break;
     }
   }
   else if (f.size > 0) {
@@ -348,10 +304,6 @@ uint8_t MSP::crc8(uint8_t crc, uint8_t a) {
     crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0xD5) : (uint8_t)(crc << 1);
   return crc;
 }
-
-// ============================================================================
-// STATUS / RC / USER MODE helpers
-// ============================================================================
 
 bool MSP::isStatusFrame(const MspFrame& f) const {
   return f.valid && f.cmd == CMD_STATUS && f.size >= 7;
@@ -374,16 +326,15 @@ bool MSP::isRcFrame(const MspFrame& f) const {
   return f.valid && f.cmd == CMD_RC && f.size >= 2;
 }
 
-void MSP::setRcChannel(uint8_t channel) {
-  rcChannelIndex_ = (channel > 15) ? MSP_RC_SHUTTER_CH : channel;
-}
-
 bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
   if (!isRcFrame(f)) return false;
-  const uint8_t channels = f.size / 2;
-  if (rcChannelIndex_ >= channels) return false;
+  if (!userModeRangeValid_[0]) return false;
 
-  const uint16_t off = (uint16_t)rcChannelIndex_ * 2;
+  const uint8_t rcIndex = 4 + userModeRanges_[0].auxChannel;
+  const uint8_t channels = f.size / 2;
+  if (rcIndex >= channels || rcIndex >= MAX_RC_CHANNELS) return false;
+
+  const uint16_t off = (uint16_t)rcIndex * 2;
   value = (uint16_t)f.payload[off] | ((uint16_t)f.payload[off + 1] << 8);
   return true;
 }
@@ -392,16 +343,22 @@ void MSP::requestModeRanges() {
   sendV1((uint8_t)CMD_MODE_RANGES);
 }
 
+void MSP::setUser1ModeRange(const ModeRange& range) {
+  if (range.auxChannel >= (MAX_RC_CHANNELS - 4))
+    return;
+  if (range.startStep > 48 || range.endStep > 48 || range.startStep > range.endStep)
+    return;
+
+  userModeRanges_[0] = range;
+  userModeRangeValid_[0] = true;
+  userModeRangeOverride_[0] = true;
+}
+
 void MSP::parseModeRanges(const MspFrame& f) {
   if (!f.valid || f.cmd != CMD_MODE_RANGES || f.size < 4)
     return;
 
-  // MSP_MODE_RANGES is an array of 4-byte entries:
-  // [modeId][auxChannelIndex][startStep][endStep]
   const uint16_t count = f.size / 4;
-
-  for (auto& range : userModeRanges_)
-    range.valid = false;
 
   for (uint16_t i = 0; i < count; i++) {
     const uint16_t off = i * 4;
@@ -413,20 +370,23 @@ void MSP::parseModeRanges(const MspFrame& f) {
     else if (modeId == MODE_USER3) userIndex = 2;
     else if (modeId == MODE_USER4) userIndex = 3;
 
-    if (userIndex == 0xFF)
+    if (userIndex == 0xFF || userModeRangeOverride_[userIndex])
       continue;
 
     ModeRange& range = userModeRanges_[userIndex];
     range.auxChannel = f.payload[off + 1];
     range.startStep = f.payload[off + 2];
     range.endStep = f.payload[off + 3];
-    range.valid = (range.startStep <= range.endStep);
+    userModeRangeValid_[userIndex] =
+        range.auxChannel < (MAX_RC_CHANNELS - 4) &&
+        range.startStep <= range.endStep &&
+        range.endStep <= 48;
   }
 }
 
 const MSP::ModeRange& MSP::userModeRange(uint8_t userIndex) const {
   static const ModeRange invalidRange = {};
-  if (userIndex >= USER_MODE_COUNT)
+  if (userIndex >= USER_MODE_COUNT || !userModeRangeValid_[userIndex])
     return invalidRange;
   return userModeRanges_[userIndex];
 }
@@ -435,8 +395,7 @@ void MSP::cacheRc(const MspFrame& f) {
   if (!isRcFrame(f)) return;
 
   uint8_t count = f.size / 2;
-  if (count > MAX_RC_CHANNELS)
-    count = MAX_RC_CHANNELS;
+  if (count > MAX_RC_CHANNELS) count = MAX_RC_CHANNELS;
 
   for (uint8_t i = 0; i < count; i++) {
     const uint16_t off = (uint16_t)i * 2;
@@ -452,8 +411,6 @@ bool MSP::auxChannel(uint8_t auxIndex, uint16_t& value) const {
   if (!rcValuesValid_ || auxIndex >= (MAX_RC_CHANNELS - 4))
     return false;
 
-  // MSP_MODE_RANGES uses AUX0 as the first AUX channel.
-  // MSP_RC contains Roll/Pitch/Yaw/Throttle first, therefore AUX0 = RC[4].
   const uint8_t rcIndex = 4 + auxIndex;
   if (rcIndex >= rcChannelCount_)
     return false;
@@ -463,19 +420,14 @@ bool MSP::auxChannel(uint8_t auxIndex, uint16_t& value) const {
 }
 
 bool MSP::isUserModeActive(uint8_t userIndex) const {
-  if (userIndex >= USER_MODE_COUNT)
+  if (userIndex >= USER_MODE_COUNT || !userModeRangeValid_[userIndex] || !rcValuesValid_)
     return false;
 
   const ModeRange& range = userModeRanges_[userIndex];
-  if (!range.valid || !rcValuesValid_)
-    return false;
-
   uint16_t rcValue = 0;
   if (!auxChannel(range.auxChannel, rcValue))
     return false;
 
-  // Betaflight MSP mode ranges use 0..48 steps for the 900..2100 RC range.
-  // Convert the current PWM value to the same 0..48 step domain.
   if (rcValue <= 900)
     return range.startStep == 0;
   if (rcValue >= 2100)
@@ -485,10 +437,6 @@ bool MSP::isUserModeActive(uint8_t userIndex) const {
   return step >= range.startStep && step <= range.endStep;
 }
 
-// ---------------------------------------------------------------------------
-// GoPro Settings Bridge → FC
-// ---------------------------------------------------------------------------
-
 void MSP::sendSetResult(uint8_t settingId, uint8_t status,
                         const uint8_t* value, uint8_t valueLen) {
   uint8_t pl[20];
@@ -496,8 +444,7 @@ void MSP::sendSetResult(uint8_t settingId, uint8_t status,
   pl[0] = settingId;
   pl[1] = status;
   pl[2] = valueLen;
-  if (value && valueLen)
-    memcpy(&pl[3], value, valueLen);
+  if (value && valueLen) memcpy(&pl[3], value, valueLen);
   sendV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
 }
 
