@@ -85,7 +85,17 @@ void startBridge() {
 //  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
 
-  msp.setRcChannel(settings.getRcShutterChannel());
+  // Betaflight is the default source for USER1..USER4 mappings.
+  // A terminal override stored in NVS takes precedence over BF.
+  for (uint8_t i = 0; i < MSP::USER_MODE_COUNT; i++) {
+    uint8_t aux = 0, start = 0, end = 0;
+    if (settings.getUserModeOverride(i, aux, start, end)) {
+      msp.setUserModeRange(i, {aux, start, end});
+      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n",
+                    i + 1, aux + 1, start, end);
+    }
+  }
+
   msp.onFrame(onMspFrame);
   delay(50);
   msp.sendV1(1);
@@ -103,6 +113,7 @@ void startBridge() {
   bridge.querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
 
   Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n", settings.getRcShutterChannel(), MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
+  msp.printUserModeRanges();
   Serial.println("\nSerial + Web: same commands (help)");
   Serial.println("Web terminal: same commands as serial");
   Serial.print("Web URL: http://");
