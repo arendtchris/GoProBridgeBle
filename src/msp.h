@@ -43,12 +43,10 @@ private:
     HEADER_SIZE, HEADER_SIZE_H, HEADER_CMD, HEADER_CMD_H,
     PAYLOAD, CHECKSUM
   };
-
   State state;
   uint16_t idx;
   MspFrame frame;
   uint8_t checksum;
-
   static uint8_t crc8_dvb_s2(uint8_t crc, uint8_t a);
 };
 
@@ -82,7 +80,7 @@ public:
   static constexpr uint8_t MAX_RC_CHANNELS = 16;
 
   struct ModeRange {
-    uint8_t auxChannel = 0;  // 0 = AUX1, 1 = AUX2, ...
+    uint8_t auxChannel = 0;
     uint8_t startStep  = 0;
     uint8_t endStep    = 0;
   };
@@ -92,20 +90,13 @@ public:
   bool isRcFrame(const MspFrame& f) const;
 
   void requestModeRanges();
-
-  /** userIndex: 0=USER1, 1=USER2, 2=USER3, 3=USER4. */
   const ModeRange& userModeRange(uint8_t userIndex) const;
 
-  /** True if this USER mapping came from a terminal override. */
   bool isUserModeRangeOverride(uint8_t userIndex) const {
     return userIndex < USER_MODE_COUNT && userModeRangeValid_[userIndex]
         && userModeRangeOverride_[userIndex];
   }
 
-  /**
-   * Print current USER1..USER4 mapping.
-   * Shows AUX channel, range in microseconds, current AUX value and source.
-   */
   void printUserModeRanges() const {
     Serial.println("--- USER mode range mapping ---");
     for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
@@ -113,52 +104,33 @@ public:
         Serial.printf("USER%u: not available\n", i + 1);
         continue;
       }
-
       const ModeRange& r = userModeRanges_[i];
       uint16_t current = 0;
       const bool haveCurrent = auxChannel(r.auxChannel, current);
       const uint16_t startUs = 900U + (uint16_t)r.startStep * 25U;
       const uint16_t endUs = 900U + (uint16_t)r.endStep * 25U;
       const char* source = userModeRangeOverride_[i] ? "TERMINAL" : "BETAFIGHT";
-
       Serial.printf("USER%u: AUX%u  %u..%u us  step=%u..%u  current=%s%u  source=%s  %s\n",
-                    i + 1,
-                    r.auxChannel + 1,
-                    startUs,
-                    endUs,
-                    r.startStep,
-                    r.endStep,
-                    haveCurrent ? "" : "--",
-                    haveCurrent ? current : 0,
-                    source,
+                    i + 1, r.auxChannel + 1, startUs, endUs,
+                    r.startStep, r.endStep, haveCurrent ? "" : "--",
+                    haveCurrent ? current : 0, source,
                     isUserModeActive(i) ? "ON" : "OFF");
     }
   }
 
-  /** Override any USER mode with a complete mode range. */
   void setUserModeRange(uint8_t userIndex, const ModeRange& range);
-
-  /** Override USER1 with a complete mode range. */
   void setUser1ModeRange(const ModeRange& range);
 
-  /**
-   * Legacy RC-shutter configuration. Internally this now configures USER1
-   * on the selected AUX channel using the default HIGH range (32..48).
-   * channel is the existing 0-based MSP_RC channel index.
-   */
+  // Legacy RC shutter selection. This is intentionally an explicit local
+  // override, not a replacement for Betaflight's MSP_MODE_RANGES mapping.
   void setRcChannel(uint8_t channel) {
     if (channel < 4 || channel >= MAX_RC_CHANNELS)
       return;
     setUser1ModeRange({(uint8_t)(channel - 4), 32, 48});
   }
 
-  /** True when cached RC data is inside the selected USER mode range. */
   bool isUserModeActive(uint8_t userIndex) const;
-
-  /** Last cached RC value for an AUX channel (0-based AUX index). */
   bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
-
-  /** Value of the USER1 AUX channel in a received RC frame. */
   bool rcChannel(const MspFrame& f, uint16_t& value) const;
 
   const MspFrame& lastFrame() const { return last; }
@@ -170,17 +142,14 @@ private:
   HardwareSerial* port = nullptr;
   MspParser parser;
   MspFrame last;
-
   bool debugEnabled = false;
   bool rawDumpEnabled = false;
   bool forwardRaw = false;
-
   FrameCallback frameCb = nullptr;
 
   ModeRange userModeRanges_[USER_MODE_COUNT] = {};
   bool userModeRangeValid_[USER_MODE_COUNT] = {};
   bool userModeRangeOverride_[USER_MODE_COUNT] = {};
-
   uint16_t rcValues_[MAX_RC_CHANNELS] = {};
   uint8_t rcChannelCount_ = 0;
   bool rcValuesValid_ = false;
