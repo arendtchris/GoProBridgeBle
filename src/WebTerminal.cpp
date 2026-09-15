@@ -1,7 +1,3 @@
-/**
- * WebTerminal.cpp – SoftAP + AsyncWebServer + WebSocket + text commands
- */
-
 #include "WebTerminal.h"
 #include "config.h"
 #include "Esp32CamBridge.h"
@@ -321,16 +317,17 @@ void WebTerminal::handleUserCommand(const String &cmd)
     return;
   }
 
-  // Betaflight-style mode configuration:
-  //   aux <index> <modeId> <auxChannel> <rangeMin> <rangeMax>
-  // The first index is only the mode-activation slot and is not used here.
-  if (low.equals("aux"))
+  if (low.equals("aux") || low.equals("usermodes") || low.equals("user") || low.equals("mappings"))
   {
-    println("Usage: aux <index> <modeId> <auxChannel> <start> <end>");
-    println("Example: aux 0 40 0 1700 2100");
-    println("USER1..4 mode IDs: 40..43   AUX1..12: 0..11");
+    if (low.equals("aux")) {
+      println("Usage: aux <index> <modeId> <auxChannel> <start> <end>");
+      println("Example: aux 0 40 0 1700 2100");
+      println("USER1..4 mode IDs: 40..43   AUX1..12: 0..11");
+    }
+    msp_->printUserModeRanges();
     return;
   }
+
   if (low.startsWith("aux "))
   {
     char args[96];
@@ -359,9 +356,6 @@ void WebTerminal::handleUserCommand(const String &cmd)
     const int auxChannel = atoi(tokens[2]);
     const int rangeMin = atoi(tokens[3]);
     const int rangeMax = atoi(tokens[4]);
-
-    // The slot is intentionally parsed but not used. MSP only needs the
-    // USER mode definition; the slot has no meaning for our cached mapping.
     (void)slot;
 
     if (modeId < MSP::MODE_USER1 || modeId > MSP::MODE_USER4)
@@ -392,14 +386,11 @@ void WebTerminal::handleUserCommand(const String &cmd)
 
     const uint8_t userIndex = (uint8_t)(modeId - MSP::MODE_USER1);
     msp_->setUserModeRange(userIndex, range);
+    settings_->setUserModeOverride(userIndex, range.auxChannel, range.startStep, range.endStep);
 
-    printf("USER%u set: AUX%u %d..%d (step %u..%u)\n",
-           userIndex + 1,
-           auxChannel + 1,
-           rangeMin,
-           rangeMax,
-           range.startStep,
-           range.endStep);
+    printf("USER%u override saved: AUX%u %d..%d (step %u..%u) source=TERMINAL\n",
+           userIndex + 1, auxChannel + 1, rangeMin, rangeMax,
+           range.startStep, range.endStep);
     return;
   }
 
@@ -569,8 +560,9 @@ void WebTerminal::handleUserCommand(const String &cmd)
     println("  reconnect | 8    Reconnect");
     println("  channels | 9     Characteristics");
     println("  scan             Scan + connect");
-    println("  aux              Show AUX command syntax");
-    println("  aux <i> <mode> <aux> <start> <end>  Set USER mode");
+    println("  aux              Show USER mode mapping");
+    println("  aux <i> <mode> <aux> <start> <end>  Set + save USER override");
+    println("  usermodes        Show USER mode mapping");
     println("  status | 2       Status (battery/rec)");
     println("  hw | info | 10   Hardware info");
     println("  settings         Query Res/FPS");
@@ -594,6 +586,7 @@ void WebTerminal::print(const String &s)
   if (started)
     ws.textAll(s);
 }
+
 void WebTerminal::println(const String &s)
 {
   Serial.println(s);
@@ -604,6 +597,7 @@ void WebTerminal::println(const String &s)
     ws.textAll(line);
   }
 }
+
 void WebTerminal::printf(const char *fmt, ...)
 {
   char buf[256];
@@ -613,4 +607,5 @@ void WebTerminal::printf(const char *fmt, ...)
   va_end(args);
   print(String(buf));
 }
+
 IPAddress WebTerminal::localIP() const { return started ? WiFi.softAPIP() : IPAddress(); }
