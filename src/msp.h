@@ -102,8 +102,13 @@ public:
   /**
    * Legacy RC-shutter configuration. Internally this now configures USER1
    * on the selected AUX channel using the default HIGH range (32..48).
+   * channel is the existing 0-based MSP_RC channel index.
    */
-  void setRcChannel(uint8_t channel);
+  void setRcChannel(uint8_t channel) {
+    if (channel < 4 || channel >= MAX_RC_CHANNELS)
+      return;
+    setUser1ModeRange({(uint8_t)(channel - 4), 32, 48});
+  }
 
   /** True when cached RC data is inside the selected USER mode range. */
   bool isUserModeActive(uint8_t userIndex) const;
