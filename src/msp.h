@@ -96,14 +96,50 @@ public:
   /** userIndex: 0=USER1, 1=USER2, 2=USER3, 3=USER4. */
   const ModeRange& userModeRange(uint8_t userIndex) const;
 
+  /** True if this USER mapping came from a terminal override. */
+  bool isUserModeRangeOverride(uint8_t userIndex) const {
+    return userIndex < USER_MODE_COUNT && userModeRangeValid_[userIndex]
+        && userModeRangeOverride_[userIndex];
+  }
+
+  /**
+   * Print current USER1..USER4 mapping.
+   * Shows AUX channel, range in microseconds, current AUX value and source.
+   */
+  void printUserModeRanges() const {
+    Serial.println("--- USER mode range mapping ---");
+    for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
+      if (!userModeRangeValid_[i]) {
+        Serial.printf("USER%u: not available\n", i + 1);
+        continue;
+      }
+
+      const ModeRange& r = userModeRanges_[i];
+      uint16_t current = 0;
+      const bool haveCurrent = auxChannel(r.auxChannel, current);
+      const uint16_t startUs = 900U + (uint16_t)r.startStep * 25U;
+      const uint16_t endUs = 900U + (uint16_t)r.endStep * 25U;
+      const char* source = userModeRangeOverride_[i] ? "TERMINAL" : "BETAFIGHT";
+
+      Serial.printf("USER%u: AUX%u  %u..%u us  step=%u..%u  current=%s%u  source=%s  %s\n",
+                    i + 1,
+                    r.auxChannel + 1,
+                    startUs,
+                    endUs,
+                    r.startStep,
+                    r.endStep,
+                    haveCurrent ? "" : "--",
+                    haveCurrent ? current : 0,
+                    source,
+                    isUserModeActive(i) ? "ON" : "OFF");
+    }
+  }
+
   /** Override any USER mode with a complete mode range. */
   void setUserModeRange(uint8_t userIndex, const ModeRange& range);
 
   /** Override USER1 with a complete mode range. */
   void setUser1ModeRange(const ModeRange& range);
-
-  /** Print current USER1..USER4 mapping, including source and RC value. */
-  void printUserModeRanges() const;
 
   /**
    * Legacy RC-shutter configuration. Internally this now configures USER1
