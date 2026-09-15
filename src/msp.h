@@ -98,9 +98,25 @@ public:
   /** REPORT: Resolution (id 0x02) + FPS (id 0x03). */
   void sendSettingsReport(uint8_t resolution, uint8_t fps);
 
-  // ---- Frame-Auswertung (STATUS / RC) ----
-  static constexpr uint16_t CMD_STATUS = 101;  // MSP_STATUS
-  static constexpr uint16_t CMD_RC     = 105;  // MSP_RC
+  // ---- Frame-Auswertung (STATUS / RC / MODE RANGES) ----
+  static constexpr uint16_t CMD_STATUS     = 101;  // MSP_STATUS
+  static constexpr uint16_t CMD_RC         = 105;  // MSP_RC
+  static constexpr uint16_t CMD_MODE_RANGES = 34;  // MSP_MODE_RANGES
+
+  // Betaflight USER1..USER4 mode IDs.
+  static constexpr uint8_t MODE_USER1 = 0x28;
+  static constexpr uint8_t MODE_USER2 = 0x29;
+  static constexpr uint8_t MODE_USER3 = 0x2A;
+  static constexpr uint8_t MODE_USER4 = 0x2B;
+  static constexpr uint8_t USER_MODE_COUNT = 4;
+  static constexpr uint8_t MAX_RC_CHANNELS = 16;
+
+  struct ModeRange {
+    uint8_t auxChannel = 0;  // 0 = AUX1, 1 = AUX2, ...
+    uint8_t startStep  = 0;
+    uint8_t endStep    = 0;
+    bool    valid      = false;
+  };
 
   /** true wenn Frame MSP_STATUS mit genügend Payload ist. */
   bool isStatusFrame(const MspFrame& f) const;
@@ -113,6 +129,27 @@ public:
 
   /** true wenn Frame MSP_RC ist. */
   bool isRcFrame(const MspFrame& f) const;
+
+  /**
+   * Request the current Betaflight mode ranges (MSP_MODE_RANGES).
+   * The response is parsed automatically by update().
+   */
+  void requestModeRanges();
+
+  /**
+   * USER1..USER4 configuration as received from MSP_MODE_RANGES.
+   * userIndex: 0=USER1, 1=USER2, 2=USER3, 3=USER4.
+   */
+  const ModeRange& userModeRange(uint8_t userIndex) const;
+
+  /**
+   * True when the cached RC data currently puts the selected USER mode
+   * inside its configured AUX range.
+   */
+  bool isUserModeActive(uint8_t userIndex) const;
+
+  /** Last cached RC value for an AUX channel (0-based AUX index). */
+  bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
 
   /** RC-Kanal für Shutter (0-basiert), Default aus config / setRcChannel. */
   void setRcChannel(uint8_t channel);
@@ -142,7 +179,14 @@ private:
   FrameCallback frameCb = nullptr;
   uint8_t rcChannelIndex_ = MSP_RC_SHUTTER_CH;  // 0-basiert
 
+  ModeRange userModeRanges_[USER_MODE_COUNT] = {};
+  uint16_t rcValues_[MAX_RC_CHANNELS] = {};
+  uint8_t rcChannelCount_ = 0;
+  bool rcValuesValid_ = false;
+
   void debugRaw(uint8_t b);
   void printFrame(const MspFrame& f);
   static uint8_t crc8(uint8_t crc, uint8_t a);
+  void parseModeRanges(const MspFrame& f);
+  void cacheRc(const MspFrame& f);
 };
