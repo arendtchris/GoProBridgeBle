@@ -290,9 +290,7 @@ bool Esp32CamBridge::finishConnect()
   for (auto *c : chars)
   {
     if (c)
-    {
       characteristics_[uuidToStr(c->getUUID())] = c;
-    }
   }
 
   Serial.printf("FEA6: %u characteristics loaded\n", (unsigned)characteristics_.size());
@@ -338,7 +336,7 @@ bool Esp32CamBridge::finishConnect()
   wantConnected_ = true;
   presetsQueried_ = false;
   lastStatusQuery_ = millis();
-  lastKeepAlive_ = millis();
+  lastSession5KeepAlive_ = millis();
   AppLog::printf("Connect OK  name=\"%s\"  Addr=%s\n",
                  lastPeerName_.empty() ? "-" : lastPeerName_.c_str(),
                  lastPeerAddr_.c_str());
@@ -422,9 +420,7 @@ bool Esp32CamBridge::connectBondedTryAll()
   for (int i = 0; i < n; i++)
   {
     if (connectBonded(i))
-    {
       return true;
-    }
   }
   Serial.println("No bond connect succeeded");
   return false;
@@ -469,9 +465,7 @@ bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs)
   for (int i = 0; i < nBonds; i++)
   {
     if (connectBonded(i))
-    {
       return true;
-    }
   }
   if (scan(scanTimeoutMs) && connect())
     return true;
@@ -482,7 +476,7 @@ void Esp32CamBridge::disconnect()
 {
   wantConnected_ = false;
   presetsQueried_ = false;
-  lastKeepAlive_ = 0;
+  lastSession5KeepAlive_ = 0;
   characteristics_.clear();
   msgAssembler_.reset();
   connected_ = encrypted_ = bonded_ = false;
@@ -513,10 +507,10 @@ void Esp32CamBridge::update()
     return;
   }
 
-  if (connected_ && wantConnected_ && millis() - lastKeepAlive_ >= KEEP_ALIVE_INTERVAL_MS)
+  if (connected_ && wantConnected_ && millis() - lastSession5KeepAlive_ >= SESSION5_KEEP_ALIVE_INTERVAL_MS)
   {
-    lastKeepAlive_ = millis();
-    sendKeepAlive();
+    lastSession5KeepAlive_ = millis();
+    sendSession5KeepAlive();
   }
 }
 
@@ -562,13 +556,13 @@ bool Esp32CamBridge::sendCommand(const uint8_t *data, size_t len)
   return waitForCommandResponse(3000);
 }
 
-bool Esp32CamBridge::sendKeepAlive()
+bool Esp32CamBridge::sendSession5KeepAlive()
 {
-  // Open GoPro Keep Alive: write 0x5B 0x01 0x42 to FEA6 SETTINGS (0x74).
-  // The camera uses this as its BLE keep-alive heartbeat.
-  static const uint8_t keepAlive[] = {0x5B, 0x01, 0x42};
-  bool ok = writeChar(GoProBle::SETTINGS, keepAlive, sizeof(keepAlive), false);
-  Serial.printf("[BLE KEEP-ALIVE] %s\n", ok ? "sent" : "failed");
+  // HERO5 Session BLE keep-alive: Setting ID 0x5B / value 0x3D.
+  // buildSetSetting() produces: 03 5B 01 3D.
+  size_t n = cam_.buildSetSetting(0x5B, 0x3D, cmdBuf_);
+  bool ok = n && writeChar(GoProBle::SETTINGS, cmdBuf_, n, false);
+  Serial.printf("[HERO5 SESSION KEEP-ALIVE] %s\n", ok ? "sent" : "failed");
   return ok;
 }
 
@@ -643,10 +637,8 @@ bool Esp32CamBridge::queryAvailablePresets()
   if (!n)
     return false;
 
-  
-    SerialDebug.printf("[Preset] TX: ");
-    SerialDebug.printHex(cmdBuf_,n);
-    
+  SerialDebug.printf("[Preset] TX: ");
+  SerialDebug.printHex(cmdBuf_, n);
 
   return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
