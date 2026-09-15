@@ -4,13 +4,6 @@
 #include <HardwareSerial.h>
 #include "config.h"
 
-/**
- * msp.h – Betaflight/iNav MSP v1 + v2
- *
- * MspParser: non-blocking Byte-Parser
- * MSP: UART-IO, Custom-OSD (MSP2_SET_TEXT: type, len, text), Frame-Callback
- */
-
 #define MSP_DISPLAYPORT            182
 #define MSP_DP_HEARTBEAT           0
 #define MSP_DP_RELEASE             1
@@ -106,13 +99,19 @@ public:
   /** Override USER1 with a complete mode range. */
   void setUser1ModeRange(const ModeRange& range);
 
+  /**
+   * Legacy RC-shutter configuration. Internally this now configures USER1
+   * on the selected AUX channel using the default HIGH range (32..48).
+   */
+  void setRcChannel(uint8_t channel);
+
   /** True when cached RC data is inside the selected USER mode range. */
   bool isUserModeActive(uint8_t userIndex) const;
 
   /** Last cached RC value for an AUX channel (0-based AUX index). */
   bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
 
-  /** Value of the configured RC shutter channel in a received RC frame. */
+  /** Value of the USER1 AUX channel in a received RC frame. */
   bool rcChannel(const MspFrame& f, uint16_t& value) const;
 
   const MspFrame& lastFrame() const { return last; }
