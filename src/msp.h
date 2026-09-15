@@ -77,7 +77,7 @@ private:
 // ---------------------------------------------------------------------------
 class MSP {
 public:
-  MSP();
+  MSP(bool debug = false);
 
   // ---- Lifecycle ----
   void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin,

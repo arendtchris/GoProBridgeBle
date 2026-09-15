@@ -202,8 +202,8 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
  * Constructor
  * Initializes member variables to safe defaults.
  */
-MSP::MSP()
-  : port(nullptr), debugEnabled(false), frameCb(nullptr) {}
+MSP::MSP(bool debug)
+  : port(nullptr), debugEnabled(debug), frameCb(nullptr) {}
 
 /**
  * Initialize the MSP interface.

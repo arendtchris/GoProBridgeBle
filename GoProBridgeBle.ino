@@ -16,7 +16,7 @@
 
 bool appDebug = true;
 HardwareSerial MSPSerial(1);
-MSP msp;
+MSP msp(appDebug);
 Esp32CamBridge bridge;
 WebTerminal web;
 AppSettings settings;
@@ -44,7 +44,7 @@ void onMspFrame(const MspFrame& f) {
   }
   uint16_t rcVal = 0;
   if (msp.isRcFrame(f) && msp.rcChannel(f, rcVal)) {
-    bridge.applyRcShutter(rcVal);
+     bridge.applyRcShutter(rcVal);
     return;
   }
 
@@ -53,7 +53,7 @@ void onMspFrame(const MspFrame& f) {
    return;
   }
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
-      Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd ); return;
+      Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd ); 
   return;
   }
 }
@@ -81,7 +81,7 @@ void startBridge() {
   if (!webLockedOff) web.begin();
   else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
   bridge.begin();
-  
+
 //  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
 
@@ -139,6 +139,9 @@ void loop() {
   if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
     lastRcPoll = millis();
     msp.sendV1(105);
+    delay(10);
+    msp.sendV1(34);
+    
   }
   static uint32_t lastStatusPoll = 0;
   if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
