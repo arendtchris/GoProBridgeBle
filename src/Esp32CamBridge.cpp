@@ -62,8 +62,8 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *d
   if (!b || !characteristic || !data)
     return;
 
-  SerialDebug.printf("[BLE NOTIFY] %s\n", characteristic->getUUID().toString().c_str());
-  SerialDebug.printHex(data, length);
+  //SerialDebug.printf("[BLE NOTIFY] %s\n", characteristic->getUUID().toString().c_str());
+  //SerialDebug.printHex(data, length);
 
   uint8_t msg[MsgAssembler::kMax + 1];
   size_t msgLen = 0;
@@ -506,10 +506,16 @@ void Esp32CamBridge::update()
     }
     return;
   }
+  if (!connected_)
+    return;
 
-  if (connected_ && wantConnected_ && millis() - lastSession5KeepAlive_ >= SESSION5_KEEP_ALIVE_INTERVAL_MS)
+  if (!cam_.isLegacyApi())
+    return;
+
+  if ( millis() - lastSession5KeepAlive_ >= SESSION5_KEEP_ALIVE_INTERVAL_MS)
   {
     lastSession5KeepAlive_ = millis();
+    // HERO5 Session BLE keep-alive
     sendSession5KeepAlive();
   }
 }
@@ -561,8 +567,8 @@ bool Esp32CamBridge::sendSession5KeepAlive()
   // HERO5 Session BLE keep-alive: Setting ID 0x5B / value 0x3D.
   // buildSetSetting() produces: 03 5B 01 3D.
   size_t n = cam_.buildSetSetting(0x5B, 0x3D, cmdBuf_);
-  bool ok = n && writeChar(GoProBle::SETTINGS, cmdBuf_, n, false);
-  Serial.printf("[HERO5 SESSION KEEP-ALIVE] %s\n", ok ? "sent" : "failed");
+  bool ok = sendCommand(cmdBuf_, n);
+  SerialDebug.printf("[HERO5 SESSION KEEP-ALIVE] %s\n", ok ? "sent" : "failed");
   return ok;
 }
 

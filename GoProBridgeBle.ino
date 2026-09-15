@@ -14,7 +14,7 @@
 #include "src/SerialDebug.h"
 
 
-bool appDebug = false;
+bool appDebug = true;
 HardwareSerial MSPSerial(1);
 MSP msp;
 Esp32CamBridge bridge;
@@ -110,7 +110,10 @@ void startBridge() {
   if (!webLockedOff) web.begin();
   else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
   bridge.begin();
+  
+//  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+
   msp.setRcChannel(settings.getRcShutterChannel());
   msp.onFrame(onMspFrame);
   delay(50);
