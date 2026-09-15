@@ -96,6 +96,9 @@ public:
   /** userIndex: 0=USER1, 1=USER2, 2=USER3, 3=USER4. */
   const ModeRange& userModeRange(uint8_t userIndex) const;
 
+  /** Override any USER mode with a complete mode range. */
+  void setUserModeRange(uint8_t userIndex, const ModeRange& range);
+
   /** Override USER1 with a complete mode range. */
   void setUser1ModeRange(const ModeRange& range);
 

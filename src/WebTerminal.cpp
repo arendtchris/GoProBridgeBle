@@ -54,7 +54,7 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
   <div class="status" id="st">Connecting…</div>
 </header>
 <div id="log"></div>
-<form id="f"><input id="cmd" autocomplete="off" placeholder="help | rec | stop | bonds | scan | reconnect"><button type="submit" class="send">Send</button></form>
+<form id="f"><input id="cmd" autocomplete="off" placeholder="help | rec | stop | aux ... | scan | reconnect"><button type="submit" class="send">Send</button></form>
 <script>
 const log=document.getElementById('log'),st=document.getElementById('st'),inp=document.getElementById('cmd');let ws;
 function add(t,cls){const d=document.createElement('div');d.className=cls||'out';d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;}
@@ -181,6 +181,9 @@ void WebTerminal::handleUserCommand(const String &cmd)
   Serial.print("> ");
   Serial.println(c);
 
+  String low = c;
+  low.toLowerCase();
+
   if (c.equalsIgnoreCase("device") || c.equalsIgnoreCase("deviceid"))
   {
     license_->printStatus();
@@ -236,37 +239,33 @@ void WebTerminal::handleUserCommand(const String &cmd)
       println("Connect failed – scan / pairing?");
     return;
   }
+  if (low.equals("bonded") || low.equals("bond") || low.equals("connect bonded") || low.equals("connect bond"))
   {
-    String low = c;
-    low.toLowerCase();
-    if (c.equalsIgnoreCase("bonded") || c.equalsIgnoreCase("bond") || c.equalsIgnoreCase("connect bonded") || c.equalsIgnoreCase("connect bond"))
+    println("Connect bonded (all indices)…");
+    bridge_->disconnect();
+    delay(300);
+    if (bridge_->connectBondedTryAll())
+      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
+    else
+      println("Bond connect failed – bonds / scan?");
+    return;
+  }
+  if (low.startsWith("bonded ") || low.startsWith("bond "))
+  {
+    int sp = c.indexOf(' '), idx = c.substring(sp + 1).toInt();
+    if (idx < 0 || idx >= bridge_->getNumBonds())
     {
-      println("Connect bonded (all indices)…");
-      bridge_->disconnect();
-      delay(300);
-      if (bridge_->connectBondedTryAll())
-        printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
-      else
-        println("Bond connect failed – bonds / scan?");
+      printf("Index 0…%d expected (see bonds)\n", bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
       return;
     }
-    if (low.startsWith("bonded ") || low.startsWith("bond "))
-    {
-      int sp = c.indexOf(' '), idx = c.substring(sp + 1).toInt();
-      if (idx < 0 || idx >= bridge_->getNumBonds())
-      {
-        printf("Index 0…%d expected (see bonds)\n", bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
-        return;
-      }
-      printf("Connect bonded [%d]…\n", idx);
-      bridge_->disconnect();
-      delay(300);
-      if (bridge_->connectBonded(idx))
-        printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
-      else
-        println("Bond connect failed");
-      return;
-    }
+    printf("Connect bonded [%d]…\n", idx);
+    bridge_->disconnect();
+    delay(300);
+    if (bridge_->connectBonded(idx))
+      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
+    else
+      println("Bond connect failed");
+    return;
   }
   if (c.equalsIgnoreCase("scan"))
   {
@@ -322,23 +321,85 @@ void WebTerminal::handleUserCommand(const String &cmd)
     return;
   }
 
-  if (c.equalsIgnoreCase("aux") || c.equalsIgnoreCase("channel"))
+  // Betaflight-style mode configuration:
+  //   aux <index> <modeId> <auxChannel> <rangeMin> <rangeMax>
+  // The first index is only the mode-activation slot and is not used here.
+  if (low.equals("aux"))
   {
-    printf("RC shutter channel: %u  (0=Roll … 4=AUX1, 5=AUX2)\n", (unsigned)settings_->getRcShutterChannel());
-    println("Set: aux <n>   e.g. aux 5");
+    println("Usage: aux <index> <modeId> <auxChannel> <start> <end>");
+    println("Example: aux 0 40 0 1700 2100");
+    println("USER1..4 mode IDs: 40..43   AUX1..12: 0..11");
     return;
   }
-  if (c.startsWith("aux ") || c.startsWith("AUX ") || c.startsWith("channel ") || c.startsWith("CHANNEL "))
+  if (low.startsWith("aux "))
   {
-    int sp = c.indexOf(' '), n = c.substring(sp + 1).toInt();
-    if (n < 0 || n > 15)
+    char args[96];
+    String rest = c.substring(4);
+    rest.trim();
+    rest.toCharArray(args, sizeof(args));
+
+    char *tokens[5] = {};
+    uint8_t tokenCount = 0;
+    char *token = strtok(args, " \t");
+    while (token && tokenCount < 5)
     {
-      println("Channel 0…15 expected");
+      tokens[tokenCount++] = token;
+      token = strtok(nullptr, " \t");
+    }
+
+    if (tokenCount != 5 || token != nullptr)
+    {
+      println("Usage: aux <index> <modeId> <auxChannel> <start> <end>");
+      println("Example: aux 0 40 0 1700 2100");
       return;
     }
-    settings_->setRcShutterChannel((uint8_t)n);
-    msp_->setRcChannel(settings_->getRcShutterChannel());
-    printf("RC shutter channel now: %u (saved)\n", (unsigned)settings_->getRcShutterChannel());
+
+    const int slot = atoi(tokens[0]);
+    const int modeId = atoi(tokens[1]);
+    const int auxChannel = atoi(tokens[2]);
+    const int rangeMin = atoi(tokens[3]);
+    const int rangeMax = atoi(tokens[4]);
+
+    // The slot is intentionally parsed but not used. MSP only needs the
+    // USER mode definition; the slot has no meaning for our cached mapping.
+    (void)slot;
+
+    if (modeId < MSP::MODE_USER1 || modeId > MSP::MODE_USER4)
+    {
+      println("Mode ID must be USER1..USER4 (40..43)");
+      return;
+    }
+    if (auxChannel < 0 || auxChannel >= (MSP::MAX_RC_CHANNELS - 4))
+    {
+      println("AUX channel must be 0..11 (AUX1..AUX12)");
+      return;
+    }
+    if (rangeMin < 900 || rangeMin > 2100 || rangeMax < 900 || rangeMax > 2100 || rangeMin > rangeMax)
+    {
+      println("Range must be 900..2100 and start <= end");
+      return;
+    }
+    if (((rangeMin - 900) % 25) != 0 || ((rangeMax - 900) % 25) != 0)
+    {
+      println("Range values must be 25us steps (900..2100)");
+      return;
+    }
+
+    MSP::ModeRange range;
+    range.auxChannel = (uint8_t)auxChannel;
+    range.startStep = (uint8_t)((rangeMin - 900) / 25);
+    range.endStep = (uint8_t)((rangeMax - 900) / 25);
+
+    const uint8_t userIndex = (uint8_t)(modeId - MSP::MODE_USER1);
+    msp_->setUserModeRange(userIndex, range);
+
+    printf("USER%u set: AUX%u %d..%d (step %u..%u)\n",
+           userIndex + 1,
+           auxChannel + 1,
+           rangeMin,
+           rangeMax,
+           range.startStep,
+           range.endStep);
     return;
   }
 
@@ -508,7 +569,8 @@ void WebTerminal::handleUserCommand(const String &cmd)
     println("  reconnect | 8    Reconnect");
     println("  channels | 9     Characteristics");
     println("  scan             Scan + connect");
-    println("  aux | aux <n>    RC channel show/set");
+    println("  aux              Show AUX command syntax");
+    println("  aux <i> <mode> <aux> <start> <end>  Set USER mode");
     println("  status | 2       Status (battery/rec)");
     println("  hw | info | 10   Hardware info");
     println("  settings         Query Res/FPS");

@@ -343,15 +343,21 @@ void MSP::requestModeRanges() {
   sendV1((uint8_t)CMD_MODE_RANGES);
 }
 
-void MSP::setUser1ModeRange(const ModeRange& range) {
+void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
+  if (userIndex >= USER_MODE_COUNT)
+    return;
   if (range.auxChannel >= (MAX_RC_CHANNELS - 4))
     return;
   if (range.startStep > 48 || range.endStep > 48 || range.startStep > range.endStep)
     return;
 
-  userModeRanges_[0] = range;
-  userModeRangeValid_[0] = true;
-  userModeRangeOverride_[0] = true;
+  userModeRanges_[userIndex] = range;
+  userModeRangeValid_[userIndex] = true;
+  userModeRangeOverride_[userIndex] = true;
+}
+
+void MSP::setUser1ModeRange(const ModeRange& range) {
+  setUserModeRange(0, range);
 }
 
 void MSP::parseModeRanges(const MspFrame& f) {
