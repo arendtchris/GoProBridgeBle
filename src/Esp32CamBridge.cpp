@@ -565,29 +565,19 @@ bool Esp32CamBridge::sendSession5KeepAlive()
   Serial.printf("[HERO5 SESSION KEEP-ALIVE] %s\n", ok ? "sent" : "failed");
   return ok;
 }
- 
-
 
 bool Esp32CamBridge::shutter(bool on)
 {
   size_t n = cam_.buildShutter(on, cmdBuf_);
   if (!n)
     return false;
-
   Serial.printf("\n=== SHUTTER %s ===\n", on ? "ON" : "OFF");
-
   bool ok = sendCommand(cmdBuf_, n);
-
-  if (ok && !on)
-  {
-    // HERO5 Session: immediately refresh BLE keep-alive after stopping recording.
-    lastSession5KeepAlive_ = millis();
-    sendSession5KeepAlive();
-  }
-
   Serial.println(ok ? ">>> Shutter SUCCESS" : ">>> Shutter FAILED");
   return ok;
 }
+
+
 
 bool Esp32CamBridge::queryStatus()
 {
