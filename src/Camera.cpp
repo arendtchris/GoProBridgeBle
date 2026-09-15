@@ -253,7 +253,7 @@ size_t Camera::buildSetSetting(uint8_t settingId, uint8_t value, uint8_t *out) c
 {
   if (!out )
     return 0;
-  out[0] = 0x04;
+  out[0] = 0x03;
   out[1] = settingId;
   out[2] = 0x01;
   out[3] = value;
