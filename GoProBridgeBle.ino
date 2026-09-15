@@ -49,41 +49,12 @@ void onMspFrame(const MspFrame& f) {
   }
 
   if (f.cmd == MSP2_GP_SET_SETTING) {
-    if (f.size < 2) {
-      msp.sendSetResult(0, 3, nullptr, 0);
-      return;
-    }
-    const uint8_t id = f.payload[0], len = f.payload[1];
-    if (len == 0 || (uint16_t)(2 + len) > f.size) {
-      msp.sendSetResult(id, 3, nullptr, 0);
-      return;
-    }
-    if (!bridge.isConnected()) {
-      msp.sendSetResult(id, 2, nullptr, 0);
-      return;
-    }
-    uint8_t st = 2;
-    const uint8_t* val = &f.payload[2];
-    bridge.setSetting(id, val, len, &st, 3000);
-    msp.sendSetResult(id, st, val, len);
-    Serial.printf("[MSP] SET setting=0x%02X len=%u → status=%u\n", id, len, st);
-    return;
+   Serial.printf("[MSP] SET  cmd=0x%02X\n", f.cmd );
+   return;
   }
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
-    if (!bridge.isConnected()) {
-      uint8_t z = 0;
-      msp.sendV2(MSP2_GP_SETTINGS_REPORT, &z, 1);
-      return;
-    }
-    bridge.querySettings();
-    uint32_t t0 = millis();
-    while (millis() - t0 < 1500) {
-      delay(20);
-      if (bridge.camera().getVideoResolution() != 0 || bridge.camera().getFramesPerSecond() != 0) break;
-    }
-    msp.sendSettingsReport(bridge.camera().getVideoResolution(), bridge.camera().getFramesPerSecond());
-    Serial.printf("[MSP] GET_SETTINGS → Res=%u FPS=%u\n", bridge.camera().getVideoResolution(), bridge.camera().getFramesPerSecond());
-    return;
+      Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd ); return;
+  return;
   }
 }
 

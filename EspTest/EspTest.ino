@@ -26,26 +26,7 @@ static void onMspFrame(const MspFrame &frame)
     mspSequentialTestHandleFrame(frame);
     return;
   }
-
-  if (frame.cmd == MSP::CMD_STATUS) {
-    Serial.printf("[MSP] STATUS: %s\n", msp.isArmed(frame) ? "ARMED" : "DISARMED");
-    return;
-  }
-
-  if (frame.cmd == MSP::CMD_RC) {
-    uint16_t value = 0;
-    if (msp.rcChannel(frame, value)) {
-      Serial.printf("[MSP] RC: CH%u=%u\n", (unsigned)(msp.getRcChannel() + 1), (unsigned)value);
-    }
-    return;
-  }
-
-  if (frame.cmd == 0x00B6) {
-    //Serial.printf("[MSP] DISPLAYPORT: %s cmd=0x%04X size=%u\n", frame.isV2 ? "v2" : "v1", frame.cmd, frame.size);
-    return;
-  }
-
-  Serial.printf("[MSP] RX: %s cmd=0x%04X size=%u\n", frame.isV2 ? "v2" : "v1", frame.cmd, frame.size);
+  
 }
 
 void setup()
