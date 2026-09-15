@@ -102,6 +102,9 @@ public:
   /** Override USER1 with a complete mode range. */
   void setUser1ModeRange(const ModeRange& range);
 
+  /** Print current USER1..USER4 mapping, including source and RC value. */
+  void printUserModeRanges() const;
+
   /**
    * Legacy RC-shutter configuration. Internally this now configures USER1
    * on the selected AUX channel using the default HIGH range (32..48).
