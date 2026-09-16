@@ -111,8 +111,7 @@ void MSP::update() {
   while (port->available()) {
     uint8_t b = port->read();
 
-    if (rawDumpEnabled) debugRaw(b);
-    if (forwardRaw) Serial.write(b);
+  
 
     if (parser.feed(b, last)) {
       if (last.valid) {
@@ -340,7 +339,8 @@ bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
 }
 
 void MSP::requestModeRanges() {
-  sendV1((uint8_t)CMD_MODE_RANGES);
+  if (!modeRangeEnabled)
+    sendV1((uint8_t)CMD_MODE_RANGES);
 }
 
 void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
@@ -372,6 +372,8 @@ void MSP::setUser1ModeRange(const ModeRange& range) {
 void MSP::parseModeRanges(const MspFrame& f) {
   if (!f.valid || f.cmd != CMD_MODE_RANGES || f.size < 4)
     return;
+
+  modeRangeEnabled = true;
 
   const uint16_t count = f.size / 4;
 

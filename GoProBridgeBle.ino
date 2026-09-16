@@ -14,13 +14,14 @@
 #include "src/SerialDebug.h"
 
 
-bool appDebug = true;
+bool appDebug = false;
 HardwareSerial MSPSerial(1);
-MSP msp(appDebug);
+
 Esp32CamBridge bridge;
 WebTerminal web;
 AppSettings settings;
 License license(settings);
+MSP msp(appDebug);
 
 static bool droneArmed = false;
 static bool webLockedOff = false;
@@ -44,17 +45,17 @@ void onMspFrame(const MspFrame& f) {
   }
   uint16_t rcVal = 0;
   if (msp.isRcFrame(f) && msp.rcChannel(f, rcVal)) {
-     bridge.applyRcShutter(rcVal);
+    bridge.applyRcShutter(rcVal);
     return;
   }
 
   if (f.cmd == MSP2_GP_SET_SETTING) {
-   Serial.printf("[MSP] SET  cmd=0x%02X\n", f.cmd );
-   return;
+    Serial.printf("[MSP] SET  cmd=0x%02X\n", f.cmd);
+    return;
   }
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
-      Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd ); 
-  return;
+    Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd);
+    return;
   }
 }
 
@@ -82,23 +83,24 @@ void startBridge() {
   else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
   bridge.begin();
 
-//  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
+  //  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+  msp.onFrame(onMspFrame);
+  delay(50);
+  msp.sendV1(1);
+  delay(50);
+  msp.requestModeRanges();
 
   // Betaflight is the default source for USER1..USER4 mappings.
   // A terminal override stored in NVS takes precedence over BF.
   for (uint8_t i = 0; i < MSP::USER_MODE_COUNT; i++) {
     uint8_t aux = 0, start = 0, end = 0;
     if (settings.getUserModeOverride(i, aux, start, end)) {
-      msp.setUserModeRange(i, {aux, start, end});
-      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n",
-                    i + 1, aux + 1, start, end);
+      msp.setUserModeRange(i, { aux, start, end });
+      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n", i + 1, aux + 1, start, end);
     }
   }
 
-  msp.onFrame(onMspFrame);
-  delay(50);
-  msp.sendV1(1);
   if (!bridge.connectAuto(5000)) Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   delay(150);
   bridge.registerStatusUpdates();
@@ -111,13 +113,6 @@ void startBridge() {
   bridge.queryAvailablePresets();
   delay(50);
   bridge.querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
-
-  Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n", settings.getRcShutterChannel(), MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
-  msp.printUserModeRanges();
-  Serial.println("\nSerial + Web: same commands (help)");
-  Serial.println("Web terminal: same commands as serial");
-  Serial.print("Web URL: http://");
-  Serial.println(web.localIP());
 }
 
 void setup() {
@@ -150,14 +145,12 @@ void loop() {
   if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
     lastRcPoll = millis();
     msp.sendV1(105);
-    delay(10);
-    msp.sendV1(34);
-    
   }
   static uint32_t lastStatusPoll = 0;
   if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
     lastStatusPoll = millis();
     msp.sendV1(101);
+    msp.requestModeRanges();
   }
   static uint32_t lastOsd = 0;
   if (millis() - lastOsd >= 1000) {

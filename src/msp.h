@@ -54,8 +54,7 @@ class MSP {
 public:
   MSP(bool debug = false);
 
-  void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin,
-             uint32_t baud = MSP_BAUD);
+  void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin,  uint32_t baud = MSP_BAUD);
   void update();
 
   void sendV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
@@ -125,8 +124,7 @@ private:
   MspParser parser;
   MspFrame last;
   bool debugEnabled = false;
-  bool rawDumpEnabled = false;
-  bool forwardRaw = false;
+  bool modeRangeEnabled = false;
   FrameCallback frameCb = nullptr;
 
   ModeRange userModeRanges_[USER_MODE_COUNT] = {};
