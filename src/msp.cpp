@@ -88,8 +88,20 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
   return false;
 }
 
-MSP::MSP(bool debug)
-  : port(nullptr), debugEnabled(debug), frameCb(nullptr) {}
+MSP::MSP(AppSettings& settings, bool debug)
+  : settings_(settings), port(nullptr), debugEnabled(debug), frameCb(nullptr) {}
+
+void MSP::loadSettings() {
+  for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
+    uint8_t aux = 0, start = 0, end = 0;
+    if (settings_.getUserModeOverride(i, aux, start, end)) {
+      setUserModeRange(i, {aux, start, end});
+      userModeRangeOverride_[i] = true;
+      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n",
+                    i + 1, aux + 1, start, end);
+    }
+  }
+}
 
 void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t baud) {
   port = &serial;
@@ -102,6 +114,7 @@ void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t bau
     userModeRangeValid_[i] = false;
     userModeRangeOverride_[i] = false;
   }
+  loadSettings();
   Serial.printf("[MSP] UART started – RX=%d TX=%d %lu baud\n", rxPin, txPin, baud);
 }
 
@@ -110,8 +123,6 @@ void MSP::update() {
 
   while (port->available()) {
     uint8_t b = port->read();
-
-  
 
     if (parser.feed(b, last)) {
       if (last.valid) {
@@ -353,16 +364,31 @@ void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
 
   userModeRanges_[userIndex] = range;
   userModeRangeValid_[userIndex] = true;
+}
+
+void MSP::setUserModeOverride(uint8_t userIndex, const ModeRange& range) {
+  if (userIndex >= USER_MODE_COUNT)
+    return;
+  if (range.auxChannel >= (MAX_RC_CHANNELS - 4))
+    return;
+  if (range.startStep > 48 || range.endStep > 48 || range.startStep > range.endStep)
+    return;
+
+  setUserModeRange(userIndex, range);
   userModeRangeOverride_[userIndex] = true;
+  settings_.setUserModeOverride(userIndex, range.auxChannel,
+                                range.startStep, range.endStep);
 }
 
 void MSP::clearUserModeOverride(uint8_t userIndex) {
   if (userIndex >= USER_MODE_COUNT)
     return;
 
+  settings_.clearUserModeOverride(userIndex);
   userModeRangeOverride_[userIndex] = false;
   userModeRangeValid_[userIndex] = false;
   userModeRanges_[userIndex] = {};
+  requestModeRanges();
 }
 
 void MSP::setUser1ModeRange(const ModeRange& range) {
