@@ -21,7 +21,7 @@ Esp32CamBridge bridge;
 WebTerminal web;
 AppSettings settings;
 License license(settings);
-MSP msp(appDebug);
+MSP msp(settings, appDebug);
 
 static bool droneArmed = false;
 static bool webLockedOff = false;
@@ -90,16 +90,6 @@ void startBridge() {
   msp.sendV1(1);
   delay(50);
   msp.requestModeRanges();
-
-  // Betaflight is the default source for USER1..USER4 mappings.
-  // A terminal override stored in NVS takes precedence over BF.
-  for (uint8_t i = 0; i < MSP::USER_MODE_COUNT; i++) {
-    uint8_t aux = 0, start = 0, end = 0;
-    if (settings.getUserModeOverride(i, aux, start, end)) {
-      msp.setUserModeRange(i, { aux, start, end });
-      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n", i + 1, aux + 1, start, end);
-    }
-  }
 
   if (!bridge.connectAuto(5000)) Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   delay(150);
