@@ -100,6 +100,7 @@ public:
   void printUserModeRanges() const;
 
   void setUserModeRange(uint8_t userIndex, const ModeRange& range);
+  void clearUserModeOverride(uint8_t userIndex);
   void setUser1ModeRange(const ModeRange& range);
 
   // Legacy RC shutter selection. This is intentionally an explicit local

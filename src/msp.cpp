@@ -356,6 +356,15 @@ void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
   userModeRangeOverride_[userIndex] = true;
 }
 
+void MSP::clearUserModeOverride(uint8_t userIndex) {
+  if (userIndex >= USER_MODE_COUNT)
+    return;
+
+  userModeRangeOverride_[userIndex] = false;
+  userModeRangeValid_[userIndex] = false;
+  userModeRanges_[userIndex] = {};
+}
+
 void MSP::setUser1ModeRange(const ModeRange& range) {
   setUserModeRange(0, range);
 }

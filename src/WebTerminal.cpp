@@ -328,6 +328,26 @@ void WebTerminal::handleUserCommand(const String &cmd)
     return;
   }
 
+  if (low.startsWith("aux clear "))
+  {
+    const String userArg = c.substring(10);
+    const int user = userArg.toInt();
+    if (user < 1 || user > MSP::USER_MODE_COUNT || userArg != String(user))
+    {
+      println("Usage: aux clear <user>");
+      println("USER: 1..4");
+      return;
+    }
+
+    const uint8_t userIndex = (uint8_t)(user - 1);
+    settings_->clearUserModeOverride(userIndex);
+    msp_->clearUserModeOverride(userIndex);
+    msp_->requestModeRanges();
+
+    printf("USER%u override cleared - Betaflight mapping requested\n", user);
+    return;
+  }
+
   if (low.startsWith("aux "))
   {
     char args[96];
@@ -561,6 +581,7 @@ void WebTerminal::handleUserCommand(const String &cmd)
     println("  channels | 9     Characteristics");
     println("  scan             Scan + connect");
     println("  aux              Show USER mode mapping");
+    println("  aux clear <user> Clear saved USER override");
     println("  aux <i> <mode> <aux> <start> <end>  Set + save USER override");
     println("  usermodes        Show USER mode mapping");
     println("  status | 2       Status (battery/rec)");
