@@ -3,15 +3,16 @@
 #include <Arduino.h>
 #include <HardwareSerial.h>
 #include "config.h"
+#include "AppSettings.h"
 
 #define MSP_DISPLAYPORT            182
 #define MSP_DP_HEARTBEAT           0
 #define MSP_DP_RELEASE             1
 #define MSP_DP_CLEAR_SCREEN        2
-#define MSP_DP_WRITE_STRING        3
+#define MSP_DP_WRITE_STRING         3
 #define MSP_DP_DRAW_SCREEN         4
-#define MSP_DP_OPTIONS             5
-#define MSP_DP_SYS                 6
+#define MSP_DP_OPTIONS              5
+#define MSP_DP_SYS                  6
 #define MSP2_SET_TEXT              0x3007
 
 #define MSP2_GP_SET_SETTING         0x4001
@@ -52,9 +53,9 @@ private:
 
 class MSP {
 public:
-  MSP(bool debug = false);
+  explicit MSP(AppSettings& settings, bool debug = false);
 
-  void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin,  uint32_t baud = MSP_BAUD);
+  void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t baud = MSP_BAUD);
   void update();
 
   void sendV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
@@ -99,6 +100,7 @@ public:
   void printUserModeRanges() const;
 
   void setUserModeRange(uint8_t userIndex, const ModeRange& range);
+  void setUserModeOverride(uint8_t userIndex, const ModeRange& range);
   void clearUserModeOverride(uint8_t userIndex);
   void setUser1ModeRange(const ModeRange& range);
 
@@ -120,6 +122,7 @@ public:
   void onFrame(FrameCallback cb) { frameCb = cb; }
 
 private:
+  AppSettings& settings_;
   HardwareSerial* port = nullptr;
   MspParser parser;
   MspFrame last;
@@ -134,6 +137,7 @@ private:
   uint8_t rcChannelCount_ = 0;
   bool rcValuesValid_ = false;
 
+  void loadSettings();
   void debugRaw(uint8_t b);
   void printFrame(const MspFrame& f);
   static uint8_t crc8(uint8_t crc, uint8_t a);
