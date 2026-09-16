@@ -26,7 +26,6 @@ void WebTerminal::handleUserCommand(const String &cmd)
 
   if (low.startsWith("aux clear "))
   {
-    // Keep the existing persistent override removal implementation.
     handleUserCommandLegacy(cmd);
     return;
   }
@@ -83,8 +82,6 @@ void WebTerminal::handleUserCommand(const String &cmd)
       return;
     }
 
-    // Translate the user-facing one-based syntax to the existing internal
-    // terminal command: aux <slot> <modeId> <aux0> <start> <end>.
     const int modeId = MSP::MODE_USER1 + user - 1;
     const int auxIndex = auxChannel - 1;
 
