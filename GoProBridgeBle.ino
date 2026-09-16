@@ -26,8 +26,7 @@ MSP msp(settings, appDebug);
 static bool droneArmed = false;
 static bool webLockedOff = false;
 static bool bridgeStarted = false;
-static bool userRecording = false;
-static bool userModeState[MSP::USER_MODE_COUNT] = {};
+static bool userPresetActive[MSP::USER_MODE_COUNT] = {};
 
 void startBridge();
 
@@ -47,27 +46,19 @@ void onMspFrame(const MspFrame& f) {
   }
 
   if (msp.isRcFrame(f)) {
-    // USER1 controls recording only.
-    const bool user1Active = msp.isUserModeActive(0);
-    if (user1Active != userRecording) {
-      userRecording = user1Active;
-      Serial.printf("[MSP] USER1 recording: %s\n",
-                    userRecording ? "START" : "STOP");
-      bridge.applyRcShutter(userRecording ? MSP_RC_HIGH_THRESHOLD : MSP_RC_LOW_THRESHOLD);
-    }
+    // USER1 controls recording only. The bridge owns the shutter edge logic.
+    bridge.applyUserModeShutter(msp.isUserModeActive(0));
 
     // USER2..USER4 activate GoPro presets 1..3 on the rising edge.
     for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
       const bool active = msp.isUserModeActive(i);
-      if (active && !userModeState[i]) {
+      if (active && !userPresetActive[i]) {
         const uint8_t presetIndex = i - 1;
         Serial.printf("[MSP] USER%u → Preset %u\n", i + 1, presetIndex + 1);
         bridge.loadPreset(presetIndex);
       }
-      userModeState[i] = active;
+      userPresetActive[i] = active;
     }
-
-    userModeState[0] = user1Active;
     return;
   }
 
