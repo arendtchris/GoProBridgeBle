@@ -53,9 +53,7 @@ public:
   bool setSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
                   uint8_t* statusOut = nullptr, uint32_t timeoutMs = 3000);
 
-  bool applyRcShutter(uint16_t rcValue);
-  int8_t   getLastRcShutterState() const { return lastRcShutterState_; }
-  uint16_t getLastRcValue() const        { return lastRcValue_; }
+  bool applyUserModeShutter(bool active);
 
   void printBonds();
   void printChannels();
@@ -103,8 +101,7 @@ private:
   static const uint32_t STATUS_QUERY_INTERVAL_MS     = 2000;
   static const uint32_t SESSION5_KEEP_ALIVE_INTERVAL_MS = 3000;
 
-  int8_t   lastRcShutterState_ = -1;
-  uint16_t lastRcValue_ = 0;
+  int8_t lastUserModeShutterState_ = -1;
 
   std::map<std::string, std::string> peerNames_;
   std::string lastPeerName_;
