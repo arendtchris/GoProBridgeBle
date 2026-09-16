@@ -26,6 +26,7 @@ MSP msp(settings, appDebug);
 static bool droneArmed = false;
 static bool webLockedOff = false;
 static bool bridgeStarted = false;
+static bool userRecording = false;
 
 void startBridge();
 
@@ -43,9 +44,25 @@ void onMspFrame(const MspFrame& f) {
     }
     return;
   }
-  uint16_t rcVal = 0;
-  if (msp.isRcFrame(f) && msp.rcChannel(f, rcVal)) {
-    bridge.applyRcShutter(rcVal);
+
+  if (msp.isRcFrame(f)) {
+    // Recording follows the combined state of USER1..USER4. This keeps the
+    // camera recording while switching between USER modes and stops only
+    // when none of the four USER modes is active.
+    bool userModeActive = false;
+    for (uint8_t i = 0; i < MSP::USER_MODE_COUNT; i++) {
+      if (msp.isUserModeActive(i)) {
+        userModeActive = true;
+        break;
+      }
+    }
+
+    if (userModeActive != userRecording) {
+      userRecording = userModeActive;
+      Serial.printf("[MSP] USER recording: %s\n",
+                    userRecording ? "START" : "STOP");
+      bridge.shutter(userRecording);
+    }
     return;
   }
 
