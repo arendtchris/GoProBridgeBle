@@ -1,8 +1,8 @@
 #include "WebTerminal.h"
 #include "msp.h"
 
-// Keep the existing terminal implementation as an include so we can adapt
-// the AUX command syntax without duplicating the rest of the terminal code.
+// Keep the existing terminal implementation as an include so the rest of the
+// terminal remains unchanged while AUX USER handling lives in MSP.
 #define handleUserCommand handleUserCommandLegacy
 #include "WebTerminalLegacy.inc"
 #undef handleUserCommand
@@ -26,7 +26,18 @@ void WebTerminal::handleUserCommand(const String &cmd)
 
   if (low.startsWith("aux clear "))
   {
-    handleUserCommandLegacy(cmd);
+    const String userArg = c.substring(10);
+    const int user = userArg.toInt();
+    if (user < 1 || user > MSP::USER_MODE_COUNT || userArg != String(user))
+    {
+      println("Usage: aux clear <user>");
+      println("USER: 1..4");
+      return;
+    }
+
+    const uint8_t userIndex = (uint8_t)(user - 1);
+    msp_->clearUserModeOverride(userIndex);
+    printf("USER%u override cleared - Betaflight mapping requested\n", user);
     return;
   }
 
@@ -82,19 +93,16 @@ void WebTerminal::handleUserCommand(const String &cmd)
       return;
     }
 
-    const int modeId = MSP::MODE_USER1 + user - 1;
-    const int auxIndex = auxChannel - 1;
+    const uint8_t userIndex = (uint8_t)(user - 1);
+    MSP::ModeRange range;
+    range.auxChannel = (uint8_t)(auxChannel - 1);
+    range.startStep = (uint8_t)((rangeMin - 900) / 25);
+    range.endStep = (uint8_t)((rangeMax - 900) / 25);
 
-    String legacy = "aux 0 ";
-    legacy += String(modeId);
-    legacy += ' ';
-    legacy += String(auxIndex);
-    legacy += ' ';
-    legacy += String(rangeMin);
-    legacy += ' ';
-    legacy += String(rangeMax);
-
-    handleUserCommandLegacy(legacy);
+    msp_->setUserModeOverride(userIndex, range);
+    printf("USER%u override saved: AUX%u %d..%d (step %u..%u) source=TERMINAL\n",
+           user, auxChannel, rangeMin, rangeMax,
+           range.startStep, range.endStep);
     return;
   }
 
