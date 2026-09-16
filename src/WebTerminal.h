@@ -5,14 +5,13 @@
 
 class Esp32CamBridge;
 class MSP;
-class AppSettings;
 class License;
 
 class WebTerminal {
 public:
   using StartCallback = std::function<void()>;
 
-  void configure(Esp32CamBridge& bridge, MSP& msp, AppSettings& settings,
+  void configure(Esp32CamBridge& bridge, MSP& msp,
                  License& license, StartCallback startCallback);
   bool begin();
   void stop();
@@ -32,7 +31,6 @@ private:
 
   Esp32CamBridge* bridge_ = nullptr;
   MSP* msp_ = nullptr;
-  AppSettings* settings_ = nullptr;
   License* license_ = nullptr;
   StartCallback startCallback_;
 
