@@ -28,6 +28,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
     Esp32CamBridge *b = Esp32CamBridge::instance_;
     b->connected_ = b->encrypted_ = b->bonded_ = false;
     b->presetsQueried_ = false;
+    b->lastUserModeShutterState_ = -1;
     b->characteristics_.clear();
     b->msgAssembler_.reset();
     Serial.printf(">>> onDisconnect reason=%d\n", reason);
@@ -335,6 +336,7 @@ bool Esp32CamBridge::finishConnect()
 
   wantConnected_ = true;
   presetsQueried_ = false;
+  lastUserModeShutterState_ = -1;
   lastStatusQuery_ = millis();
   lastSession5KeepAlive_ = millis();
   AppLog::printf("Connect OK  name=\"%s\"  Addr=%s\n",
@@ -477,6 +479,7 @@ void Esp32CamBridge::disconnect()
   wantConnected_ = false;
   presetsQueried_ = false;
   lastSession5KeepAlive_ = 0;
+  lastUserModeShutterState_ = -1;
   characteristics_.clear();
   msgAssembler_.reset();
   connected_ = encrypted_ = bonded_ = false;
@@ -582,8 +585,6 @@ bool Esp32CamBridge::shutter(bool on)
   Serial.println(ok ? ">>> Shutter SUCCESS" : ">>> Shutter FAILED");
   return ok;
 }
-
-
 
 bool Esp32CamBridge::queryStatus()
 {
@@ -706,21 +707,15 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
   return cam_.lastSettingStatus() == 0x00;
 }
 
-bool Esp32CamBridge::applyRcShutter(uint16_t rcValue)
+bool Esp32CamBridge::applyUserModeShutter(bool active)
 {
-  lastRcValue_ = rcValue;
-  int8_t state = -1;
-  if (rcValue >= MSP_RC_HIGH_THRESHOLD)
-    state = 1;
-  else if (rcValue <= MSP_RC_LOW_THRESHOLD)
-    state = 0;
-  else
+  const int8_t state = active ? 1 : 0;
+  if (state == lastUserModeShutterState_)
     return false;
-  if (state == lastRcShutterState_)
-    return false;
-  lastRcShutterState_ = state;
-  Serial.printf("[RC] val=%u → Shutter %s\n", rcValue, state ? "ON" : "OFF");
-  return shutter(state == 1);
+
+  lastUserModeShutterState_ = state;
+  Serial.printf("[USER1] Shutter %s\n", active ? "ON" : "OFF");
+  return shutter(active);
 }
 
 void Esp32CamBridge::printBonds()
