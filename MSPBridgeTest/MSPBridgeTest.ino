@@ -7,7 +7,6 @@ HardwareSerial airUnitSerial(0);
 
 MspParser fcParser;
 MspParser airUnitParser;
-MspParser injectedParser;
 MSP airUnitMsp(false);
 
 static void logParsedFrame(const char *label, MspParser &parser, uint8_t b)
@@ -17,6 +16,57 @@ static void logParsedFrame(const char *label, MspParser &parser, uint8_t b)
     Serial.print(label);
     airUnitMsp.printFrame(frame);
   }
+}
+
+// Test-only DisplayPort sender.
+// Do not change src/msp.cpp: the test needs MSP '>' direction for
+// ESP32 -> Air Unit DisplayPort injection.
+static void sendDisplayPortTestFrame(const uint8_t *payload, uint8_t size)
+{
+  uint8_t checksum = size ^ MSP_DISPLAYPORT;
+
+  airUnitSerial.write('$');
+  airUnitSerial.write('M');
+  airUnitSerial.write('>');
+  airUnitSerial.write(size);
+  airUnitSerial.write(MSP_DISPLAYPORT);
+
+  for (uint8_t i = 0; i < size; i++) {
+    airUnitSerial.write(payload[i]);
+    checksum ^= payload[i];
+  }
+
+  airUnitSerial.write(checksum);
+}
+
+static void sendDisplayPortTestWrite(uint8_t row, uint8_t col,
+                                     uint8_t attribute, const char *text)
+{
+  if (!text) return;
+
+  constexpr uint8_t MAX_TEXT_LEN = 30;
+  uint8_t len = strlen(text);
+  if (len > MAX_TEXT_LEN) len = MAX_TEXT_LEN;
+
+  uint8_t payload[MAX_TEXT_LEN + 4];
+  payload[0] = MSP_DP_WRITE_STRING;
+  payload[1] = row;
+  payload[2] = col;
+  payload[3] = attribute;
+  memcpy(&payload[4], text, len);
+
+  sendDisplayPortTestFrame(payload, (uint8_t)(len + 4));
+
+  Serial.printf("[TEST] DP WRITE > row=%u col=%u attr=0x%02X text="%.*s"\n",
+                row, col, attribute, len, text);
+}
+
+static void sendDisplayPortTestDraw()
+{
+  const uint8_t payload[] = { MSP_DP_DRAW_SCREEN };
+  sendDisplayPortTestFrame(payload, sizeof(payload));
+
+  Serial.println("[TEST] DP DRAW >");
 }
 
 static void sendRecordTest(uint32_t elapsedSeconds)
@@ -47,11 +97,11 @@ static void sendRecordTest(uint32_t elapsedSeconds)
   snprintf(remainingText, sizeof(remainingText), "%luH%02luM",
            (unsigned long)remainingHours, (unsigned long)remainingMinutes);
 
-  airUnitMsp.sendDisplayPortWrite(0, TEST_COL, TEST_ATTR, recordText);
-  airUnitMsp.sendDisplayPortWrite(1, TEST_COL, TEST_ATTR, batteryText);
-  airUnitMsp.sendDisplayPortWrite(2, TEST_COL, TEST_ATTR, remainingText);
-  airUnitMsp.sendDisplayPortWrite(3, TEST_COL, TEST_ATTR, "M1");
-  airUnitMsp.sendDisplayPortDraw();
+  sendDisplayPortTestWrite(0, TEST_COL, TEST_ATTR, recordText);
+  sendDisplayPortTestWrite(1, TEST_COL, TEST_ATTR, batteryText);
+  sendDisplayPortTestWrite(2, TEST_COL, TEST_ATTR, remainingText);
+  sendDisplayPortTestWrite(3, TEST_COL, TEST_ATTR, "M1");
+  sendDisplayPortTestDraw();
 }
 
 void setup()
@@ -69,14 +119,14 @@ void setup()
 
   Serial.println();
   Serial.println("========================================");
-  Serial.println("       MSPBridgeKiss serial monitor");
+  Serial.println("       MSPBridgeTest serial monitor");
   Serial.println("========================================");
   Serial.printf("Baud: %lu\n", (unsigned long)MSP_BAUD);
   Serial.printf("KISS UART1: RX=%d TX=%d\n", KISS_RX_PIN, KISS_TX_PIN);
   Serial.printf("Air Unit UART0: RX=%d TX=%d\n", AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN);
   Serial.println("Transparent serial transport active.");
   Serial.println("Complete MSP v1/v2 frames are logged.");
-  Serial.println("ESP32 DisplayPort test: camera OSD");
+  Serial.println("TEST DisplayPort injection uses raw MSP '>' frames.");
   Serial.println();
 }
 
