@@ -7,14 +7,13 @@ HardwareSerial airUnitSerial(0);
 
 MspParser fcParser;
 MspParser airUnitParser;
-MSP airUnitMsp(false);
 
 static void logParsedFrame(const char *label, MspParser &parser, uint8_t b)
 {
   MspFrame frame;
   if (parser.feed(b, frame)) {
-    Serial.print(label);
-    airUnitMsp.printFrame(frame);
+    Serial.printf("%s frame: dir=%c version=%u cmd=0x%02X size=%u\n",
+                  label, frame.direction, frame.version, frame.cmd, frame.size);
   }
 }
 
@@ -110,11 +109,11 @@ void setup()
 
   kissSerial.begin(MSP_BAUD, SERIAL_8N1, KISS_RX_PIN, KISS_TX_PIN);
 
-  airUnitMsp.begin(
-    airUnitSerial,
+  airUnitSerial.begin(
+    MSP_BAUD,
+    SERIAL_8N1,
     AIR_UNIT_RX_PIN,
-    AIR_UNIT_TX_PIN,
-    MSP_BAUD
+    AIR_UNIT_TX_PIN
   );
 
   Serial.println();
