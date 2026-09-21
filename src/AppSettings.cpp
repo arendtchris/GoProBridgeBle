@@ -1,5 +1,12 @@
 #include "AppSettings.h"
 
+namespace {
+static const char* userModeKey(uint8_t userIndex) {
+  static const char* const keys[] = {"um0", "um1", "um2", "um3"};
+  return userIndex < 4 ? keys[userIndex] : nullptr;
+}
+}
+
 bool AppSettings::begin() {
   if (!prefs_.begin(NS, true)) {
     // Namespace anlegen
@@ -31,6 +38,53 @@ void AppSettings::setRcShutterChannel(uint8_t ch) {
   rcShutterChannel_ = ch;
   if (openWrite()) {
     prefs_.putUChar(KEY_RC_CH, ch);
+    close();
+  }
+}
+
+bool AppSettings::getUserModeOverride(uint8_t userIndex, uint8_t& auxChannel,
+                                      uint8_t& startStep, uint8_t& endStep) const {
+  const char* key = userModeKey(userIndex);
+  if (!key) return false;
+
+  Preferences p;
+  if (!p.begin(NS, true)) return false;
+
+  const uint32_t packed = p.getUInt(key, 0xFFFFFFFFUL);
+  p.end();
+
+  if (packed == 0xFFFFFFFFUL) return false;
+
+  auxChannel = (uint8_t)(packed & 0xFFU);
+  startStep = (uint8_t)((packed >> 8) & 0xFFU);
+  endStep = (uint8_t)((packed >> 16) & 0xFFU);
+
+  return auxChannel < 12 && startStep <= endStep && endStep <= 48;
+}
+
+void AppSettings::setUserModeOverride(uint8_t userIndex, uint8_t auxChannel,
+                                      uint8_t startStep, uint8_t endStep) {
+  const char* key = userModeKey(userIndex);
+  if (!key) return;
+  if (auxChannel >= 12 || startStep > 48 || endStep > 48 || startStep > endStep)
+    return;
+
+  const uint32_t packed = (uint32_t)auxChannel
+                        | ((uint32_t)startStep << 8)
+                        | ((uint32_t)endStep << 16);
+
+  if (openWrite()) {
+    prefs_.putUInt(key, packed);
+    close();
+  }
+}
+
+void AppSettings::clearUserModeOverride(uint8_t userIndex) {
+  const char* key = userModeKey(userIndex);
+  if (!key) return;
+
+  if (openWrite()) {
+    prefs_.remove(key);
     close();
   }
 }

@@ -16,15 +16,17 @@
 
 bool appDebug = false;
 HardwareSerial MSPSerial(1);
-MSP msp;
+
 Esp32CamBridge bridge;
 WebTerminal web;
 AppSettings settings;
 License license(settings);
+MSP msp(settings, appDebug);
 
 static bool droneArmed = false;
 static bool webLockedOff = false;
 static bool bridgeStarted = false;
+static bool userPresetActive[MSP::USER_MODE_COUNT] = {};
 
 void startBridge();
 
@@ -42,47 +44,30 @@ void onMspFrame(const MspFrame& f) {
     }
     return;
   }
-  uint16_t rcVal = 0;
-  if (msp.isRcFrame(f) && msp.rcChannel(f, rcVal)) {
-    bridge.applyRcShutter(rcVal);
+
+  if (msp.isRcFrame(f)) {
+    // USER1 controls recording only. The bridge owns the shutter edge logic.
+    bridge.applyUserModeShutter(msp.isUserModeActive(0));
+
+    // USER2..USER4 activate GoPro presets 1..3 on the rising edge.
+    for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
+      const bool active = msp.isUserModeActive(i);
+      if (active && !userPresetActive[i]) {
+        const uint8_t presetIndex = i - 1;
+        Serial.printf("[MSP] USER%u → Preset %u\n", i + 1, presetIndex + 1);
+        bridge.loadPreset(presetIndex);
+      }
+      userPresetActive[i] = active;
+    }
     return;
   }
 
   if (f.cmd == MSP2_GP_SET_SETTING) {
-    if (f.size < 2) {
-      msp.sendSetResult(0, 3, nullptr, 0);
-      return;
-    }
-    const uint8_t id = f.payload[0], len = f.payload[1];
-    if (len == 0 || (uint16_t)(2 + len) > f.size) {
-      msp.sendSetResult(id, 3, nullptr, 0);
-      return;
-    }
-    if (!bridge.isConnected()) {
-      msp.sendSetResult(id, 2, nullptr, 0);
-      return;
-    }
-    uint8_t st = 2;
-    const uint8_t* val = &f.payload[2];
-    bridge.setSetting(id, val, len, &st, 3000);
-    msp.sendSetResult(id, st, val, len);
-    Serial.printf("[MSP] SET setting=0x%02X len=%u → status=%u\n", id, len, st);
+    Serial.printf("[MSP] SET  cmd=0x%02X\n", f.cmd);
     return;
   }
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
-    if (!bridge.isConnected()) {
-      uint8_t z = 0;
-      msp.sendV2(MSP2_GP_SETTINGS_REPORT, &z, 1);
-      return;
-    }
-    bridge.querySettings();
-    uint32_t t0 = millis();
-    while (millis() - t0 < 1500) {
-      delay(20);
-      if (bridge.camera().getVideoResolution() != 0 || bridge.camera().getFramesPerSecond() != 0) break;
-    }
-    msp.sendSettingsReport(bridge.camera().getVideoResolution(), bridge.camera().getFramesPerSecond());
-    Serial.printf("[MSP] GET_SETTINGS → Res=%u FPS=%u\n", bridge.camera().getVideoResolution(), bridge.camera().getFramesPerSecond());
+    Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd);
     return;
   }
 }
@@ -110,11 +95,15 @@ void startBridge() {
   if (!webLockedOff) web.begin();
   else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
   bridge.begin();
+
+  //  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
-  msp.setRcChannel(settings.getRcShutterChannel());
   msp.onFrame(onMspFrame);
   delay(50);
   msp.sendV1(1);
+  delay(50);
+  msp.requestModeRanges();
+
   if (!bridge.connectAuto(5000)) Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
   delay(150);
   bridge.registerStatusUpdates();
@@ -127,12 +116,6 @@ void startBridge() {
   bridge.queryAvailablePresets();
   delay(50);
   bridge.querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
-
-  Serial.printf("\nRC-Shutter: Kanal %u  HIGH>=%u  LOW<=%u\n", settings.getRcShutterChannel(), MSP_RC_HIGH_THRESHOLD, MSP_RC_LOW_THRESHOLD);
-  Serial.println("\nSerial + Web: same commands (help)");
-  Serial.println("Web terminal: same commands as serial");
-  Serial.print("Web URL: http://");
-  Serial.println(web.localIP());
 }
 
 void setup() {
@@ -170,6 +153,7 @@ void loop() {
   if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
     lastStatusPoll = millis();
     msp.sendV1(101);
+    msp.requestModeRanges();
   }
   static uint32_t lastOsd = 0;
   if (millis() - lastOsd >= 1000) {

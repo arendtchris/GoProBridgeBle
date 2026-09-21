@@ -28,6 +28,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
     Esp32CamBridge *b = Esp32CamBridge::instance_;
     b->connected_ = b->encrypted_ = b->bonded_ = false;
     b->presetsQueried_ = false;
+    b->lastUserModeShutterState_ = -1;
     b->characteristics_.clear();
     b->msgAssembler_.reset();
     Serial.printf(">>> onDisconnect reason=%d\n", reason);
@@ -62,8 +63,8 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *d
   if (!b || !characteristic || !data)
     return;
 
-  SerialDebug.printf("[BLE NOTIFY] %s\n", characteristic->getUUID().toString().c_str());
-  SerialDebug.printHex(data, length);
+  //SerialDebug.printf("[BLE NOTIFY] %s\n", characteristic->getUUID().toString().c_str());
+  //SerialDebug.printHex(data, length);
 
   uint8_t msg[MsgAssembler::kMax + 1];
   size_t msgLen = 0;
@@ -290,9 +291,7 @@ bool Esp32CamBridge::finishConnect()
   for (auto *c : chars)
   {
     if (c)
-    {
       characteristics_[uuidToStr(c->getUUID())] = c;
-    }
   }
 
   Serial.printf("FEA6: %u characteristics loaded\n", (unsigned)characteristics_.size());
@@ -337,7 +336,9 @@ bool Esp32CamBridge::finishConnect()
 
   wantConnected_ = true;
   presetsQueried_ = false;
+  lastUserModeShutterState_ = -1;
   lastStatusQuery_ = millis();
+  lastSession5KeepAlive_ = millis();
   AppLog::printf("Connect OK  name=\"%s\"  Addr=%s\n",
                  lastPeerName_.empty() ? "-" : lastPeerName_.c_str(),
                  lastPeerAddr_.c_str());
@@ -421,9 +422,7 @@ bool Esp32CamBridge::connectBondedTryAll()
   for (int i = 0; i < n; i++)
   {
     if (connectBonded(i))
-    {
       return true;
-    }
   }
   Serial.println("No bond connect succeeded");
   return false;
@@ -468,9 +467,7 @@ bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs)
   for (int i = 0; i < nBonds; i++)
   {
     if (connectBonded(i))
-    {
       return true;
-    }
   }
   if (scan(scanTimeoutMs) && connect())
     return true;
@@ -481,6 +478,8 @@ void Esp32CamBridge::disconnect()
 {
   wantConnected_ = false;
   presetsQueried_ = false;
+  lastSession5KeepAlive_ = 0;
+  lastUserModeShutterState_ = -1;
   characteristics_.clear();
   msgAssembler_.reset();
   connected_ = encrypted_ = bonded_ = false;
@@ -509,6 +508,18 @@ void Esp32CamBridge::update()
         ok = connect();
     }
     return;
+  }
+  if (!connected_)
+    return;
+
+  if (!cam_.isLegacyApi())
+    return;
+
+  if ( millis() - lastSession5KeepAlive_ >= SESSION5_KEEP_ALIVE_INTERVAL_MS)
+  {
+    lastSession5KeepAlive_ = millis();
+    // HERO5 Session BLE keep-alive
+    sendSession5KeepAlive();
   }
 }
 
@@ -552,6 +563,16 @@ bool Esp32CamBridge::sendCommand(const uint8_t *data, size_t len)
   if (!writeChar(GoProBle::CMD_REQ, data, len, false))
     return false;
   return waitForCommandResponse(3000);
+}
+
+bool Esp32CamBridge::sendSession5KeepAlive()
+{
+  // HERO5 Session BLE keep-alive: Setting ID 0x5B / value 0x3D.
+  // buildSetSetting() produces: 03 5B 01 3D.
+  size_t n = cam_.buildSetSetting(0x5B, 0x3D, cmdBuf_);
+  bool ok = sendCommand(cmdBuf_, n);
+  SerialDebug.printf("[HERO5 SESSION KEEP-ALIVE] %s\n", ok ? "sent" : "failed");
+  return ok;
 }
 
 bool Esp32CamBridge::shutter(bool on)
@@ -625,10 +646,8 @@ bool Esp32CamBridge::queryAvailablePresets()
   if (!n)
     return false;
 
-  
-    SerialDebug.printf("[Preset] TX: ");
-    SerialDebug.printHex(cmdBuf_,n);
-    
+  SerialDebug.printf("[Preset] TX: ");
+  SerialDebug.printHex(cmdBuf_, n);
 
   return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
@@ -688,21 +707,15 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
   return cam_.lastSettingStatus() == 0x00;
 }
 
-bool Esp32CamBridge::applyRcShutter(uint16_t rcValue)
+bool Esp32CamBridge::applyUserModeShutter(bool active)
 {
-  lastRcValue_ = rcValue;
-  int8_t state = -1;
-  if (rcValue >= MSP_RC_HIGH_THRESHOLD)
-    state = 1;
-  else if (rcValue <= MSP_RC_LOW_THRESHOLD)
-    state = 0;
-  else
+  const int8_t state = active ? 1 : 0;
+  if (state == lastUserModeShutterState_)
     return false;
-  if (state == lastRcShutterState_)
-    return false;
-  lastRcShutterState_ = state;
-  Serial.printf("[RC] val=%u → Shutter %s\n", rcValue, state ? "ON" : "OFF");
-  return shutter(state == 1);
+
+  lastUserModeShutterState_ = state;
+  Serial.printf("[USER1] Shutter %s\n", active ? "ON" : "OFF");
+  return shutter(active);
 }
 
 void Esp32CamBridge::printBonds()

@@ -54,6 +54,8 @@ public:
   uint8_t  getBatteryBars() const             { return batteryBars_; }
   bool     isEncoding() const                 { return encodingActive_; }
   bool     isSystemBusy() const               { return systemBusy_; }
+  bool     isLegacyApi() const               { return legacyApi_; }
+  
   uint32_t getRemainingVideoSeconds() const   { return remainingVideoSeconds_; }
   uint32_t getEncodingDurationSeconds() const { return encodingDurationSeconds_; }
   uint32_t getSdRemaining() const             { return sdRemaining_; }
@@ -121,6 +123,7 @@ private:
   uint8_t  batteryBars_ = 0;
   bool     encodingActive_ = false;
   bool     systemBusy_ = false;
+  bool     legacyApi_ = false;
   uint32_t remainingVideoSeconds_ = 0;
   uint32_t encodingDurationSeconds_ = 0;
   uint32_t sdRemaining_ = 0;

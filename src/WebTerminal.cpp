@@ -1,7 +1,3 @@
-/**
- * WebTerminal.cpp – SoftAP + AsyncWebServer + WebSocket + text commands
- */
-
 #include "WebTerminal.h"
 #include "config.h"
 #include "Esp32CamBridge.h"
@@ -54,7 +50,7 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
   <div class="status" id="st">Connecting…</div>
 </header>
 <div id="log"></div>
-<form id="f"><input id="cmd" autocomplete="off" placeholder="help | rec | stop | bonds | scan | reconnect"><button type="submit" class="send">Send</button></form>
+<form id="f"><input id="cmd" autocomplete="off" placeholder="help | rec | stop | aux ... | scan | reconnect"><button type="submit" class="send">Send</button></form>
 <script>
 const log=document.getElementById('log'),st=document.getElementById('st'),inp=document.getElementById('cmd');let ws;
 function add(t,cls){const d=document.createElement('div');d.className=cls||'out';d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;}
@@ -181,6 +177,9 @@ void WebTerminal::handleUserCommand(const String &cmd)
   Serial.print("> ");
   Serial.println(c);
 
+  String low = c;
+  low.toLowerCase();
+
   if (c.equalsIgnoreCase("device") || c.equalsIgnoreCase("deviceid"))
   {
     license_->printStatus();
@@ -236,37 +235,33 @@ void WebTerminal::handleUserCommand(const String &cmd)
       println("Connect failed – scan / pairing?");
     return;
   }
+  if (low.equals("bonded") || low.equals("bond") || low.equals("connect bonded") || low.equals("connect bond"))
   {
-    String low = c;
-    low.toLowerCase();
-    if (c.equalsIgnoreCase("bonded") || c.equalsIgnoreCase("bond") || c.equalsIgnoreCase("connect bonded") || c.equalsIgnoreCase("connect bond"))
+    println("Connect bonded (all indices)…");
+    bridge_->disconnect();
+    delay(300);
+    if (bridge_->connectBondedTryAll())
+      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
+    else
+      println("Bond connect failed – bonds / scan?");
+    return;
+  }
+  if (low.startsWith("bonded ") || low.startsWith("bond "))
+  {
+    int sp = c.indexOf(' '), idx = c.substring(sp + 1).toInt();
+    if (idx < 0 || idx >= bridge_->getNumBonds())
     {
-      println("Connect bonded (all indices)…");
-      bridge_->disconnect();
-      delay(300);
-      if (bridge_->connectBondedTryAll())
-        printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
-      else
-        println("Bond connect failed – bonds / scan?");
+      printf("Index 0…%d expected (see bonds)\n", bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
       return;
     }
-    if (low.startsWith("bonded ") || low.startsWith("bond "))
-    {
-      int sp = c.indexOf(' '), idx = c.substring(sp + 1).toInt();
-      if (idx < 0 || idx >= bridge_->getNumBonds())
-      {
-        printf("Index 0…%d expected (see bonds)\n", bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
-        return;
-      }
-      printf("Connect bonded [%d]…\n", idx);
-      bridge_->disconnect();
-      delay(300);
-      if (bridge_->connectBonded(idx))
-        printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
-      else
-        println("Bond connect failed");
-      return;
-    }
+    printf("Connect bonded [%d]…\n", idx);
+    bridge_->disconnect();
+    delay(300);
+    if (bridge_->connectBonded(idx))
+      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
+    else
+      println("Bond connect failed");
+    return;
   }
   if (c.equalsIgnoreCase("scan"))
   {
@@ -322,23 +317,93 @@ void WebTerminal::handleUserCommand(const String &cmd)
     return;
   }
 
-  if (c.equalsIgnoreCase("aux") || c.equalsIgnoreCase("channel"))
+  if (low.equals("aux") || low.equals("usermodes") || low.equals("user") || low.equals("mappings"))
   {
-    printf("RC shutter channel: %u  (0=Roll … 4=AUX1, 5=AUX2)\n", (unsigned)settings_->getRcShutterChannel());
-    println("Set: aux <n>   e.g. aux 5");
+    if (low.equals("aux")) {
+      println("Usage: aux <user> <auxChannel> <start> <end>");
+      println("Example: aux 1 1 1700 2100");
+      println("USER: 1..4   AUX: 1..12   range: 900..2100 (25us steps)");
+    }
+    msp_->printUserModeRanges();
     return;
   }
-  if (c.startsWith("aux ") || c.startsWith("AUX ") || c.startsWith("channel ") || c.startsWith("CHANNEL "))
+
+  if (low.startsWith("aux clear "))
   {
-    int sp = c.indexOf(' '), n = c.substring(sp + 1).toInt();
-    if (n < 0 || n > 15)
+    const String userArg = c.substring(10);
+    const int user = userArg.toInt();
+    if (user < 1 || user > MSP::USER_MODE_COUNT || userArg != String(user))
     {
-      println("Channel 0…15 expected");
+      println("Usage: aux clear <user>");
+      println("USER: 1..4");
       return;
     }
-    settings_->setRcShutterChannel((uint8_t)n);
-    msp_->setRcChannel(settings_->getRcShutterChannel());
-    printf("RC shutter channel now: %u (saved)\n", (unsigned)settings_->getRcShutterChannel());
+    msp_->clearUserModeOverride((uint8_t)(user - 1));
+    printf("USER%u override cleared - Betaflight mapping requested\n", user);
+    return;
+  }
+
+  if (low.startsWith("aux "))
+  {
+    char args[96];
+    String rest = c.substring(4);
+    rest.trim();
+    rest.toCharArray(args, sizeof(args));
+
+    char *tokens[4] = {};
+    uint8_t tokenCount = 0;
+    char *token = strtok(args, " \t");
+    while (token && tokenCount < 4)
+    {
+      tokens[tokenCount++] = token;
+      token = strtok(nullptr, " \t");
+    }
+
+    if (tokenCount != 4 || token != nullptr)
+    {
+      println("Usage: aux <user> <auxChannel> <start> <end>");
+      println("Example: aux 1 1 1700 2100");
+      return;
+    }
+
+    const int user = atoi(tokens[0]);
+    const int auxChannel = atoi(tokens[1]);
+    const int rangeMin = atoi(tokens[2]);
+    const int rangeMax = atoi(tokens[3]);
+
+    if (user < 1 || user > MSP::USER_MODE_COUNT)
+    {
+      println("USER must be 1..4");
+      return;
+    }
+    if (auxChannel < 1 || auxChannel > (MSP::MAX_RC_CHANNELS - 4))
+    {
+      println("AUX channel must be 1..12");
+      return;
+    }
+    if (rangeMin < 900 || rangeMin > 2100 ||
+        rangeMax < 900 || rangeMax > 2100 ||
+        rangeMin > rangeMax)
+    {
+      println("Range must be 900..2100 and start <= end");
+      return;
+    }
+    if (((rangeMin - 900) % 25) != 0 ||
+        ((rangeMax - 900) % 25) != 0)
+    {
+      println("Range values must be 25us steps (900..2100)");
+      return;
+    }
+
+    MSP::ModeRange range;
+    range.auxChannel = (uint8_t)(auxChannel - 1);
+    range.startStep = (uint8_t)((rangeMin - 900) / 25);
+    range.endStep = (uint8_t)((rangeMax - 900) / 25);
+
+    msp_->setUserModeOverride((uint8_t)(user - 1), range);
+    printf("USER%u override saved: AUX%u %d..%d (step %u..%u) source=TERMINAL\n",
+           user, auxChannel, rangeMin, rangeMax,
+           range.startStep, range.endStep);
     return;
   }
 
@@ -508,7 +573,10 @@ void WebTerminal::handleUserCommand(const String &cmd)
     println("  reconnect | 8    Reconnect");
     println("  channels | 9     Characteristics");
     println("  scan             Scan + connect");
-    println("  aux | aux <n>    RC channel show/set");
+    println("  aux              Show USER mode mapping");
+    println("  aux <user> <aux> <start> <end>  Set + save USER override");
+    println("  aux clear <user>                 Remove USER override");
+    println("  usermodes        Show USER mode mapping");
     println("  status | 2       Status (battery/rec)");
     println("  hw | info | 10   Hardware info");
     println("  settings         Query Res/FPS");
@@ -532,6 +600,7 @@ void WebTerminal::print(const String &s)
   if (started)
     ws.textAll(s);
 }
+
 void WebTerminal::println(const String &s)
 {
   Serial.println(s);
@@ -542,6 +611,7 @@ void WebTerminal::println(const String &s)
     ws.textAll(line);
   }
 }
+
 void WebTerminal::printf(const char *fmt, ...)
 {
   char buf[256];
@@ -551,4 +621,5 @@ void WebTerminal::printf(const char *fmt, ...)
   va_end(args);
   print(String(buf));
 }
+
 IPAddress WebTerminal::localIP() const { return started ? WiFi.softAPIP() : IPAddress(); }
