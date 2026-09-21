@@ -195,6 +195,28 @@ void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   port->write(checksum);
 }
 
+void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text) {
+  if (!text) return;
+
+  constexpr uint8_t MAX_TEXT_LEN = 30;
+  uint8_t len = strlen(text);
+  if (len > MAX_TEXT_LEN) len = MAX_TEXT_LEN;
+
+  uint8_t payload[MAX_TEXT_LEN + 4];
+  payload[0] = MSP_DP_WRITE_STRING;
+  payload[1] = row;
+  payload[2] = col;
+  payload[3] = attribute;
+  memcpy(&payload[4], text, len);
+
+  sendV1(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4));
+}
+
+void MSP::sendDisplayPortDraw() {
+  const uint8_t payload[] = { MSP_DP_DRAW_SCREEN };
+  sendV1(MSP_DISPLAYPORT, payload, sizeof(payload));
+}
+
 void MSP::sendCustomOsd(uint8_t index, const char* text) {
   if (index >= CUSTOM_MSG_MAX_NUM || !text) return;
 
