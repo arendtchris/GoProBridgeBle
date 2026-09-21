@@ -152,21 +152,28 @@ void MSP::debugRaw(uint8_t b) {
   }
 }
 
-void MSP::sendV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+void MSP::sendV1Direction(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction) {
   if (!port) return;
 
   uint8_t checksum = size ^ cmd;
+
   port->write('$');
   port->write('M');
-  port->write('<');
+  port->write(direction);
   port->write(size);
   port->write(cmd);
 
   for (uint8_t i = 0; i < size; i++) {
-    port->write(payload[i]);
-    checksum ^= payload[i];
+    const uint8_t value = payload ? payload[i] : 0;
+    port->write(value);
+    checksum ^= value;
   }
+
   port->write(checksum);
+}
+
+void MSP::sendV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+  sendV1Direction(cmd, payload, size, '<');
 }
 
 void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
@@ -209,12 +216,15 @@ void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, cons
   payload[3] = attribute;
   memcpy(&payload[4], text, len);
 
-  sendV1(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4));
+  // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
+  sendV1Direction(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4), '>');
 }
 
 void MSP::sendDisplayPortDraw() {
   const uint8_t payload[] = { MSP_DP_DRAW_SCREEN };
-  sendV1(MSP_DISPLAYPORT, payload, sizeof(payload));
+
+  // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
+  sendV1Direction(MSP_DISPLAYPORT, payload, sizeof(payload), '>');
 }
 
 void MSP::sendCustomOsd(uint8_t index, const char* text) {

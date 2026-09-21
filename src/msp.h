@@ -236,6 +236,8 @@ private:
   uint8_t rcChannelCount_ = 0;
   bool rcValuesValid_ = false;
 
+  void sendV1Direction(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
+
   void loadSettings();
   void debugRaw(uint8_t b);
   void printFrame(const MspFrame& f);
