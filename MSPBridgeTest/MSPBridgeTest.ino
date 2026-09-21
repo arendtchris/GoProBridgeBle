@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "config.h"
 #include "../src/msp.h"
+#include "../src/msp.cpp"
 
 HardwareSerial kissSerial(1);
 HardwareSerial airUnitSerial(0);
