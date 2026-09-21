@@ -126,9 +126,9 @@ void MSP::update() {
 
     if (parser.feed(b, last)) {
       if (last.valid) {
-        if (last.cmd == CMD_RC)
+        if (last.cmd == MSP_RC)
           cacheRc(last);
-        else if (last.cmd == CMD_MODE_RANGES)
+        else if (last.cmd == MSP_MODE_RANGES)
           parseModeRanges(last);
       }
 
@@ -239,7 +239,7 @@ void MSP::printFrame(const MspFrame& f) {
                 f.isV2 ? "v2" : "v1", f.direction,
                 f.cmd, f.cmd, f.size, f.valid ? "OK" : "CRC-FAIL");
 
-  if (f.cmd == CMD_STATUS && f.size >= 7 && f.valid) {
+  if (f.cmd == MSP_STATUS && f.size >= 7 && f.valid) {
     uint16_t cycleTime = f.payload[0] | ((uint16_t)f.payload[1] << 8);
     uint32_t flags = f.payload[6];
     if (f.size >= 10) {
@@ -252,7 +252,7 @@ void MSP::printFrame(const MspFrame& f) {
     Serial.printf("  → STATUS: %s | cycle=%u µs | load=%u%%\n",
                   (flags & 0x01) ? "ARMED" : "DISARMED", cycleTime, load);
   }
-  else if (f.cmd == CMD_RC && f.size >= 2 && f.valid) {
+  else if (f.cmd == MSP_RC && f.size >= 2 && f.valid) {
     uint8_t channels = f.size / 2;
     Serial.printf("  → RC (%u channels):\n", channels);
     for (uint8_t i = 0; i < channels; i++) {
@@ -278,7 +278,7 @@ void MSP::printFrame(const MspFrame& f) {
       }
     }
   }
-  else if (f.cmd == CMD_MODE_RANGES && f.valid) {
+  else if (f.cmd == MSP_MODE_RANGES && f.valid) {
     for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
       if (userModeRangeValid_[i]) {
         const ModeRange& r = userModeRanges_[i];
@@ -338,7 +338,7 @@ uint8_t MSP::crc8(uint8_t crc, uint8_t a) {
 }
 
 bool MSP::isStatusFrame(const MspFrame& f) const {
-  return f.valid && f.cmd == CMD_STATUS && f.size >= 7;
+  return f.valid && f.cmd == MSP_STATUS && f.size >= 7;
 }
 
 bool MSP::isArmed(const MspFrame& f) const {
@@ -355,7 +355,7 @@ bool MSP::isArmed(const MspFrame& f) const {
 }
 
 bool MSP::isRcFrame(const MspFrame& f) const {
-  return f.valid && f.cmd == CMD_RC && f.size >= 2;
+  return f.valid && f.cmd == MSP_RC && f.size >= 2;
 }
 
 bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
@@ -373,7 +373,7 @@ bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
 
 void MSP::requestModeRanges() {
   if (!modeRangeEnabled)
-    sendV1((uint8_t)CMD_MODE_RANGES);
+    sendV1((uint8_t)MSP_MODE_RANGES);
 }
 
 void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
@@ -418,7 +418,7 @@ void MSP::setUser1ModeRange(const ModeRange& range) {
 }
 
 void MSP::parseModeRanges(const MspFrame& f) {
-  if (!f.valid || f.cmd != CMD_MODE_RANGES || f.size < 4)
+  if (!f.valid || f.cmd != MSP_MODE_RANGES || f.size < 4)
     return;
 
   modeRangeEnabled = true;
