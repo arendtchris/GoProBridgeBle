@@ -22,23 +22,7 @@ static void logParsedFrame(const char *label, MspParser &parser, uint8_t b)
   }
 }
 
-// Test-only DisplayPort sender.
-// Do not change src/msp.cpp: the test needs MSP '>' direction for
-// ESP32 -> Air Unit DisplayPort injection.
-static void sendDisplayPortTestWrite(uint8_t row, uint8_t col,
-                                     uint8_t attribute, const char *text)
-{
-  airUnitMsp.sendDisplayPortWrite(row, col, attribute, text);
-
-  Serial.printf("[TEST] DP WRITE > row=%u col=%u attr=0x%02X text=\\\"%s\\\"\\n",
-                row, col, attribute, text ? text : "");
-}
-
-static void sendDisplayPortTestDraw()
-{
-  airUnitMsp.sendDisplayPortDraw();
-  Serial.println("[TEST] DP DRAW >");
-}
+  
 
 static void sendRecordTest(uint32_t elapsedSeconds)
 {
@@ -68,11 +52,11 @@ static void sendRecordTest(uint32_t elapsedSeconds)
   snprintf(remainingText, sizeof(remainingText), "%luH%02luM",
            (unsigned long)remainingHours, (unsigned long)remainingMinutes);
 
-  sendDisplayPortTestWrite(0, TEST_COL, TEST_ATTR, recordText);
-  sendDisplayPortTestWrite(1, TEST_COL, TEST_ATTR, batteryText);
-  sendDisplayPortTestWrite(2, TEST_COL, TEST_ATTR, remainingText);
-  sendDisplayPortTestWrite(3, TEST_COL, TEST_ATTR, "M1");
-  sendDisplayPortTestDraw();
+  airUnitMsp.sendDisplayPortWrite(0, TEST_COL, TEST_ATTR, recordText);
+  airUnitMsp.sendDisplayPortWrite(1, TEST_COL, TEST_ATTR, batteryText);
+  airUnitMsp.sendDisplayPortWrite(2, TEST_COL, TEST_ATTR, remainingText);
+  airUnitMsp.sendDisplayPortWrite(3, TEST_COL, TEST_ATTR, "M1");
+    airUnitMsp.sendDisplayPortDraw();
 }
 
 void setup()
