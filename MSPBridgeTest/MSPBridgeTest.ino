@@ -1,6 +1,6 @@
 #include <Arduino.h>
 #include "config.h"
-#include "src/msp.h"
+#include "../src/msp.h"
 
 HardwareSerial kissSerial(1);
 HardwareSerial airUnitSerial(0);
@@ -57,7 +57,7 @@ static void sendDisplayPortTestWrite(uint8_t row, uint8_t col,
 
   sendDisplayPortTestFrame(payload, (uint8_t)(len + 4));
 
-  Serial.printf("[TEST] DP WRITE > row=%u col=%u attr=0x%02X text="%.*s"\n",
+  Serial.printf("[TEST] DP WRITE > row=%u col=%u attr=0x%02X text=\"%.*s\"\n",
                 row, col, attribute, len, text);
 }
 
