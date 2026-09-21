@@ -13,7 +13,7 @@ static void logParsedFrame(const char *label, MspParser &parser, uint8_t b)
   MspFrame frame;
   if (parser.feed(b, frame)) {
     Serial.printf("%s frame: dir=%c version=%u cmd=0x%02X size=%u\n",
-                  label, frame.direction, frame.version, frame.cmd, frame.size);
+                  label, frame.direction, frame.isV2 ? 2 : 1, frame.cmd, frame.size);
   }
 }
 
