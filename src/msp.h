@@ -61,6 +61,9 @@ public:
   void sendV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
   void sendV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
 
+  void sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text);
+  void sendDisplayPortDraw();
+
   void sendCustomOsd(uint8_t index, const char* text);
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
