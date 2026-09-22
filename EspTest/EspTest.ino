@@ -1,5 +1,6 @@
 #include <Arduino.h>
-
+// TEst-wide pin and baud-rate configuration.
+#include "config.h"
 // Standalone MSP test sketch.
 // Reuse only the project's MSP implementation; no GoPro/BLE/WiFi code.
 #include "../src/msp.h"
@@ -26,8 +27,7 @@ AppSettings appSettings;
 MSP msp(appSettings);
 
 
-static void onMspFrame(const MspFrame &frame)
-{
+static void onMspFrame(const MspFrame &frame) {
   if (!frame.valid) {
     Serial.printf("[MSP] invalid frame: cmd=0x%04X size=%u\n", frame.cmd, frame.size);
     return;
@@ -37,11 +37,9 @@ static void onMspFrame(const MspFrame &frame)
     mspSequentialTestHandleFrame(frame);
     return;
   }
-  
 }
 
-void setup()
-{
+void setup() {
   Serial.begin(115200);
   delay(500);
 
@@ -53,15 +51,14 @@ void setup()
                 MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
   Serial.printf("Test case: %s\n", TEST_CASE == MspTestCase::Betaflight ? "Betaflight" : "KISS");
 
-  msp.begin(mspSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
-  
+  msp.begin(mspSerial, KISS_RX_PIN, KISS_TX_PIN, MSP_BAUD);
+
   msp.onFrame(onMspFrame);
 
   mspSequentialTestStart(msp, TEST_CASE);
 }
 
-void loop()
-{
+void loop() {
   msp.update();
   mspSequentialTestUpdate(msp);
   delay(1);

@@ -51,8 +51,6 @@
 #define MSP_TX_PIN 21
 #define GO_PRO_LED_PIN 8
 
-#define MSP_KISS_RX_PIN 4
-#define MSP_KISS_TX_PIN 3
 
 #elif CONFIG_IDF_TARGET_ESP32C6
 
