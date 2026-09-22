@@ -6,23 +6,19 @@
 
 HardwareSerial kissSerial(1);
 HardwareSerial airUnitSerial(0);
-
 MspParser fcParser;
 MspParser airUnitParser;
-
 AppSettings appSettings;
 MSP airUnitMsp(appSettings);
 
 static void logParsedFrame(const char *label, MspParser &parser, uint8_t b)
 {
   MspFrame frame;
-  if (parser.feed(b, frame)) {
-    Serial.printf("%s frame: dir=%c version=%u cmd=0x%02X size=%u\n",
-                  label, frame.direction, frame.isV2 ? 2 : 1, frame.cmd, frame.size);
+  if (parser.feed(b, frame))
+  {
+    Serial.printf("%s frame: dir=%c version=%u cmd=0x%02X size=%u\n", label, frame.direction, frame.isV2 ? 2 : 1, frame.cmd, frame.size);
   }
 }
-
-  
 
 static void sendRecordTest(uint32_t elapsedSeconds)
 {
@@ -38,25 +34,20 @@ static void sendRecordTest(uint32_t elapsedSeconds)
   const uint32_t recordMinutes = elapsedSeconds / 60;
   const uint32_t recordSeconds = elapsedSeconds % 60;
 
-  const uint32_t remainingSeconds =
-    REMAINING_SECONDS > elapsedSeconds
-      ? REMAINING_SECONDS - elapsedSeconds
-      : 0;
+  const uint32_t remainingSeconds = REMAINING_SECONDS > elapsedSeconds ? REMAINING_SECONDS - elapsedSeconds : 0;
 
   const uint32_t remainingHours = remainingSeconds / 3600;
   const uint32_t remainingMinutes = (remainingSeconds % 3600) / 60;
 
-  snprintf(recordText, sizeof(recordText), "REC: %lu:%02lu",
-           (unsigned long)recordMinutes, (unsigned long)recordSeconds);
+  snprintf(recordText, sizeof(recordText), "REC: %lu:%02lu", (unsigned long)recordMinutes, (unsigned long)recordSeconds);
   snprintf(batteryText, sizeof(batteryText), "%u%%", BATTERY_PERCENT);
-  snprintf(remainingText, sizeof(remainingText), "%luH%02luM",
-           (unsigned long)remainingHours, (unsigned long)remainingMinutes);
+  snprintf(remainingText, sizeof(remainingText), "%luH%02luM", (unsigned long)remainingHours, (unsigned long)remainingMinutes);
 
   airUnitMsp.sendDisplayPortWrite(0, TEST_COL, TEST_ATTR, recordText);
   airUnitMsp.sendDisplayPortWrite(1, TEST_COL, TEST_ATTR, batteryText);
   airUnitMsp.sendDisplayPortWrite(2, TEST_COL, TEST_ATTR, remainingText);
   airUnitMsp.sendDisplayPortWrite(3, TEST_COL, TEST_ATTR, "M1");
-    airUnitMsp.sendDisplayPortDraw();
+  airUnitMsp.sendDisplayPortDraw();
 }
 
 void setup()
@@ -66,12 +57,7 @@ void setup()
   kissSerial.begin(MSP_BAUD, SERIAL_8N1, KISS_RX_PIN, KISS_TX_PIN);
 
   appSettings.begin();
-  airUnitMsp.begin(
-    airUnitSerial,
-    AIR_UNIT_RX_PIN,
-    AIR_UNIT_TX_PIN,
-    MSP_BAUD
-  );
+  airUnitMsp.begin(airUnitSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
 
   Serial.println();
   Serial.println("========================================");
@@ -91,19 +77,22 @@ void loop()
   static uint32_t lastRecordTest = 0;
   static uint32_t recordingStart = millis();
 
-  while (kissSerial.available()) {
+  while (kissSerial.available())
+  {
     const uint8_t b = kissSerial.read();
     airUnitSerial.write(b);
     logParsedFrame("FC -> AU: ", fcParser, b);
   }
 
-  while (airUnitSerial.available()) {
+  while (airUnitSerial.available())
+  {
     const uint8_t b = airUnitSerial.read();
     kissSerial.write(b);
     logParsedFrame("AU -> FC: ", airUnitParser, b);
   }
 
-  if (millis() - lastRecordTest >= 1000) {
+  if (millis() - lastRecordTest >= 1000)
+  {
     lastRecordTest = millis();
     const uint32_t elapsedSeconds = (millis() - recordingStart) / 1000;
     sendRecordTest(elapsedSeconds);
