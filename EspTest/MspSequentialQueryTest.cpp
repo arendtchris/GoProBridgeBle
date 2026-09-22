@@ -194,21 +194,21 @@ namespace
 
     switch (test.cmd)
     {
-    case 1:
+    case MSP_API_VERSION:
       if (n >= 3)
         Serial.printf("   API:      protocol=%u version=%u.%u\n", p[0], p[1], p[2]);
       break;
-    case 2:
-    case 10:
-    case 116:
-    case 117:
+    case MSP_FC_VARIANT:
+    case MSP_NAME:
+    case MSP_BOXNAMES:
+    case MSP_PIDNAMES:
       printPayloadAscii(frame);
       break;
-    case 3:
+    case MSP_FC_VERSION:
       if (n >= 3)
         Serial.printf("   FC:       version=%u.%u.%u\n", p[0], p[1], p[2]);
       break;
-    case 61:
+    case MSP_RX_MAP:
       if (n >= 16)
       {
         Serial.print("   RX MAP:   ");
@@ -221,14 +221,14 @@ namespace
         Serial.println();
       }
       break;
-    case 82:
+    case MSP_OSD_CONFIG:
       if (n >= 12)
       {
         Serial.printf("   UID:      %02X%02X%02X%02X-%02X%02X%02X%02X-%02X%02X%02X%02X\n",
                       p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11]);
       }
       break;
-    case 101:
+    case MSP_STATUS:
       if (n >= 11)
       {
         const uint16_t cycleTime = readU16(&p[0]);
@@ -244,7 +244,7 @@ namespace
                       (userFlags & 0x04) ? "ON" : "OFF", (userFlags & 0x08) ? "ON" : "OFF");
       }
       break;
-    case 105:
+    case MSP_RC:
       if (n >= 2)
       {
         Serial.print("   RC:       ");
@@ -257,20 +257,20 @@ namespace
         Serial.println();
       }
       break;
-    case 108:
+    case MSP_ATTITUDE:
       if (n >= 6)
         Serial.printf("   ATTITUDE: roll=%d pitch=%d yaw=%d\n", readS16(&p[0]), readS16(&p[2]), readS16(&p[4]));
       break;
-    case 109:
+    case MSP_ALTITUDE:
       if (n >= 4)
         Serial.printf("   ALTITUDE: altitude=%ld vario=%d\n", (long)readU32(&p[0]), n >= 6 ? readS16(&p[4]) : 0);
       break;
-    case 110:
+    case MSP_ANALOG:
       if (n >= 7)
         Serial.printf("   ANALOG:   voltage=%u battery=%u rssi=%u current=%d capacity=%u\n",
                       p[0], p[1], p[2], readS16(&p[3]), readU16(&p[5]));
       break;
-    case 118:
+    case MSP_WP:
       if (n)
       {
         Serial.print("   BOX IDS:  ");
@@ -283,7 +283,7 @@ namespace
         Serial.println();
       }
       break;
-    case 182:
+    case MSP_DISPLAYPORT:
       if (n)
         Serial.printf("   DISPLAYPORT: subcmd=%u\n", p[0]);
       break;
