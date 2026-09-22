@@ -43,7 +43,7 @@ void setup()
   Serial.printf("Test case: %s\n", TEST_CASE == MspTestCase::Betaflight ? "Betaflight" : "KISS");
 
   msp.begin(mspSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
-  msp.setRcChannel(MSP_RC_SHUTTER_CH);
+  
   msp.onFrame(onMspFrame);
 
   mspSequentialTestStart(msp, TEST_CASE);

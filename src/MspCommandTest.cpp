@@ -133,7 +133,7 @@ static void sendCurrent()
                 (unsigned)(index + 1), (unsigned)commandCount,
                 (unsigned)t.cmd, t.name);
 
-  runner->sendV1((uint8_t)t.cmd);
+  runner->requestV1((uint8_t)t.cmd);
   waiting = true;
   deadline = millis() + RESPONSE_TIMEOUT_MS;
 }

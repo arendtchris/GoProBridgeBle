@@ -157,9 +157,8 @@ public:
 
   void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t baud = MSP_BAUD);
   void update();
-
-  void sendV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
-  void sendV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
+  void requestV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
+  void responseV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
 
   void sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text);
   void sendDisplayPortDraw();
@@ -167,8 +166,7 @@ public:
   void sendCustomOsd(uint8_t index, const char* text);
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
-  void sendSetResult(uint8_t settingId, uint8_t status,
-                     const uint8_t* value = nullptr, uint8_t valueLen = 0);
+  void sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value = nullptr, uint8_t valueLen = 0);
   void sendSettingsReport(uint8_t resolution, uint8_t fps);
 
   static constexpr uint8_t MODE_USER1 = 0x28;
@@ -201,16 +199,7 @@ public:
   void setUserModeRange(uint8_t userIndex, const ModeRange& range);
   void setUserModeOverride(uint8_t userIndex, const ModeRange& range);
   void clearUserModeOverride(uint8_t userIndex);
-  void setUser1ModeRange(const ModeRange& range);
-
-  // Legacy RC shutter selection. This is intentionally an explicit local
-  // override, not a replacement for Betaflight's MSP_MODE_RANGES mapping.
-  void setRcChannel(uint8_t channel) {
-    if (channel < 4 || channel >= MAX_RC_CHANNELS)
-      return;
-    setUser1ModeRange({(uint8_t)(channel - 4), 32, 48});
-  }
-
+  
   bool isUserModeActive(uint8_t userIndex) const;
   bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
   bool rcChannel(const MspFrame& f, uint16_t& value) const;
@@ -236,7 +225,8 @@ private:
   uint8_t rcChannelCount_ = 0;
   bool rcValuesValid_ = false;
 
-  void sendV1Direction(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
+  void messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
+  void messageV2(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
 
   void loadSettings();
   void debugRaw(uint8_t b);

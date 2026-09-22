@@ -306,7 +306,7 @@ namespace
     const TestCommand &test = activeTests[currentIndex];
     Serial.printf("[MSP TEST] #%u/%u CMD=%u %s -> TX\n",
                   (unsigned)(currentIndex + 1), (unsigned)activeCount, test.cmd, test.name);
-    testMsp->sendV1(test.cmd);
+    testMsp->requestV1(test.cmd);
     commandStartedAt = millis();
     waiting = true;
   }

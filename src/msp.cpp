@@ -152,7 +152,7 @@ void MSP::debugRaw(uint8_t b) {
   }
 }
 
-void MSP::sendV1Direction(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction) {
+void MSP::messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction) {
   if (!port) return;
 
   uint8_t checksum = size ^ cmd;
@@ -172,17 +172,21 @@ void MSP::sendV1Direction(uint8_t cmd, const uint8_t* payload, uint8_t size, cha
   port->write(checksum);
 }
 
-void MSP::sendV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
-  sendV1Direction(cmd, payload, size, '<');
+void MSP::requestV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+  messageV1(cmd, payload, size, '<');
 }
 
-void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
+void MSP::responseV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+  messageV1(cmd, payload, size, '>');
+}
+
+void MSP::messageV2(uint16_t cmd, const uint8_t* payload, uint16_t size, char direction) {
   if (!port) return;
 
   uint8_t checksum = 0;
   port->write('$');
   port->write('X');
-  port->write('<');
+  port->write(direction);
   port->write(0);
   checksum = crc8(0, 0);
 
@@ -202,6 +206,14 @@ void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   port->write(checksum);
 }
 
+void MSP::requestV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
+  messageV2(cmd, payload, size, '<');
+}
+
+void MSP::responseV2(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+  messageV2(cmd, payload, size, '>');
+}
+
 void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text) {
   if (!text) return;
 
@@ -217,14 +229,14 @@ void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, cons
   memcpy(&payload[4], text, len);
 
   // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
-  sendV1Direction(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4), '>');
+  responseV1(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4));
 }
 
 void MSP::sendDisplayPortDraw() {
   const uint8_t payload[] = { MSP_DP_DRAW_SCREEN };
 
   // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
-  sendV1Direction(MSP_DISPLAYPORT, payload, sizeof(payload), '>');
+  responseV1(MSP_DISPLAYPORT, payload, sizeof(payload));
 }
 
 void MSP::sendCustomOsd(uint8_t index, const char* text) {
@@ -236,7 +248,7 @@ void MSP::sendCustomOsd(uint8_t index, const char* text) {
   payload[0] = MSP2TEXT_CUSTOM_MSG_0 + index;
   payload[1] = len;
   memcpy(&payload[2], text, len);
-  sendV2(MSP2_SET_TEXT, payload, (uint16_t)(len + 2));
+  requestV2(MSP2_SET_TEXT, payload, (uint16_t)(len + 2));
 }
 
 void MSP::sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]) {
@@ -383,7 +395,7 @@ bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
 
 void MSP::requestModeRanges() {
   if (!modeRangeEnabled)
-    sendV1((uint8_t)MSP_MODE_RANGES);
+    requestV1((uint8_t)MSP_MODE_RANGES);
 }
 
 void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
@@ -421,10 +433,6 @@ void MSP::clearUserModeOverride(uint8_t userIndex) {
   userModeRangeValid_[userIndex] = false;
   userModeRanges_[userIndex] = {};
   requestModeRanges();
-}
-
-void MSP::setUser1ModeRange(const ModeRange& range) {
-  setUserModeRange(0, range);
 }
 
 void MSP::parseModeRanges(const MspFrame& f) {
@@ -512,15 +520,14 @@ bool MSP::isUserModeActive(uint8_t userIndex) const {
   return step >= range.startStep && step <= range.endStep;
 }
 
-void MSP::sendSetResult(uint8_t settingId, uint8_t status,
-                        const uint8_t* value, uint8_t valueLen) {
+void MSP::sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value, uint8_t valueLen) {
   uint8_t pl[20];
   if (valueLen > 16) valueLen = 16;
   pl[0] = settingId;
   pl[1] = status;
   pl[2] = valueLen;
   if (value && valueLen) memcpy(&pl[3], value, valueLen);
-  sendV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
+  requestV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
 }
 
 void MSP::sendSettingsReport(uint8_t resolution, uint8_t fps) {
@@ -533,7 +540,7 @@ void MSP::sendSettingsReport(uint8_t resolution, uint8_t fps) {
   pl[n++] = 0x03;
   pl[n++] = 1;
   pl[n++] = fps;
-  sendV2(MSP2_GP_SETTINGS_REPORT, pl, n);
+  requestV2(MSP2_GP_SETTINGS_REPORT, pl, n);
 }
 
 void MSP::printUserModeRanges() const
