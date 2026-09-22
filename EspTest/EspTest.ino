@@ -4,6 +4,10 @@
 // Reuse only the project's MSP implementation; no GoPro/BLE/WiFi code.
 #include "../src/msp.h"
 #include "../src/msp.cpp"
+
+// Include AppSettings implementation for the standalone test build.
+#include "../src/AppSettings.cpp"
+
 #include "MspSequentialQueryTest.h"
 
 // Select exactly one static test case for a test run.
@@ -13,7 +17,14 @@
 constexpr MspTestCase TEST_CASE = MspTestCase::Kiss;
 
 HardwareSerial mspSerial(1);
-MSP msp;
+
+
+// Settings storage used by the MSP class.
+AppSettings appSettings;
+
+// MSP helper used to generate and send MSP/DisplayPort frames to the Air Unit.
+MSP msp(appSettings);
+
 
 static void onMspFrame(const MspFrame &frame)
 {
