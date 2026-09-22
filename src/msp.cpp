@@ -210,7 +210,7 @@ void MSP::requestV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   messageV2(cmd, payload, size, '<');
 }
 
-void MSP::responseV2(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+void MSP::responseV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   messageV2(cmd, payload, size, '>');
 }
 

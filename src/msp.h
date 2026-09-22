@@ -159,6 +159,9 @@ public:
   void update();
   void requestV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
   void responseV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
+  
+  void requestV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
+  void responseV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
 
   void sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text);
   void sendDisplayPortDraw();
@@ -226,7 +229,7 @@ private:
   bool rcValuesValid_ = false;
 
   void messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
-  void messageV2(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
+  void messageV2(uint16_t cmd, const uint8_t* payload, uint16_t size, char direction);
 
   void loadSettings();
   void debugRaw(uint8_t b);
