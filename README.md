@@ -1,190 +1,437 @@
-# GoPro Bridge BLE (ESP32)
+# GoPro Bridge BLE
 
-**ESP32 ↔ GoPro (Open GoPro BLE) ↔ Betaflight (MSP)**
+**ESP32 ↔ GoPro BLE ↔ Flight Controller MSP**
 
-Bridge that puts live action-cam status into your FPV OSD, starts/stops recording from an AUX channel, and can change GoPro settings from the flight controller over MSP.
+GoProBridgeBle is an ESP32-based bridge for controlling a GoPro camera over BLE and exposing camera status, recording control, presets and selected camera settings to a flight controller over MSP.
 
-> Hardware: **ESP32-C3** (primary) · Firmware focus: **Betaflight** (Custom Messages + MSP)  
-> Camera: **GoPro** via [Open GoPro BLE](https://gopro.github.io/OpenGoPro/)
+The current development branch also contains **KISS-specific MSP test/injection support** and Betaflight Custom OSD Message support.
 
 ---
 
-## What it does
+## Current features
 
 | Feature | Description |
-|--------|-------------|
-| **OSD telemetry** | 4× Betaflight Custom Messages (CAMLINK-style layout) |
-| **RC shutter** | Configurable AUX channel → start/stop recording |
-| **BLE link** | Scan, bond, reconnect; multi-packet Open GoPro responses |
-| **Status / settings** | Battery, REC time, remaining time, resolution, FPS, model |
-| **MSP settings API** | Generic set/get settings (e.g. from OSD menu / Lua) |
-| **Web terminal** | SoftAP for BLE config: scan, reconnect, bonds, REC/STOP |
-| **Armed → Wi‑Fi off** | SoftAP disabled while the craft is armed (less RF noise) |
+|---|---|
+| **GoPro BLE** | Scan, connect, reconnect and maintain a bonded GoPro connection |
+| **Session 5 keep-alive** | Periodic keep-alive handling for GoPro Session 5 connections |
+| **Recording control** | Start/stop GoPro recording from MSP/RC or the web terminal |
+| **RC / USER modes** | USER1 controls recording; USER2–USER4 load GoPro presets 1–3 |
+| **USER mapping** | Reads Betaflight USER mode ranges and supports persistent local overrides |
+| **Camera status** | Battery, recording state, recording duration and remaining video time |
+| **Camera settings** | Query/set selected GoPro settings, including resolution and FPS |
+| **Presets** | Discover, cache, list and load GoPro presets |
+| **Hardware information** | Query camera hardware/model information |
+| **Custom OSD** | Sends four camera status lines to the FC using MSP2 Custom Text |
+| **MSP bridge** | MSP v1/v2 communication between FC and ESP32 |
+| **KISS test support** | Dedicated sequential MSP test code for KISS flight controllers |
+| **Web terminal** | Wi-Fi SoftAP with browser terminal, WebSocket logging and REC/STOP/Scan/Reconnect buttons |
+| **Persistent configuration** | RC/USER mappings and license data are stored in ESP32 NVS |
+| **License system** | Device-ID based license activation/checking |
+| **Armed Wi-Fi shutdown** | SoftAP is switched off when the FC reports the craft as armed |
 
-### OSD layout (Custom Message 0–3)
+---
+
+## OSD output
+
+The bridge currently provides four Custom OSD messages:
 
 ```text
-REC 3:23          ← recording + clip duration  /  REC OFF  /  NOLINK
-85% 1H50M         ← battery + remaining video time
-5.3K 25           ← resolution + FPS
-HERO11            ← model (max. 6 chars, uppercase)
+MSG1  REC 3:23
+MSG2  85% 1H50M
+MSG3  5.3K 25
+MSG4  HERO11
 ```
 
-Serial log mirrors the same four lines (`MSG0`…`MSG3`).
+The exact text is generated from the current GoPro state.
+
+If the camera is disconnected, the bridge reports:
+
+```text
+OFFLINE
+```
+
+The four messages are sent through MSP2 Custom Text and can be displayed by Betaflight OSD.
+
+---
+
+## RC / USER mode control
+
+The current firmware uses the Betaflight USER modes:
+
+| FC mode | Bridge action |
+|---|---|
+| **USER1** | GoPro recording start/stop |
+| **USER2** | Load GoPro preset 1 |
+| **USER3** | Load GoPro preset 2 |
+| **USER4** | Load GoPro preset 3 |
+
+The bridge requests the USER mode ranges from the FC and can optionally override them locally.
+
+Example terminal command:
+
+```text
+aux 1 1 1700 2100
+```
+
+This assigns USER1 to AUX1 with an active range of 1700–2100 µs.
+
+Remove a local override:
+
+```text
+aux clear 1
+```
+
+Show all USER mappings:
+
+```text
+aux
+```
+
+The mappings are stored persistently in ESP32 NVS.
+
+---
+
+## MSP / FC communication
+
+The bridge uses:
+
+### MSP v1
+
+For normal FC communication, including:
+
+- `MSP_STATUS` — armed state
+- `MSP_RC` — RC channel values
+- `MSP_MODE_RANGES` — USER mode ranges
+- basic API/status requests
+
+### MSP v2
+
+The current custom GoPro commands are:
+
+| Command | Direction | Function |
+|---|---|---|
+| `0x4001` | FC → ESP | Set GoPro setting |
+| `0x4002` | ESP → FC | Setting result |
+| `0x4003` | FC → ESP | Request settings |
+| `0x4004` | ESP → FC | Settings report |
+
+Betaflight Custom Text is also used for the four OSD messages.
+
+---
+
+## KISS MSP test support
+
+The repository contains a separate MSP test harness under `EspTest/`.
+
+It supports two test profiles:
+
+```text
+Betaflight
+KISS
+```
+
+The KISS profile uses a conservative command list containing only commands intended for the KISS FC. This test code is separate from the normal bridge startup and is useful when developing or verifying MSP communication with KISS hardware.
+
+The test case is selected in:
+
+```text
+EspTest/EspTest.ino
+```
 
 ---
 
 ## Hardware
 
-| Signal | ESP32-C3 (default) | Notes |
-|--------|-------------------|-------|
-| MSP RX | GPIO 20 | ← FC TX |
-| MSP TX | GPIO 21 | → FC RX |
-| 5 V / GND | from FC | common ground |
+The firmware supports:
 
-Cross **TX ↔ RX**. One free UART on the FC, **MSP @ 115200**.
+- **ESP32-C3**
+- **ESP32-C6**
+- **ESP32-S3**
 
-**Board (Arduino IDE):** ESP32C3 Dev Module · partition scheme **Huge APP** (≈3 MB app) recommended.
+Default MSP pins:
+
+| MCU | MSP RX | MSP TX |
+|---|---:|---:|
+| ESP32-C3 | GPIO 20 | GPIO 21 |
+| ESP32-C6 | GPIO 17 | GPIO 16 |
+| ESP32-S3 | GPIO 18 | GPIO 17 |
+
+Connect:
+
+```text
+FC TX  → ESP RX
+FC RX  ← ESP TX
+GND    ↔ GND
+```
+
+MSP baud rate:
+
+```text
+115200
+```
+
+The board selection and pins are defined in:
+
+```text
+src/config.h
+```
 
 ---
 
-## Betaflight setup
+## Software requirements
 
-1. **Ports:** enable **MSP** on the UART used by the ESP (115200).
-2. **OSD:** enable **Custom Message 1–4** (indices 0–3 in firmware) and place them on the screen.
-3. Optional: map an AUX switch for recording (thresholds default 1700 / 1300).
+The project is an Arduino ESP32 project.
 
-Works with analog, HDZero, Walksnail, DJI video links — the ESP talks to the **FC**, not the VTX.
+Required libraries:
+
+- **NimBLE-Arduino**
+- **ESPAsyncWebServer**
+- **AsyncTCP**
+- **ArduinoJson**
+
+The project uses its own lightweight GoPro preset/protobuf parsing code. **nanopb is no longer required.**
+
+There is no Python/nanopb generation step in the current firmware.
 
 ---
 
 ## Quick start
 
-1. Flash this sketch (ESP32 Arduino core, **NimBLE-Arduino**, **ESPAsyncWebServer**, **AsyncTCP**, **ArduinoJson**).
-2. Power the board, open Serial (115200) or join Wi‑Fi:
-   - SSID: `GoProBridge`
-   - Password: `gopro1234`
-   - URL: `http://192.168.4.1`
-3. Put the GoPro in pairing mode → **Scan** / **Reconnect** in the web UI (or Serial commands).
-4. Confirm OSD lines update; test AUX shutter and/or web **REC** / **STOP**.
+1. Open the project in Arduino IDE.
+2. Select the appropriate ESP32 board.
+3. Install the required Arduino libraries.
+4. Select the correct board-specific partition scheme if required by the build.
+5. Flash `GoProBridgeBle.ino`.
+6. Connect the ESP32 MSP UART to a free FC UART configured for MSP at 115200 baud.
+7. Power the FC/ESP32.
+8. Put the GoPro into pairing mode if it is not already bonded.
+9. Use the web terminal or serial terminal to scan/connect.
 
 ---
 
-## Python / Nanopb
+## Web terminal
 
-Create the Python virtual environment from the project root:
+When the bridge is running, it creates a Wi-Fi SoftAP.
 
-```bash
-python -m venv .venv
-(source .venv/bin/activate) or (.venv\Scripts\activate)
-python -m pip install nanopb 
-python -m pip install grpcio-tools
-python tools/generate_nanopb.py
-```
+Default configuration:
 
-Activate it:
+| Setting | Value |
+|---|---|
+| SSID | `GoProBridge` |
+| Password | `gopro1234` |
+| Channel | 1 |
+| Web interface | `http://192.168.4.1` |
 
-```bash
-# Windows
-.venv\Scripts\activate
+The browser interface provides:
 
-# macOS / Linux
-source .venv/bin/activate
-```
+- REC
+- STOP
+- Scan
+- Reconnect
+- live terminal output
+- command input
 
----
-
-## Web terminal commands
-
-| Command | Action |
-|---------|--------|
-| `scan` | BLE scan + connect |
-| `reconnect` | Disconnect and connect via bonds |
-| `rec` / `stop` | Shutter on / off |
-| `bonds` / `clear` | List / delete bonds |
-| `aux` / `aux <n>` | Show / set RC shutter channel (0-based, stored in NVS) |
-| `status` / `hw` | Link status / hardware info |
-| `settings` / `get` / `set` | Query and change GoPro settings |
-| `presets` | List cached GoPro presets |
-| `help` | Help |
-
-Buttons: **REC**, **STOP**, **Scan**, **Reconnect**.
+The SoftAP is automatically disabled after the FC reports **ARMED**.
 
 ---
 
-## MSP API (custom, FC ↔ ESP)
+## Terminal commands
 
-| ID | Direction | Role |
-|----|-----------|------|
-| `0x4001` | FC → ESP | **SET_SETTING** `[id][len][value…]` (generic Open GoPro setting) |
-| `0x4002` | ESP → FC | **SET_RESULT** `[id][status][len][value…]` |
-| `0x4003` | FC → ESP | **GET_SETTINGS** |
-| `0x4004` | ESP → FC | **SETTINGS_REPORT** (currently Res + FPS) |
+Serial and web terminal use the same command interface.
 
-Also used internally: MSP_STATUS (armed), MSP_RC (AUX), MSP2_SET_TEXT (Custom OSD).
-
----
-
-## Project layout
+### Connection
 
 ```text
-GoProBridgeBle.ino   Main loop, MSP handlers and OSD
-Camera.h / .cpp      NimBLE client, Open GoPro query/command, bonds
-msp.h / .cpp         MSP v1/v2, Custom Text / OSD
-WebTerminal.h / .cpp SoftAP, WebSocket, command handling and logging
-CommandParser.*      JSON/text command helper
-config.h             Pins, Wi‑Fi, RC defaults
+scan
+reconnect
+bonded
+bonded <n>
+bonds
+clear
+channels
+```
+
+### Recording
+
+```text
+rec
+stop
+```
+
+### Camera status
+
+```text
+status
+hw
+info
+osd
+```
+
+### Settings
+
+```text
+settings
+get <id>
+set <id> <value>
+```
+
+Example:
+
+```text
+get 2
+set 2 27
+get 3
+set 3 8
+```
+
+### Presets
+
+```text
+presets
+load <index>
+```
+
+### USER mode mapping
+
+```text
+aux
+aux <user> <auxChannel> <start> <end>
+aux clear <user>
+usermodes
+```
+
+### Device / license
+
+```text
+device
+LICENSE:<json>
+clearlicense
+```
+
+### Help
+
+```text
+help
 ```
 
 ---
 
-## Compared to similar products
+## GoPro protocol implementation
 
-This project is in the same problem space as commercial modules such as **CAMLINK** (it’s FPV) and **RECon32**, with a different trade-off: **own protocol extensions** and flexible Betaflight requirements. Licensing is up to you (private, shared, or open source later).
+The bridge communicates with the GoPro using the **Open GoPro BLE protocol**.
 
-| | This project | CAMLINK | RECon32 |
-|--|--------------|---------|---------|
-| Source / license | Your choice | Closed product | Early-access / private source |
-| MCU | ESP32-C3 | Custom module | ESP32-C3 / S3 |
-| Cameras | GoPro (Open GoPro) | Multi-brand (model list) | GoPro + some DJI |
-| OSD | 4 custom messages | 4 custom messages | 2 custom messages |
-| BF requirement | Flexible (Custom Msg + MSP) | ≥ 2025.12 | ≥ 2025.12.1 (API 1.47) |
-| Settings from FC | MSP `0x4001`… | Presets / setup UI | Portal / RC focus |
-| Setup | SoftAP web terminal | SoftAP + polished UI | SoftAP portal + USB web install |
+The implementation currently handles:
 
-Use this if you want to **modify behaviour**, add MSP features, or run on an ESP32-C3 you already own.
+- BLE service/characteristics
+- command requests/responses
+- query requests/responses
+- status updates
+- setting updates
+- hardware information
+- preset discovery
+- preset loading
+- selected setting changes
+- multi-packet message assembly
+- bonded reconnect
+- Session 5 keep-alive
 
----
-
-## Configuration (`config.h`)
-
-- `MSP_RX_PIN` / `MSP_TX_PIN` – per chip
-- `MSP_RC_SHUTTER_CH` – default AUX index (runtime: `aux <n>`, NVS)
-- `MSP_RC_HIGH_THRESHOLD` / `LOW` – REC on/off
-- `WIFI_AP_SSID` / `PASS` – SoftAP
-
-Debug: set `appDebug` in the sketch to enable verbose BLE/MSP logs.
+GoPro protocol handling is implemented in the `src/` code and does not depend on generated nanopb sources.
 
 ---
 
-## Safety notes
+## Project structure
 
-- Experimental DIY firmware — bench-test without props.
-- The bridge does **not** control motors or flight modes; it only uses MSP telemetry/RC and camera BLE.
-- Wi‑Fi SoftAP is for ground configuration; it is turned off when the FC reports **armed**.
+```text
+GoProBridgeBle.ino
+│
+├── src/
+│   ├── Esp32CamBridge.*     BLE connection and bridge control
+│   ├── Camera.*             GoPro protocol/state handling
+│   ├── GoProProtocol.*      Protocol constants
+│   ├── msp.*                MSP v1/v2 and Custom OSD
+│   ├── MsgAssembler.*       Multi-packet response assembly
+│   ├── PresetIdParser.*     Lightweight preset parsing
+│   ├── ProtoBuff.*          Lightweight protobuf/preset handling
+│   ├── PresetControl.*      Preset loading
+│   ├── WebTerminal.*        SoftAP/WebSocket terminal
+│   ├── AppSettings.*        Persistent NVS settings
+│   ├── License.*             Device license handling
+│   ├── config.h             MCU pins and configuration
+│   └── SerialDebug.*        Debug output
+│
+└── EspTest/
+    ├── EspTest.ino
+    └── MspSequentialQueryTest.*
+```
+
+---
+
+## Configuration
+
+Main configuration is in:
+
+```text
+src/config.h
+```
+
+Important values include:
+
+- MSP baud rate
+- MSP RX/TX pins
+- SoftAP SSID/password/channel
+- default RC shutter channel
+- RC recording thresholds
+- polling intervals
+
+Runtime USER mode overrides are stored in ESP32 NVS.
+
+---
+
+## Debugging
+
+Set:
+
+```cpp
+bool appDebug = true;
+```
+
+in `GoProBridgeBle.ino` to enable verbose debug output.
+
+The serial monitor uses:
+
+```text
+115200 baud
+```
+
+The web terminal mirrors relevant output over its WebSocket connection.
+
+---
+
+## Safety
+
+This is experimental FPV/camera bridge firmware.
+
+- Bench-test without propellers.
+- The bridge does not control motors or flight modes.
+- MSP is used for FC status/RC information and camera-related communication.
+- The Wi-Fi SoftAP is intended for configuration on the ground.
+- Do not rely on the camera bridge for any safety-critical flight function.
 
 ---
 
 ## License
 
-**Not required to be open source.** Choose what fits you (private, shared, commercial, or an open license later).
+The project contains a device-based license mechanism. The repository license terms should be treated separately from the runtime license/activation mechanism.
 
-Open GoPro is a protocol by GoPro; this project is an independent implementation and is not affiliated with GoPro, it’s FPV, or RECon32.
+The project is an independent implementation and is not affiliated with GoPro.
 
 ---
 
 ## Credits
 
-- [Open GoPro](https://gopro.github.io/OpenGoPro/) – BLE protocol documentation  
-- NimBLE-Arduino, ESPAsyncWebServer, ArduinoJson  
-- Betaflight MSP / Custom Messages ecosystem  
+- [Open GoPro](https://gopro.github.io/OpenGoPro/) — GoPro BLE protocol documentation
+- NimBLE-Arduino
+- ESPAsyncWebServer
+- AsyncTCP
+- ArduinoJson
+- Betaflight MSP / Custom Text ecosystem
