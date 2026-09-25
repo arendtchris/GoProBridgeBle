@@ -190,6 +190,8 @@ public:
   bool isRcFrame(const MspFrame& f) const;
 
   void requestModeRanges();
+  /** True after a valid MSP_MODE_RANGES response was received. */
+  bool modeRangesReceived() const { return modeRangesReceived_; }
   const ModeRange& userModeRange(uint8_t userIndex) const;
 
   bool isUserModeRangeOverride(uint8_t userIndex) const {
@@ -218,7 +220,7 @@ private:
   MspParser parser;
   MspFrame last;
   bool debugEnabled = false;
-  bool modeRangeEnabled = false;
+  bool modeRangesReceived_ = false;
   FrameCallback frameCb = nullptr;
 
   ModeRange userModeRanges_[USER_MODE_COUNT] = {};

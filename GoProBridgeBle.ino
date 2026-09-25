@@ -141,6 +141,7 @@ void loop() {
   if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
     lastRcPoll = millis();
     msp.requestV1(105);
+    msp.requestModeRanges();
   }
   static uint32_t lastStatusPoll = 0;
   if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
