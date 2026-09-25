@@ -2,14 +2,13 @@
 
 #include "SerialDebug.h"
 #include "ProtoBuff.h"
-#include "PresetIdParser.h"
 #include <stdint.h>
 #include <string.h>
 #include <string>
 
 class Camera {
 public:
-  static constexpr uint8_t MAX_PRESETS = PresetIdParser::MAX_PRESETS;
+  static constexpr uint8_t MAX_PRESETS = 32;
   static constexpr uint8_t MAX_PRESET_GROUPS = ProtoBuff::MAX_PRESET_GROUPS;
   static constexpr uint8_t MAX_SETTINGS_PER_PRESET = ProtoBuff::MAX_SETTINGS_PER_PRESET;
 
@@ -116,7 +115,7 @@ private:
   void onQueryStatusValuesResponse(uint8_t* data, size_t length);
   void onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length);
 
-  void applyPresetIds(const PresetIdParser& parser);
+  void applyPresetStatus(const ProtoBuff::PresetStatus& status);
   void addPreset(const PresetInfo& preset);
 
   uint8_t  batteryPercent_ = 0;
