@@ -317,7 +317,7 @@ void WebTerminal::handleUserCommand(const String &cmd)
     return;
   }
 
-  if (low.equals("aux") || low.equals("usermodes") || low.equals("user") || low.equals("mappings"))
+  if (low.equals("aux") || low.equals("usermodes") || low.equals("mappings"))
   {
     if (low.equals("aux")) {
       println("Usage: aux <user> <auxChannel> <start> <end>");
@@ -515,6 +515,91 @@ void WebTerminal::handleUserCommand(const String &cmd)
     printf("  MSG4: %s\n", line);
     return;
   }
+
+  // ---- USER2-4 → preset slot bindings ----
+  if (low.equals("user") || low.equals("users") || low.equals("bindings"))
+  {
+    println("--- USER → Preset bindings ---");
+    println("  USER1: REC (shutter)");
+    for (uint8_t u = 1; u <= 3; ++u)
+    {
+      const uint8_t slot = settings_->getUserPresetSlot(u);
+      if (slot == AppSettings::PRESET_SLOT_DISABLED)
+        printf("  USER%u: disabled\n", u + 1);
+      else
+      {
+        char titleBuf[16];
+        const char *label = "?";
+        if (bridge_->camera().getPresetCount() > slot)
+          label = bridge_->camera().getPresetTitleLabel(slot, titleBuf, sizeof(titleBuf));
+        printf("  USER%u: preset slot %u  (%s)\n", u + 1, slot, label);
+      }
+    }
+    println("Set:  user <2|3|4> <slot>   (slot 0-based, same as load)");
+    println("Off:  user <2|3|4> off");
+    println("Def:  user clear <2|3|4>");
+    return;
+  }
+
+  if (low.startsWith("user clear "))
+  {
+    String arg = c.substring(11);
+    arg.trim();
+    const int user = arg.toInt();
+    if (user < 2 || user > 4 || arg != String(user))
+    {
+      println("Usage: user clear <2|3|4>");
+      return;
+    }
+    settings_->clearUserPresetSlot((uint8_t)(user - 1));
+    const uint8_t slot = settings_->getUserPresetSlot((uint8_t)(user - 1));
+    printf("USER%u reset to default slot %u\n", user, slot);
+    return;
+  }
+
+  if (low.startsWith("user "))
+  {
+    char args[48];
+    String rest = c.substring(5);
+    rest.trim();
+    rest.toCharArray(args, sizeof(args));
+    char *tok1 = strtok(args, " \t");
+    char *tok2 = strtok(nullptr, " \t");
+    if (!tok1 || !tok2 || strtok(nullptr, " \t"))
+    {
+      println("Usage: user <2|3|4> <slot|off>");
+      println("Example: user 2 1");
+      return;
+    }
+    const int user = atoi(tok1);
+    if (user < 2 || user > 4)
+    {
+      println("USER must be 2, 3 or 4 (USER1 is REC)");
+      return;
+    }
+    uint8_t slot;
+    String tok2s(tok2);
+    tok2s.toLowerCase();
+    if (tok2s == "off" || tok2s == "none" || tok2s == "-")
+      slot = AppSettings::PRESET_SLOT_DISABLED;
+    else
+    {
+      const int s = atoi(tok2);
+      if (s < 0 || s > 31)
+      {
+        println("slot must be 0..31 or off");
+        return;
+      }
+      slot = (uint8_t)s;
+    }
+    settings_->setUserPresetSlot((uint8_t)(user - 1), slot);
+    if (slot == AppSettings::PRESET_SLOT_DISABLED)
+      printf("USER%u → disabled (saved)\n", user);
+    else
+      printf("USER%u → preset slot %u (saved)\n", user, slot);
+    return;
+  }
+
   if (c.equalsIgnoreCase("presets"))
   {
     if (!bridge_->isConnected())
@@ -584,6 +669,9 @@ void WebTerminal::handleUserCommand(const String &cmd)
     println("  settings         Query Res/FPS");
     println("  get <id>         Query setting ID");
     println("  set <id> <val>   Set setting (1 byte)");
+    println("  user             Show USER2-4 → preset bindings");
+    println("  user <2|3|4> <n> Bind USER to preset slot n (0-based)");
+    println("  user clear <2|3|4>  Reset binding to default");
     println("  presets          List cached GoPro presets");
     println("  load <index>     Load cached GoPro preset");
     println("  osd              Show OSD lines");
