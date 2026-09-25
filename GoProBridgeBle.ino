@@ -49,13 +49,22 @@ void onMspFrame(const MspFrame& f) {
     // USER1 controls recording only. The bridge owns the shutter edge logic.
     bridge.applyUserModeShutter(msp.isUserModeActive(0));
 
-    // USER2..USER4 activate GoPro presets 1..3 on the rising edge.
+    // USER2..USER4 → bound preset slot (NVS), rising edge only.
     for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
       const bool active = msp.isUserModeActive(i);
       if (active && !userPresetActive[i]) {
-        const uint8_t presetIndex = i - 1;
-        Serial.printf("[MSP] USER%u → Preset %u\n", i + 1, presetIndex + 1);
-        bridge.loadPreset(presetIndex);
+        const uint8_t slot = settings.getUserPresetSlot(i);
+        if (slot == AppSettings::PRESET_SLOT_DISABLED) {
+          Serial.printf("[MSP] USER%u → preset binding disabled\n", i + 1);
+        } else if (slot >= bridge.camera().getPresetCount()) {
+          Serial.printf("[MSP] USER%u → slot %u out of range (have %u)\n",
+                        i + 1, slot, bridge.camera().getPresetCount());
+        } else {
+          Serial.printf("[MSP] USER%u → preset slot %u (id=%lu)\n",
+                        i + 1, slot,
+                        static_cast<unsigned long>(bridge.camera().getPresetId(slot)));
+          bridge.loadPreset(slot);
+        }
       }
       userPresetActive[i] = active;
     }
@@ -110,8 +119,6 @@ void startBridge() {
   delay(150);
   bridge.registerSettingUpdates();
 
-  // Lightweight preset discovery: only uint32 preset IDs are retained.
-  // Current preset ID is queried separately via legacy status 0x61.
   delay(150);
   bridge.queryAvailablePresets();
   delay(50);

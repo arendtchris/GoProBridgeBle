@@ -5,7 +5,20 @@ static const char* userModeKey(uint8_t userIndex) {
   static const char* const keys[] = {"um0", "um1", "um2", "um3"};
   return userIndex < 4 ? keys[userIndex] : nullptr;
 }
+
+// USER2..4 only (userIndex 1..3)
+static const char* userPresetKey(uint8_t userIndex) {
+  static const char* const keys[] = {nullptr, "up1", "up2", "up3"};
+  return (userIndex >= 1 && userIndex <= 3) ? keys[userIndex] : nullptr;
 }
+
+static uint8_t defaultPresetSlot(uint8_t userIndex) {
+  // USER2→0, USER3→1, USER4→2
+  if (userIndex >= 1 && userIndex <= 3)
+    return static_cast<uint8_t>(userIndex - 1);
+  return AppSettings::PRESET_SLOT_DISABLED;
+}
+} // namespace
 
 bool AppSettings::begin() {
   if (!prefs_.begin(NS, true)) {
@@ -82,6 +95,49 @@ void AppSettings::setUserModeOverride(uint8_t userIndex, uint8_t auxChannel,
 void AppSettings::clearUserModeOverride(uint8_t userIndex) {
   const char* key = userModeKey(userIndex);
   if (!key) return;
+
+  if (openWrite()) {
+    prefs_.remove(key);
+    close();
+  }
+}
+
+uint8_t AppSettings::getUserPresetSlot(uint8_t userIndex) const {
+  const char* key = userPresetKey(userIndex);
+  if (!key)
+    return PRESET_SLOT_DISABLED;
+
+  Preferences p;
+  if (!p.begin(NS, true))
+    return defaultPresetSlot(userIndex);
+
+  // 0xFE = never written → use default. 0xFF = explicitly disabled.
+  const uint8_t v = p.getUChar(key, 0xFE);
+  p.end();
+
+  if (v == 0xFE)
+    return defaultPresetSlot(userIndex);
+  return v;
+}
+
+void AppSettings::setUserPresetSlot(uint8_t userIndex, uint8_t presetIndex) {
+  const char* key = userPresetKey(userIndex);
+  if (!key)
+    return;
+  // allow 0..31 or DISABLED
+  if (presetIndex != PRESET_SLOT_DISABLED && presetIndex > 31)
+    return;
+
+  if (openWrite()) {
+    prefs_.putUChar(key, presetIndex);
+    close();
+  }
+}
+
+void AppSettings::clearUserPresetSlot(uint8_t userIndex) {
+  const char* key = userPresetKey(userIndex);
+  if (!key)
+    return;
 
   if (openWrite()) {
     prefs_.remove(key);
