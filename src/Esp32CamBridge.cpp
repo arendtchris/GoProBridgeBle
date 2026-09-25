@@ -343,7 +343,19 @@ bool Esp32CamBridge::finishConnect()
                  lastPeerName_.empty() ? "-" : lastPeerName_.c_str(),
                  lastPeerAddr_.c_str());
 
+  // Post-connect setup: always run after any successful connect path
+  // (boot, scan, bonded, reconnect, auto-reconnect).
   queryHardwareInfo();
+  delay(50);
+  registerStatusUpdates();
+  delay(50);
+  registerSettingUpdates();
+  delay(50);
+  if (queryAvailablePresets())
+    presetsQueried_ = true;
+  delay(50);
+  querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
+
   return true;
 }
 

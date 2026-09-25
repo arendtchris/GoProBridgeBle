@@ -107,15 +107,10 @@ void startBridge() {
   delay(50);
   bridge.begin();
   delay(50);
-  if (!bridge.connectAuto(5000)) Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
-  delay(50);
-  bridge.registerStatusUpdates();
-  delay(50);
-  bridge.registerSettingUpdates();
-  delay(50);
-  bridge.queryAvailablePresets();
-  delay(50);
-  bridge.querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
+  // Register/status/preset queries run inside finishConnect() after any
+  // successful connect (boot, scan, bonded, reconnect, auto-reconnect).
+  if (!bridge.connectAuto(5000))
+    Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
 }
 
 void setup() {
