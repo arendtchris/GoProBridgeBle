@@ -156,13 +156,13 @@ static void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *, AwsEventType typ
 }
 
 void WebTerminal::configure(Esp32CamBridge &bridge, MSP &msp, AppSettings &settings,
-                            License &license, StartCallback startCallback)
+                            License &license)
 {
   bridge_ = &bridge;
   msp_ = &msp;
   settings_ = &settings;
   license_ = &license;
-  startCallback_ = startCallback;
+
   s_terminal = this;
 }
 
@@ -237,8 +237,7 @@ void WebTerminal::checkLicense(const String &cmd)
   }
   if (license_->activate(jsonDoc["hash"]))
   {
-    if (startCallback_)
-      startCallback_();
+   println("License activation successful");
   }
 }
 

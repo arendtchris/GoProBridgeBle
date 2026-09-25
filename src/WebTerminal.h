@@ -12,8 +12,7 @@ class WebTerminal {
 public:
   using StartCallback = std::function<void()>;
 
-  void configure(Esp32CamBridge& bridge, MSP& msp, AppSettings& settings,
-                 License& license, StartCallback startCallback);
+  void configure(Esp32CamBridge& bridge, MSP& msp, AppSettings& settings, License& license);
   bool begin();
   void stop();
   void update();
@@ -56,7 +55,7 @@ private:
   MSP* msp_ = nullptr;
   AppSettings* settings_ = nullptr;
   License* license_ = nullptr;
-  StartCallback startCallback_;
+  
 
   bool started = false;
   bool routesBound = false;

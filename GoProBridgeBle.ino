@@ -24,8 +24,7 @@ License license(settings);
 MSP msp(settings, appDebug);
 
 static bool droneArmed = false;
-static bool webLockedOff = false;
-static bool bridgeStarted = false;
+
 static bool userPresetActive[MSP::USER_MODE_COUNT] = {};
 
 void startBridge();
@@ -39,8 +38,7 @@ void onMspFrame(const MspFrame& f) {
       if (droneArmed) {
         Serial.println("[MSP] ARMED → WiFi SoftAP off (stays off)");
         web.stop();
-        webLockedOff = true;
-      } else Serial.println("[MSP] DISARMED (WiFi SoftAP remains off)");
+      }
     }
     return;
   }
@@ -57,12 +55,8 @@ void onMspFrame(const MspFrame& f) {
         if (slot == AppSettings::PRESET_SLOT_DISABLED) {
           Serial.printf("[MSP] USER%u → preset binding disabled\n", i + 1);
         } else if (slot >= bridge.camera().getPresetCount()) {
-          Serial.printf("[MSP] USER%u → slot %u out of range (have %u)\n",
-                        i + 1, slot, bridge.camera().getPresetCount());
+          Serial.printf("[MSP] USER%u → slot %u out of range (have %u)\n",  i + 1, slot, bridge.camera().getPresetCount());
         } else {
-          Serial.printf("[MSP] USER%u → preset slot %u (id=%lu)\n",
-                        i + 1, slot,
-                        static_cast<unsigned long>(bridge.camera().getPresetId(slot)));
           bridge.loadPreset(slot);
         }
       }
@@ -84,42 +78,41 @@ void onMspFrame(const MspFrame& f) {
 void updateOsdFromCamera() {
   if (!bridge.isConnected()) {
     msp.sendCustomOsd(0, "OFFLINE");
+    msp.sendCustomOsd(1, "--");
+    msp.sendCustomOsd(2, "--");
+    msp.sendCustomOsd(3, "--");
     return;
+  } else {
+    char line[32];
+    bridge.camera().getCustomOsdMsg1(line, sizeof(line));
+    msp.sendCustomOsd(0, line);
+    bridge.camera().getCustomOsdMsg2(line, sizeof(line));
+    msp.sendCustomOsd(1, line);
+    bridge.camera().getCustomOsdMsg3(line, sizeof(line));
+    msp.sendCustomOsd(2, line);
+    bridge.camera().getCustomOsdMsg4(line, sizeof(line));
+    msp.sendCustomOsd(3, line);
   }
-  char line[32];
-  bridge.camera().getCustomOsdMsg1(line, sizeof(line));
-  msp.sendCustomOsd(0, line);
-  bridge.camera().getCustomOsdMsg2(line, sizeof(line));
-  msp.sendCustomOsd(1, line);
-  bridge.camera().getCustomOsdMsg3(line, sizeof(line));
-  msp.sendCustomOsd(2, line);
-  bridge.camera().getCustomOsdMsg4(line, sizeof(line));
-  msp.sendCustomOsd(3, line);
 }
-
 void startBridge() {
-  if (bridgeStarted) return;
-  bridgeStarted = true;
-  SerialDebug.setDebug(appDebug);
-  if (!webLockedOff) web.begin();
-  else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
-  bridge.begin();
 
-  //  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
+  SerialDebug.setDebug(appDebug);
+  web.begin();
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
   msp.onFrame(onMspFrame);
   delay(50);
   msp.requestV1(1);
   delay(50);
   msp.requestModeRanges();
-
+  delay(50);
+  bridge.begin();
+  delay(50);
   if (!bridge.connectAuto(5000)) Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
-  delay(150);
+  delay(50);
   bridge.registerStatusUpdates();
-  delay(150);
+  delay(50);
   bridge.registerSettingUpdates();
-
-  delay(150);
+  delay(50);
   bridge.queryAvailablePresets();
   delay(50);
   bridge.querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
@@ -129,9 +122,7 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   settings.begin();
-  web.configure(bridge, msp, settings, license, []() {
-    startBridge();
-  });
+  web.configure(bridge, msp, settings, license);
   Serial.println();
   Serial.println("========================================");
   Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
