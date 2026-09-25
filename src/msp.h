@@ -5,22 +5,122 @@
 #include "config.h"
 #include "AppSettings.h"
 
-#define MSP_DISPLAYPORT            182
-#define MSP_DP_HEARTBEAT           0
-#define MSP_DP_RELEASE             1
-#define MSP_DP_CLEAR_SCREEN        2
-#define MSP_DP_WRITE_STRING         3
-#define MSP_DP_DRAW_SCREEN         4
-#define MSP_DP_OPTIONS              5
-#define MSP_DP_SYS                  6
-#define MSP2_SET_TEXT              0x3007
+// MSP V1 commands
+#define MSP_API_VERSION                 0x01
+#define MSP_FC_VARIANT                  0x02
+#define MSP_FC_VERSION                  0x03
+#define MSP_BOARD_INFO                  0x04
+#define MSP_BUILD_INFO                  0x05
+#define MSP_NAME                        0x0A
+#define MSP_BATTERY_CONFIG              0x20
+#define MSP_MODE_RANGES                 0x22
+#define MSP_FEATURE_CONFIG              0x24
+#define MSP_BOARD_ALIGNMENT_CONFIG      0x26
+#define MSP_CURRENT_METER_CONFIG        0x28
+#define MSP_MIXER_CONFIG                0x2A
+#define MSP_RX_CONFIG                   0x2C
+#define MSP_LED_COLORS                  0x2E
+#define MSP_LED_STRIP_CONFIG            0x30
+#define MSP_RSSI_CONFIG                 0x32
+#define MSP_ADJUSTMENT_RANGES           0x34
+#define MSP_CF_SERIAL_CONFIG             0x36
+#define MSP_VOLTAGE_METER_CONFIG        0x38
+#define MSP_SONAR_ALTITUDE              0x3A
+#define MSP_PID_CONTROLLER              0x3B
+#define MSP_ARMING_CONFIG               0x3D
+#define MSP_RX_MAP                      0x40
+#define MSP_DATAFLASH_SUMMARY           0x46
+#define MSP_DATAFLASH_READ              0x47
+#define MSP_FAILSAFE_CONFIG             0x4B
+#define MSP_RXFAIL_CONFIG               0x4D
+#define MSP_SDCARD_SUMMARY              0x4F
+#define MSP_BLACKBOX_CONFIG             0x50
+#define MSP_TRANSPONDER_CONFIG          0x52
+#define MSP_OSD_CONFIG                  0x54
+#define MSP_OSD_CHAR_READ               0x56
+#define MSP_VTX_CONFIG                  0x58
+#define MSP_ADVANCED_CONFIG             0x5A
+#define MSP_FILTER_CONFIG               0x5C
+#define MSP_PID_ADVANCED                0x5E
+#define MSP_SENSOR_CONFIG               0x60
+#define MSP_CAMERA_CONTROL              0x62
+#define MSP_STATUS                      0x65
+#define MSP_RAW_IMU                     0x66
+#define MSP_SERVO                       0x67
+#define MSP_MOTOR                       0x68
+#define MSP_RC                          0x69
+#define MSP_RAW_GPS                     0x6A
+#define MSP_COMP_GPS                    0x6B
+#define MSP_ATTITUDE                    0x6C
+#define MSP_ALTITUDE                    0x6D
+#define MSP_ANALOG                      0x6E
+#define MSP_RC_TUNING                   0x6F
+#define MSP_PID                         0x70
+#define MSP_BOXNAMES                    0x74
+#define MSP_PIDNAMES                    0x75
+#define MSP_WP                          0x76
+#define MSP_BOXIDS                      0x77
+#define MSP_SERVO_CONFIGURATIONS        0x78
+#define MSP_NAV_STATUS                  0x79
+#define MSP_NAV_CONFIG                  0x7A
+#define MSP_MOTOR_3D_CONFIG             0x7C
+#define MSP_RC_DEADBAND                 0x7D
+#define MSP_SENSOR_ALIGNMENT            0x7E
+#define MSP_LED_STRIP_MODECOLOR         0x7F
+#define MSP_VOLTAGE_METERS              0x80
+#define MSP_CURRENT_METERS              0x81
+#define MSP_BATTERY_STATE               0x82
+#define MSP_MOTOR_CONFIG                0x83
+#define MSP_GPS_CONFIG                  0x84
+#define MSP_COMPASS_CONFIG              0x85
+#define MSP_ESC_SENSOR_DATA             0x86
+#define MSP_GPS_RESCUE                  0x87
+#define MSP_GPS_RESCUE_PIDS             0x88
+#define MSP_VTXTABLE_BAND               0x89
+#define MSP_VTXTABLE_POWERLEVEL         0x8A
+#define MSP_MOTOR_TELEMETRY             0x8B
+#define MSP_SIMPLIFIED_TUNING           0x8C
+#define MSP_CALCULATE_SIMPLIFIED_PID    0x8E
+#define MSP_CALCULATE_SIMPLIFIED_GYRO   0x8F
+#define MSP_CALCULATE_SIMPLIFIED_DTERM  0x90
+#define MSP_VALIDATE_SIMPLIFIED_TUNING  0x91
+#define MSP_STATUS_EX                   0x96
+#define MSP_UID                         0xA0
+#define MSP_GPSSVINFO                   0xA4
+#define MSP_GPSSTATISTICS               0xA6
+#define MSP_ATTITUDE_QUATERNION         0xA7
+#define MSP_OSD_VIDEO_CONFIG            0xB4
+#define MSP_DISPLAYPORT                 0xB6
+#define MSP_BEEPER_CONFIG               0xB8
+#define MSP_TX_INFO                     0xBB
+#define MSP_OSD_CANVAS                  0xBD
+#define MSP_MULTIPLE_MSP                0xE6
+#define MSP_MODE_RANGES_EXTRA           0xEE
+#define MSP_ACC_TRIM                    0xF0
+#define MSP_SERVO_MIX_RULES             0xF1
+#define MSP_RTC                         0xF7
+#define MSP_DEBUGMSG                    0xFD
+#define MSP_DEBUG                      0xFE
 
-#define MSP2_GP_SET_SETTING         0x4001
-#define MSP2_GP_SET_RESULT          0x4002
-#define MSP2_GP_GET_SETTINGS        0x4003
-#define MSP2_GP_SETTINGS_REPORT     0x4004
-#define MSP2TEXT_CUSTOM_MSG_0      7
-#define CUSTOM_MSG_MAX_NUM         4
+// MSP DisplayPort subcommands
+#define MSP_DP_HEARTBEAT                0x00
+#define MSP_DP_RELEASE                  0x01
+#define MSP_DP_CLEAR_SCREEN             0x02
+#define MSP_DP_WRITE_STRING             0x03
+#define MSP_DP_DRAW_SCREEN              0x04
+#define MSP_DP_OPTIONS                  0x05
+#define MSP_DP_SYS                      0x06
+
+// MSP V2 commands
+#define MSP2_SET_TEXT                   0x3007
+#define MSP2_GP_SET_SETTING             0x4001
+#define MSP2_GP_SET_RESULT              0x4002
+#define MSP2_GP_GET_SETTINGS            0x4003
+#define MSP2_GP_SETTINGS_REPORT         0x4004
+
+#define MSP2TEXT_CUSTOM_MSG_0           0x07
+#define CUSTOM_MSG_MAX_NUM              0x04
+
 
 struct MspFrame {
   bool     isV2;
@@ -57,20 +157,20 @@ public:
 
   void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t baud = MSP_BAUD);
   void update();
+  void requestV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
+  void responseV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
+  
+  void requestV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
+  void responseV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
 
-  void sendV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
-  void sendV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
+  void sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text);
+  void sendDisplayPortDraw();
 
   void sendCustomOsd(uint8_t index, const char* text);
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
-  void sendSetResult(uint8_t settingId, uint8_t status,
-                     const uint8_t* value = nullptr, uint8_t valueLen = 0);
+  void sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value = nullptr, uint8_t valueLen = 0);
   void sendSettingsReport(uint8_t resolution, uint8_t fps);
-
-  static constexpr uint16_t CMD_STATUS      = 101;
-  static constexpr uint16_t CMD_RC          = 105;
-  static constexpr uint16_t CMD_MODE_RANGES = 34;
 
   static constexpr uint8_t MODE_USER1 = 0x28;
   static constexpr uint8_t MODE_USER2 = 0x29;
@@ -102,16 +202,7 @@ public:
   void setUserModeRange(uint8_t userIndex, const ModeRange& range);
   void setUserModeOverride(uint8_t userIndex, const ModeRange& range);
   void clearUserModeOverride(uint8_t userIndex);
-  void setUser1ModeRange(const ModeRange& range);
-
-  // Legacy RC shutter selection. This is intentionally an explicit local
-  // override, not a replacement for Betaflight's MSP_MODE_RANGES mapping.
-  void setRcChannel(uint8_t channel) {
-    if (channel < 4 || channel >= MAX_RC_CHANNELS)
-      return;
-    setUser1ModeRange({(uint8_t)(channel - 4), 32, 48});
-  }
-
+  
   bool isUserModeActive(uint8_t userIndex) const;
   bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
   bool rcChannel(const MspFrame& f, uint16_t& value) const;
@@ -136,6 +227,9 @@ private:
   uint16_t rcValues_[MAX_RC_CHANNELS] = {};
   uint8_t rcChannelCount_ = 0;
   bool rcValuesValid_ = false;
+
+  void messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
+  void messageV2(uint16_t cmd, const uint8_t* payload, uint16_t size, char direction);
 
   void loadSettings();
   void debugRaw(uint8_t b);

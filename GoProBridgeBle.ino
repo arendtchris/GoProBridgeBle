@@ -100,7 +100,7 @@ void startBridge() {
   msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
   msp.onFrame(onMspFrame);
   delay(50);
-  msp.sendV1(1);
+  msp.requestV1(1);
   delay(50);
   msp.requestModeRanges();
 
@@ -147,12 +147,12 @@ void loop() {
   static uint32_t lastRcPoll = 0;
   if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
     lastRcPoll = millis();
-    msp.sendV1(105);
+    msp.requestV1(105);
   }
   static uint32_t lastStatusPoll = 0;
   if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
     lastStatusPoll = millis();
-    msp.sendV1(101);
+    msp.requestV1(101);
     msp.requestModeRanges();
   }
   static uint32_t lastOsd = 0;

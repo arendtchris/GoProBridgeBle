@@ -126,9 +126,9 @@ void MSP::update() {
 
     if (parser.feed(b, last)) {
       if (last.valid) {
-        if (last.cmd == CMD_RC)
+        if (last.cmd == MSP_RC)
           cacheRc(last);
-        else if (last.cmd == CMD_MODE_RANGES)
+        else if (last.cmd == MSP_MODE_RANGES)
           parseModeRanges(last);
       }
 
@@ -152,30 +152,41 @@ void MSP::debugRaw(uint8_t b) {
   }
 }
 
-void MSP::sendV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+void MSP::messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction) {
   if (!port) return;
 
   uint8_t checksum = size ^ cmd;
+
   port->write('$');
   port->write('M');
-  port->write('<');
+  port->write(direction);
   port->write(size);
   port->write(cmd);
 
   for (uint8_t i = 0; i < size; i++) {
-    port->write(payload[i]);
-    checksum ^= payload[i];
+    const uint8_t value = payload ? payload[i] : 0;
+    port->write(value);
+    checksum ^= value;
   }
+
   port->write(checksum);
 }
 
-void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
+void MSP::requestV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+  messageV1(cmd, payload, size, '<');
+}
+
+void MSP::responseV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
+  messageV1(cmd, payload, size, '>');
+}
+
+void MSP::messageV2(uint16_t cmd, const uint8_t* payload, uint16_t size, char direction) {
   if (!port) return;
 
   uint8_t checksum = 0;
   port->write('$');
   port->write('X');
-  port->write('<');
+  port->write(direction);
   port->write(0);
   checksum = crc8(0, 0);
 
@@ -195,6 +206,39 @@ void MSP::sendV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   port->write(checksum);
 }
 
+void MSP::requestV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
+  messageV2(cmd, payload, size, '<');
+}
+
+void MSP::responseV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
+  messageV2(cmd, payload, size, '>');
+}
+
+void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text) {
+  if (!text) return;
+
+  constexpr uint8_t MAX_TEXT_LEN = 30;
+  uint8_t len = strlen(text);
+  if (len > MAX_TEXT_LEN) len = MAX_TEXT_LEN;
+
+  uint8_t payload[MAX_TEXT_LEN + 4];
+  payload[0] = MSP_DP_WRITE_STRING;
+  payload[1] = row;
+  payload[2] = col;
+  payload[3] = attribute;
+  memcpy(&payload[4], text, len);
+
+  // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
+  responseV1(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4));
+}
+
+void MSP::sendDisplayPortDraw() {
+  const uint8_t payload[] = { MSP_DP_DRAW_SCREEN };
+
+  // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
+  responseV1(MSP_DISPLAYPORT, payload, sizeof(payload));
+}
+
 void MSP::sendCustomOsd(uint8_t index, const char* text) {
   if (index >= CUSTOM_MSG_MAX_NUM || !text) return;
 
@@ -204,7 +248,7 @@ void MSP::sendCustomOsd(uint8_t index, const char* text) {
   payload[0] = MSP2TEXT_CUSTOM_MSG_0 + index;
   payload[1] = len;
   memcpy(&payload[2], text, len);
-  sendV2(MSP2_SET_TEXT, payload, (uint16_t)(len + 2));
+  requestV2(MSP2_SET_TEXT, payload, (uint16_t)(len + 2));
 }
 
 void MSP::sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]) {
@@ -217,7 +261,7 @@ void MSP::printFrame(const MspFrame& f) {
                 f.isV2 ? "v2" : "v1", f.direction,
                 f.cmd, f.cmd, f.size, f.valid ? "OK" : "CRC-FAIL");
 
-  if (f.cmd == CMD_STATUS && f.size >= 7 && f.valid) {
+  if (f.cmd == MSP_STATUS && f.size >= 7 && f.valid) {
     uint16_t cycleTime = f.payload[0] | ((uint16_t)f.payload[1] << 8);
     uint32_t flags = f.payload[6];
     if (f.size >= 10) {
@@ -230,7 +274,7 @@ void MSP::printFrame(const MspFrame& f) {
     Serial.printf("  → STATUS: %s | cycle=%u µs | load=%u%%\n",
                   (flags & 0x01) ? "ARMED" : "DISARMED", cycleTime, load);
   }
-  else if (f.cmd == CMD_RC && f.size >= 2 && f.valid) {
+  else if (f.cmd == MSP_RC && f.size >= 2 && f.valid) {
     uint8_t channels = f.size / 2;
     Serial.printf("  → RC (%u channels):\n", channels);
     for (uint8_t i = 0; i < channels; i++) {
@@ -256,7 +300,7 @@ void MSP::printFrame(const MspFrame& f) {
       }
     }
   }
-  else if (f.cmd == CMD_MODE_RANGES && f.valid) {
+  else if (f.cmd == MSP_MODE_RANGES && f.valid) {
     for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
       if (userModeRangeValid_[i]) {
         const ModeRange& r = userModeRanges_[i];
@@ -316,7 +360,7 @@ uint8_t MSP::crc8(uint8_t crc, uint8_t a) {
 }
 
 bool MSP::isStatusFrame(const MspFrame& f) const {
-  return f.valid && f.cmd == CMD_STATUS && f.size >= 7;
+  return f.valid && f.cmd == MSP_STATUS && f.size >= 7;
 }
 
 bool MSP::isArmed(const MspFrame& f) const {
@@ -333,7 +377,7 @@ bool MSP::isArmed(const MspFrame& f) const {
 }
 
 bool MSP::isRcFrame(const MspFrame& f) const {
-  return f.valid && f.cmd == CMD_RC && f.size >= 2;
+  return f.valid && f.cmd == MSP_RC && f.size >= 2;
 }
 
 bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
@@ -351,7 +395,7 @@ bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
 
 void MSP::requestModeRanges() {
   if (!modeRangeEnabled)
-    sendV1((uint8_t)CMD_MODE_RANGES);
+    requestV1((uint8_t)MSP_MODE_RANGES);
 }
 
 void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
@@ -391,12 +435,8 @@ void MSP::clearUserModeOverride(uint8_t userIndex) {
   requestModeRanges();
 }
 
-void MSP::setUser1ModeRange(const ModeRange& range) {
-  setUserModeRange(0, range);
-}
-
 void MSP::parseModeRanges(const MspFrame& f) {
-  if (!f.valid || f.cmd != CMD_MODE_RANGES || f.size < 4)
+  if (!f.valid || f.cmd != MSP_MODE_RANGES || f.size < 4)
     return;
 
   modeRangeEnabled = true;
@@ -480,15 +520,14 @@ bool MSP::isUserModeActive(uint8_t userIndex) const {
   return step >= range.startStep && step <= range.endStep;
 }
 
-void MSP::sendSetResult(uint8_t settingId, uint8_t status,
-                        const uint8_t* value, uint8_t valueLen) {
+void MSP::sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value, uint8_t valueLen) {
   uint8_t pl[20];
   if (valueLen > 16) valueLen = 16;
   pl[0] = settingId;
   pl[1] = status;
   pl[2] = valueLen;
   if (value && valueLen) memcpy(&pl[3], value, valueLen);
-  sendV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
+  requestV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
 }
 
 void MSP::sendSettingsReport(uint8_t resolution, uint8_t fps) {
@@ -501,7 +540,7 @@ void MSP::sendSettingsReport(uint8_t resolution, uint8_t fps) {
   pl[n++] = 0x03;
   pl[n++] = 1;
   pl[n++] = fps;
-  sendV2(MSP2_GP_SETTINGS_REPORT, pl, n);
+  requestV2(MSP2_GP_SETTINGS_REPORT, pl, n);
 }
 
 void MSP::printUserModeRanges() const

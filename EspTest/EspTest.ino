@@ -1,9 +1,14 @@
 #include <Arduino.h>
-
+// TEst-wide pin and baud-rate configuration.
+#include "config.h"
 // Standalone MSP test sketch.
 // Reuse only the project's MSP implementation; no GoPro/BLE/WiFi code.
 #include "../src/msp.h"
 #include "../src/msp.cpp"
+
+// Include AppSettings implementation for the standalone test build.
+#include "../src/AppSettings.cpp"
+
 #include "MspSequentialQueryTest.h"
 
 // Select exactly one static test case for a test run.
@@ -13,10 +18,16 @@
 constexpr MspTestCase TEST_CASE = MspTestCase::Kiss;
 
 HardwareSerial mspSerial(1);
-MSP msp;
 
-static void onMspFrame(const MspFrame &frame)
-{
+
+// Settings storage used by the MSP class.
+AppSettings appSettings;
+
+// MSP helper used to generate and send MSP/DisplayPort frames to the Air Unit.
+MSP msp(appSettings);
+
+
+static void onMspFrame(const MspFrame &frame) {
   if (!frame.valid) {
     Serial.printf("[MSP] invalid frame: cmd=0x%04X size=%u\n", frame.cmd, frame.size);
     return;
@@ -26,11 +37,9 @@ static void onMspFrame(const MspFrame &frame)
     mspSequentialTestHandleFrame(frame);
     return;
   }
-  
 }
 
-void setup()
-{
+void setup() {
   Serial.begin(115200);
   delay(500);
 
@@ -42,15 +51,14 @@ void setup()
                 MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
   Serial.printf("Test case: %s\n", TEST_CASE == MspTestCase::Betaflight ? "Betaflight" : "KISS");
 
-  msp.begin(mspSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
-  msp.setRcChannel(MSP_RC_SHUTTER_CH);
+  msp.begin(mspSerial, KISS_RX_PIN, KISS_TX_PIN, MSP_BAUD);
+
   msp.onFrame(onMspFrame);
 
   mspSequentialTestStart(msp, TEST_CASE);
 }
 
-void loop()
-{
+void loop() {
   msp.update();
   mspSequentialTestUpdate(msp);
   delay(1);
