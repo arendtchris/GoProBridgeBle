@@ -53,7 +53,7 @@ static bool assembleTestmsg4(uint8_t* out, size_t outCapacity, size_t& outLength
   return true;
 }
 
-/** Full lightweight decoder: groups, mode, titleId, settings. */
+/** Slim decoder: groups + id/mode/titleId (settings not stored). */
 static bool testProtoBuffDecode(const uint8_t* message, size_t messageLength)
 {
   ProtoBuff::PresetStatus status;
@@ -71,8 +71,6 @@ static bool testProtoBuffDecode(const uint8_t* message, size_t messageLength)
   }
 
   unsigned totalPresets = 0;
-  unsigned totalSettings = 0;
-
   for (unsigned gi = 0; gi < status.groupCount; ++gi)
   {
     const auto& group = status.groups[gi];
@@ -86,24 +84,15 @@ static bool testProtoBuffDecode(const uint8_t* message, size_t messageLength)
     for (unsigned pi = 0; pi < group.presetCount; ++pi)
     {
       const auto& preset = group.presets[pi];
-      totalSettings += preset.settingCount;
-
-      std::printf("  PRESET[%u] id=%d mode=%d title=%d settings=%u\n",
+      char fallback[16];
+      const char* label = ProtoBuff::titleLabel(preset.titleId, preset.customName,
+                                                fallback, sizeof(fallback));
+      std::printf("  PRESET[%u] id=%d mode=%d titleId=%d label=%s\n",
                   pi,
                   static_cast<int>(preset.id),
                   static_cast<int>(preset.mode),
                   static_cast<int>(preset.titleId),
-                  static_cast<unsigned>(preset.settingCount));
-
-      for (unsigned si = 0; si < preset.settingCount; ++si)
-      {
-        const auto& s = preset.settings[si];
-        std::printf("    SETTING[%u] id=%d value=%d caption=%s\n",
-                    si,
-                    static_cast<int>(s.id),
-                    static_cast<int>(s.value),
-                    s.isCaption ? "true" : "false");
-      }
+                  label);
     }
   }
 
@@ -113,17 +102,10 @@ static bool testProtoBuffDecode(const uint8_t* message, size_t messageLength)
     return false;
   }
 
-  if (totalSettings != 38)
-  {
-    std::printf("FAIL: expected 38 settings, got %u\n", totalSettings);
-    return false;
-  }
-
-  // First group / first preset — known from capture + old nanopb expectations
   const auto& g0 = status.groups[0];
   if (g0.id != 1000 || g0.presetCount != 5)
   {
-    std::printf("FAIL: group[0] id=%d presets=%u (expected id=1000 presets=5)\n",
+    std::printf("FAIL: group[0] id=%d presets=%u (expected 1000/5)\n",
                 static_cast<int>(g0.id),
                 static_cast<unsigned>(g0.presetCount));
     return false;
@@ -139,37 +121,40 @@ static bool testProtoBuffDecode(const uint8_t* message, size_t messageLength)
     return false;
   }
 
-  if (p0.settingCount != 3)
+  // titleId 1 → STANDARD
+  char fb[16];
+  const char* lab = ProtoBuff::titleLabel(p0.titleId, p0.customName, fb, sizeof(fb));
+  if (strcmp(lab, "STANDARD") != 0)
   {
-    std::printf("FAIL: preset[0] settings=%u expected=3\n",
-                static_cast<unsigned>(p0.settingCount));
+    std::printf("FAIL: titleLabel(1) expected STANDARD got %s\n", lab);
     return false;
   }
 
-  if (p0.settings[0].id != 2 || p0.settings[0].value != 1 || !p0.settings[0].isCaption)
-  {
-    std::printf("FAIL: first setting id=%d value=%d caption=%d (expected 2/1/true)\n",
-                static_cast<int>(p0.settings[0].id),
-                static_cast<int>(p0.settings[0].value),
-                p0.settings[0].isCaption ? 1 : 0);
-    return false;
-  }
-
-  // Group IDs 1000 / 1001 / 1002
   if (status.groups[1].id != 1001 || status.groups[2].id != 1002)
   {
-    std::printf("FAIL: group ids expected 1000/1001/1002, got %d/%d/%d\n",
-                static_cast<int>(status.groups[0].id),
-                static_cast<int>(status.groups[1].id),
-                static_cast<int>(status.groups[2].id));
+    std::printf("FAIL: group ids expected 1000/1001/1002\n");
     return false;
   }
 
-  std::printf("ProtoBuff full decode: PASS\n");
+  // Flatten path (what Camera should use)
+  ProtoBuff::FlatPreset flat[ProtoBuff::MAX_FLAT_PRESETS];
+  const uint8_t flatCount = status.flatten(flat, ProtoBuff::MAX_FLAT_PRESETS);
+  if (flatCount != 14)
+  {
+    std::printf("FAIL: flatten count=%u expected=14\n",
+                static_cast<unsigned>(flatCount));
+    return false;
+  }
+  if (flat[0].id != 0 || flat[0].groupId != 1000 || flat[0].titleId != 1)
+  {
+    std::printf("FAIL: flat[0] mismatch\n");
+    return false;
+  }
+
+  std::printf("ProtoBuff slim decode: PASS\n");
   return true;
 }
 
-/** Regression: ID-only parser still finds 14 opaque IDs. */
 static bool testPresetIdParserSmoke(const uint8_t* message, size_t messageLength)
 {
   PresetIdParser parser;
@@ -186,7 +171,6 @@ static bool testPresetIdParserSmoke(const uint8_t* message, size_t messageLength
     return false;
   }
 
-  // First ID must match full decoder
   if (parser.id(0) != 0)
   {
     std::printf("FAIL: PresetIdParser first id=%lu expected=0\n",
