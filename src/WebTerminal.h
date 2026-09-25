@@ -28,7 +28,6 @@ public:
 
 private:
   void checkLicense(const String& cmd);
-  void handleUserCommandLegacy(const String& cmd);
 
   Esp32CamBridge* bridge_ = nullptr;
   MSP* msp_ = nullptr;
