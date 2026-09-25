@@ -4,12 +4,21 @@
 #include <stdint.h>
 #include <string>
 
+/**
+ * Lightweight GoPro NotifyPresetStatus decoder (no nanopb).
+ *
+ * Wire header: F5 F2 followed by protobuf NotifyPresetStatus.
+ * Only fields needed for load + OSD + USER modes are decoded;
+ * unknown fields are skipped.
+ */
 class ProtoBuff
 {
 public:
   static constexpr uint8_t MAX_PRESET_GROUPS = 4;
-  static constexpr uint8_t MAX_PRESETS_PER_GROUP = 32;
+  static constexpr uint8_t MAX_PRESETS_PER_GROUP = 16;
   static constexpr uint8_t MAX_SETTINGS_PER_PRESET = 8;
+  static constexpr uint8_t MAX_MODES_PER_GROUP = 16;
+  static constexpr size_t MAX_NAME_LEN = 23; // + NUL
 
   struct PresetSetting
   {
@@ -44,7 +53,7 @@ public:
     std::string customName;
 
     uint8_t modeCount = 0;
-    int32_t modes[16] = {};
+    int32_t modes[MAX_MODES_PER_GROUP] = {};
 
     uint8_t presetCount = 0;
     Preset presets[MAX_PRESETS_PER_GROUP];
@@ -76,8 +85,10 @@ public:
   static bool isProtoMessage(const uint8_t* data, size_t length);
   static Action getAction(uint8_t featureId, uint8_t actionId);
 
-  // Lightweight decoder: extracts only preset IDs from NotifyPresetStatus.
-  // No generated nanopb object is created or decoded here.
+  /**
+   * Decode F5/F2 NotifyPresetStatus into out.
+   * Returns true if at least one group with at least one preset was found.
+   */
   static bool decodePresetStatus(const uint8_t* data, size_t length,
                                  PresetStatus& out);
 };
