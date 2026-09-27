@@ -10,7 +10,7 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
   }
 
   const uint32_t presetId = cam_.getPresetId(index);
-  if (presetId == 0)
+  if (presetId < 0)
   {
     AppLog::printf("Load preset: invalid index %u\n", index);
     return false;
