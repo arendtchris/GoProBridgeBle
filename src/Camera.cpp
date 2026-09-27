@@ -248,20 +248,26 @@ void Camera::applyPresetStatus(const ProtoBuff::PresetStatus &status)
     presetGroupList_[presetGroupCount_++] = g;
   }
 
-  // Flatten into member array (safe for loadPreset index)
-  ProtoBuff::FlatPreset flat[MAX_PRESETS];
-  const uint8_t n = status.flatten(flat, MAX_PRESETS);
-  for (uint8_t i = 0; i < n; ++i)
+  // Copy into member array without a large stack temporary
+  // (BLE notify path already has limited stack).
+  for (uint8_t gi = 0; gi < status.groupCount; ++gi)
   {
-    PresetInfo info;
-    info.id = flat[i].id;
-    info.groupId = flat[i].groupId;
-    info.mode = flat[i].mode;
-    info.titleId = flat[i].titleId;
-    info.titleNumber = flat[i].titleNumber;
-    info.userDefined = flat[i].userDefined;
-    memcpy(info.customName, flat[i].customName, sizeof(info.customName));
-    addPreset(info);
+    const ProtoBuff::PresetGroup& grp = status.groups[gi];
+    for (uint8_t pi = 0; pi < grp.presetCount; ++pi)
+    {
+      if (presetCount_ >= MAX_PRESETS)
+        break;
+      const ProtoBuff::Preset& src = grp.presets[pi];
+      PresetInfo info;
+      info.id = src.id;
+      info.groupId = grp.id;
+      info.mode = src.mode;
+      info.titleId = src.titleId;
+      info.titleNumber = src.titleNumber;
+      info.userDefined = src.userDefined;
+      memcpy(info.customName, src.customName, sizeof(info.customName));
+      addPreset(info);
+    }
   }
 
   SerialDebug.printf("=== Presets: %u groups, %u presets ===\n",
