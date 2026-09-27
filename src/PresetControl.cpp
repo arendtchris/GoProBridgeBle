@@ -9,12 +9,14 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
     return false;
   }
 
-  const uint32_t presetId = cam_.getPresetId(index);
-  if (presetId < 0)
+  if (index >= cam_.getPresetCount())
   {
-    AppLog::printf("Load preset: invalid index %u\n", index);
+    AppLog::printf("Load preset: invalid index %u (have %u)\n",
+                   index, cam_.getPresetCount());
     return false;
   }
+
+  const uint32_t presetId = cam_.getPresetId(index);
 
   const size_t n = cam_.buildLoadPreset(presetId, cmdBuf_);
   if (!n)
