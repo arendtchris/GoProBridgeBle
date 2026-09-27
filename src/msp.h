@@ -189,6 +189,9 @@ public:
   bool isArmed(const MspFrame& f) const;
   bool isRcFrame(const MspFrame& f) const;
 
+  /** Feed RC frame from external parser (KISS passthrough). */
+  void applyRcFrame(const MspFrame& f);
+
   void requestModeRanges();
   /** True after a valid MSP_MODE_RANGES response was received. */
   bool modeRangesReceived() const { return modeRangesReceived_; }
