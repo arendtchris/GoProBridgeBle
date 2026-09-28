@@ -27,9 +27,7 @@ bool AppSettings::begin() {
     prefs_.end();
     if (!prefs_.begin(NS, true)) return false;
   }
-  rcShutterChannel_ = prefs_.getUChar(KEY_RC_CH, MSP_RC_SHUTTER_CH);
   prefs_.end();
-  if (rcShutterChannel_ > 15) rcShutterChannel_ = MSP_RC_SHUTTER_CH;
   ready_ = true;
   return true;
 }
@@ -46,14 +44,6 @@ void AppSettings::close() {
   prefs_.end();
 }
 
-void AppSettings::setRcShutterChannel(uint8_t ch) {
-  if (ch > 15) ch = MSP_RC_SHUTTER_CH;
-  rcShutterChannel_ = ch;
-  if (openWrite()) {
-    prefs_.putUChar(KEY_RC_CH, ch);
-    close();
-  }
-}
 
 bool AppSettings::getUserModeOverride(uint8_t userIndex, uint8_t& auxChannel,
                                       uint8_t& startStep, uint8_t& endStep) const {

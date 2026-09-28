@@ -37,7 +37,7 @@
 #define MSP_RC_LOW_THRESHOLD    1300
 #define MSP_RC_POLL_MS          100
 #define MSP_STATUS_POLL_MS      200
-#define MSP_OSD_INTERVAL_MS      1000
+#define MSP_OSD_INTERVAL_MS     1000
 
 // ---------------------------------------------------------------------------
 // Board-abhängige Pins

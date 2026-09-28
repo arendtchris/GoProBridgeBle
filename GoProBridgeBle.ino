@@ -4,7 +4,7 @@
  */
 
 #include <Arduino.h>
-#include "src/config.h"
+#include "config.h"
 #include "src/AppSettings.h"
 #include "src/License.h"
 #include "src/msp.h"
@@ -126,8 +126,7 @@ void startBridge()
 #if FC_LINK_MODE_KISS_PASSTHROUGH
   Serial.println("[LINK] KISS passthrough (FC ↔ Air Unit + DisplayPort OSD)");
   Serial.println("[LINK] USER mapping: set via terminal  aux <user> <aux> <min> <max>");
-  passthrough.begin(FcSerial, KISS_RX_PIN, KISS_TX_PIN,
-                    AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
+  passthrough.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
   msp.begin(AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
   passthrough.setAirUnitMsp(&msp);
   passthrough.onFcFrame(onMspFrame);
