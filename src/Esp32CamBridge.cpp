@@ -66,7 +66,8 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *d
   //SerialDebug.printf("[BLE NOTIFY] %s\n", characteristic->getUUID().toString().c_str());
   //SerialDebug.printHex(data, length);
 
-  uint8_t msg[MsgAssembler::kMax + 1];
+  // static: BLE host task stack is small; msg is ~2KB
+  static uint8_t msg[MsgAssembler::kMax + 1];
   size_t msgLen = 0;
   const NimBLEUUID uuid = characteristic->getUUID();
 

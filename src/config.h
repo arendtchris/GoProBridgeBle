@@ -64,8 +64,8 @@
 #elif CONFIG_IDF_TARGET_ESP32C3
 
 #define GO_PRO_BRIDGE "ESP32-C3"
-#define MSP_RX_PIN 20
-#define MSP_TX_PIN 21
+#define MSP_RX_PIN 4
+#define MSP_TX_PIN 3
 #define GO_PRO_LED_PIN 8
 #ifndef KISS_RX_PIN
 #define KISS_RX_PIN 20
