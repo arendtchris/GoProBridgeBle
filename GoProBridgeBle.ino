@@ -17,7 +17,7 @@
 bool appDebug = false;
 
 HardwareSerial FcSerial(1);
-#if FC_LINK_MODE == FC_LINK_MODE_KISS_PASSTHROUGH
+#if  FC_LINK_MODE_KISS_PASSTHROUGH
 HardwareSerial AuSerial(0);
 #endif
 
@@ -27,7 +27,7 @@ AppSettings settings;
 License license(settings);
 MSP msp(settings, appDebug);
 
-#if FC_LINK_MODE == FC_LINK_MODE_KISS_PASSTHROUGH
+#if  FC_LINK_MODE_KISS_PASSTHROUGH
 MspPassthrough passthrough;
 #endif
 
@@ -108,7 +108,7 @@ void updateOsdFromCamera()
     bridge.camera().getCustomOsdMsg4(l3, sizeof(l3));
   }
 
-#if FC_LINK_MODE == FC_LINK_MODE_KISS_PASSTHROUGH
+#if FC_LINK_MODE_KISS_PASSTHROUGH
   passthrough.injectDisplayPortOsd(l0, l1, l2, l3, 0);
 #else
   msp.sendCustomOsd(0, l0);
@@ -123,7 +123,7 @@ void startBridge()
   SerialDebug.setDebug(appDebug);
   web.begin();
 
-#if FC_LINK_MODE == FC_LINK_MODE_KISS_PASSTHROUGH
+#if FC_LINK_MODE_KISS_PASSTHROUGH
   Serial.println("[LINK] KISS passthrough (FC ↔ Air Unit + DisplayPort OSD)");
   Serial.println("[LINK] USER mapping: set via terminal  aux <user> <aux> <min> <max>");
   passthrough.begin(FcSerial, KISS_RX_PIN, KISS_TX_PIN,
@@ -157,7 +157,7 @@ void setup()
   Serial.println();
   Serial.println("========================================");
   Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
-#if FC_LINK_MODE == FC_LINK_MODE_KISS_PASSTHROUGH
+#if FC_LINK_MODE_KISS_PASSTHROUGH
   Serial.println("  FC mode: KISS passthrough");
 #else
   Serial.println("  FC mode: Betaflight");
@@ -174,7 +174,7 @@ void setup()
 
 void loop()
 {
-#if FC_LINK_MODE == FC_LINK_MODE_KISS_PASSTHROUGH
+#if FC_LINK_MODE_KISS_PASSTHROUGH
   passthrough.update();
 #else
   msp.update();
@@ -187,7 +187,7 @@ void loop()
     return;
   }
 
-#if FC_LINK_MODE == FC_LINK_MODE_KISS_PASSTHROUGH
+#if FC_LINK_MODE_KISS_PASSTHROUGH
   static uint32_t lastRcPoll = 0;
   if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
     lastRcPoll = millis();

@@ -12,11 +12,8 @@
 //   0 = Betaflight side-UART (MSP peer, Custom OSD, USER modes)
 //   1 = KISS passthrough (FC ↔ Air Unit + DisplayPort inject)
 // ---------------------------------------------------------------------------
-#define FC_LINK_MODE_BETAFLIGHT        0
+
 #define FC_LINK_MODE_KISS_PASSTHROUGH  1
-#ifndef FC_LINK_MODE
-#define FC_LINK_MODE                   FC_LINK_MODE_KISS_PASSTHROUGH
-#endif
 
 // ---------------------------------------------------------------------------
 // MSP UART
@@ -48,48 +45,44 @@
 #if CONFIG_IDF_TARGET_ESP32S3
 
 #define GO_PRO_BRIDGE "ESP32-S3"
-#define MSP_RX_PIN 18
-#define MSP_TX_PIN 17
-#define GO_PRO_LED_PIN 48
-// KISS passthrough (override if wiring differs)
-#ifndef KISS_RX_PIN
-#define KISS_RX_PIN 18
-#define KISS_TX_PIN 17
-#endif
-#ifndef AIR_UNIT_RX_PIN
-#define AIR_UNIT_RX_PIN 8
-#define AIR_UNIT_TX_PIN 9
-#endif
+// FC UART copy from c6 change if needet
+#define MSP_RX_PIN 17
+#define MSP_TX_PIN 16
+
+// DJI Air Unit UART
+#define AIR_UNIT_RX_PIN 4
+#define AIR_UNIT_TX_PIN 5
+
+// LED Pin
+#define GO_PRO_LED_PIN 8
 
 #elif CONFIG_IDF_TARGET_ESP32C3
 
 #define GO_PRO_BRIDGE "ESP32-C3"
+// FC UART
 #define MSP_RX_PIN 4
 #define MSP_TX_PIN 3
+
+// DJI Air Unit UART
+#define AIR_UNIT_RX_PIN 2
+#define AIR_UNIT_TX_PIN 1
+
+// LED Pin
 #define GO_PRO_LED_PIN 8
-#ifndef KISS_RX_PIN
-#define KISS_RX_PIN 20
-#define KISS_TX_PIN 21
-#endif
-#ifndef AIR_UNIT_RX_PIN
-#define AIR_UNIT_RX_PIN 3
-#define AIR_UNIT_TX_PIN 4
-#endif
 
 #elif CONFIG_IDF_TARGET_ESP32C6
 
 #define GO_PRO_BRIDGE "ESP32-C6"
+// FC UART
 #define MSP_RX_PIN 17
 #define MSP_TX_PIN 16
-#define GO_PRO_LED_PIN 8
-#ifndef KISS_RX_PIN
-#define KISS_RX_PIN 17
-#define KISS_TX_PIN 16
-#endif
-#ifndef AIR_UNIT_RX_PIN
+
+// DJI Air Unit UART
 #define AIR_UNIT_RX_PIN 4
 #define AIR_UNIT_TX_PIN 5
-#endif
+
+// LED Pin
+#define GO_PRO_LED_PIN 8
 
 #else
 #error "Unsupported ESP32 target (nur S3 / C3 / C6)"
