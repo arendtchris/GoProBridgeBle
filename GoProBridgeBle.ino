@@ -97,7 +97,7 @@ void onMspFrame(const MspFrame& f)
   }
 }
 
-void updateOsdFromCamera()
+void injectDisplayPortOsd()
 {
   char l0[32], l1[32], l2[32], l3[32];
   if (!bridge.isConnected()) {
@@ -105,21 +105,32 @@ void updateOsdFromCamera()
     snprintf(l1, sizeof(l1), "--");
     snprintf(l2, sizeof(l2), "--");
     snprintf(l3, sizeof(l3), "--");
+    passthrough.injectDisplayPortOsd(l0, l1, l2, l3, 0);
   } else {
     bridge.camera().getCustomOsdMsg1(l0, sizeof(l0));
     bridge.camera().getCustomOsdMsg2(l1, sizeof(l1));
     bridge.camera().getCustomOsdMsg3(l2, sizeof(l2));
     bridge.camera().getCustomOsdMsg4(l3, sizeof(l3));
-  }
-
-  if (useKiss())
     passthrough.injectDisplayPortOsd(l0, l1, l2, l3, 0);
-  else {
+  }
+}
+
+void updateOsdFromCamera()
+{
+  char l0[32], l1[32], l2[32], l3[32];
+  if (!bridge.isConnected()) { 
+    snprintf(l0, sizeof(l0), "OFFLINE");
+    msp.sendCustomOsd(0, l0);  
+  } else {
+    bridge.camera().getCustomOsdMsg1(l0, sizeof(l0));
+    bridge.camera().getCustomOsdMsg2(l1, sizeof(l1));
+    bridge.camera().getCustomOsdMsg3(l2, sizeof(l2));
+    bridge.camera().getCustomOsdMsg4(l3, sizeof(l3));
     msp.sendCustomOsd(0, l0);
     msp.sendCustomOsd(1, l1);
     msp.sendCustomOsd(2, l2);
-    msp.sendCustomOsd(3, l3);
-  }
+    msp.sendCustomOsd(3, l3);  
+  }  
 }
 
 void startBridge()
@@ -129,22 +140,16 @@ void startBridge()
 
   if (useKiss()) {
     Serial.println("[LINK] KISS passthrough (FC ↔ Air Unit + DisplayPort OSD)");
-    Serial.println("[LINK] USER mapping: terminal  aux <user> <aux> <min> <max>");
-    passthrough.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN,
-                      AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
+    passthrough.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
     msp.begin(AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
     passthrough.setAirUnitMsp(&msp);
     passthrough.onFcFrame(onMspFrame);
   } else {
     Serial.println("[LINK] Betaflight MSP peer");
-    // AuSerial not begun — pins free, no floating RX noise.
     msp.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
-    msp.onFrame(onMspFrame);
-    delay(50);
-    msp.requestV1(1);
-    delay(50);
-    msp.requestModeRanges();
+    msp.onFrame(onMspFrame);  
   }
+
   mspLinkStarted_ = true;
 
   delay(50);
@@ -163,8 +168,6 @@ void setup()
   Serial.println();
   Serial.println("========================================");
   Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
-  Serial.printf("  FC mode: %s  (terminal: fc / fc bf / fc kiss)\n",
-                useKiss() ? "KISS passthrough" : "Betaflight");
   Serial.println("========================================");
   Serial.print(F("Device ID: "));
   Serial.println(license.deviceId());
@@ -195,7 +198,7 @@ void loop()
     return;
 
   if (useKiss()) {
-    static uint32_t lastRcPoll = 0;
+    
     if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
       lastRcPoll = millis();
       passthrough.requestFcV1(MSP_RC);
