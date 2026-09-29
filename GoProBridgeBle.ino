@@ -180,6 +180,11 @@ void setup()
 
 void loop()
 {
+    
+  static uint32_t lastOsd = 0;
+  static uint32_t lastStatusPoll = 0;
+  static uint32_t lastRcPoll = 0;
+
   if (mspLinkStarted_) {
     if (useKiss())
       passthrough.update();
@@ -203,26 +208,25 @@ void loop()
       lastRcPoll = millis();
       passthrough.requestFcV1(MSP_RC);
     }
-    static uint32_t lastStatusPoll = 0;
+   
     if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
       lastStatusPoll = millis();
       passthrough.requestFcV1(MSP_STATUS);
     }
   } else {
-    static uint32_t lastRcPoll = 0;
+  
     if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
       lastRcPoll = millis();
       msp.requestV1(MSP_RC);
       msp.requestModeRanges();
     }
-    static uint32_t lastStatusPoll = 0;
     if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
       lastStatusPoll = millis();
       msp.requestV1(MSP_STATUS);
     }
   }
 
-  static uint32_t lastOsd = 0;
+
   if (millis() - lastOsd >= MSP_OSD_INTERVAL_MS) {
     lastOsd = millis();
     updateOsdFromCamera();
