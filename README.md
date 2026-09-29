@@ -22,7 +22,7 @@ The current development branch also contains **KISS-specific MSP test/injection 
 | **Presets** | Discover, cache, list and load GoPro presets |
 | **Hardware information** | Query camera hardware/model information |
 | **Custom OSD** | Sends four camera status lines to the FC using MSP2 Custom Text |
-| **MSP bridge** | MSP v1/v2 communication between FC and ESP32 |
+| **MSP bridge** | MSP v1/v2 communication between ESP32 and FC |
 | **KISS test support** | Dedicated sequential MSP test code for KISS flight controllers |
 | **Web terminal** | Wi-Fi SoftAP with browser terminal, WebSocket logging and REC/STOP/Scan/Reconnect buttons |
 | **Persistent configuration** | RC/USER mappings and license data are stored in ESP32 NVS |
@@ -65,9 +65,25 @@ The current firmware uses the Betaflight USER modes:
 | **USER3** | Load GoPro preset 2 |
 | **USER4** | Load GoPro preset 3 |
 
-The bridge requests the USER mode ranges from the FC and can optionally override them locally.
+### Enable USER1–USER4 in Betaflight (Modes tab)
 
-Example terminal command:
+If **USER1–USER4** are not displayed in the Modes tab, open the **CLI** and enter:
+
+```text
+set pinio_box = 40,41,42,43
+save
+```
+
+After the restart, USER1–USER4 will be available in the Modes tab.
+
+1. Find **USER1**, click **Add Range**, select the desired AUX channel and adjust the yellow range for the desired switch position.
+2. **USER1 ON** = Start Recording  
+   **USER1 OFF** = Stop Recording
+3. Optionally assign **USER2–USER4** the same way for GoPro presets 1–3.
+
+The bridge requests these mode ranges from the FC via `MSP_MODE_RANGES` and can optionally override them locally via the terminal.
+
+Example terminal command (local override, stored in NVS):
 
 ```text
 aux 1 1 1700 2100
