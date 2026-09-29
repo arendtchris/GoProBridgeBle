@@ -1,6 +1,8 @@
 /**
  * GoProBridgeBle.ino – Haupt-Sketch
  * ESP32: GoPro BLE + FC MSP (Betaflight peer OR KISS passthrough) + WebTerminal
+ *
+ * FC link mode is a runtime soft-switch (NVS + terminal "fc").
  */
 
 #include <Arduino.h>
@@ -16,30 +18,31 @@
 
 bool appDebug = false;
 
+// Always available; AuSerial only begun in KISS mode.
 HardwareSerial FcSerial(1);
-#if  FC_LINK_MODE_KISS_PASSTHROUGH
 HardwareSerial AuSerial(0);
-#endif
 
 Esp32CamBridge bridge;
 WebTerminal web;
 AppSettings settings;
 License license(settings);
 MSP msp(settings, appDebug);
-
-#if  FC_LINK_MODE_KISS_PASSTHROUGH
 MspPassthrough passthrough;
-#endif
 
 static bool droneArmed = false;
 static bool userPresetActive[MSP::USER_MODE_COUNT] = {};
+static bool mspLinkStarted_ = false;
 
 void startBridge();
+
+static bool useKiss()
+{
+  return settings.isKissPassthrough();
+}
 
 /** Shared: USER1 shutter, USER2–4 preset slots via terminal/NVS aux mapping. */
 static void handleUserModesFromRc()
 {
-  // USER1 → recording (same mapping as BF: aux ranges from terminal or MODE_RANGES)
   bridge.applyUserModeShutter(msp.isUserModeActive(0));
 
   for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
@@ -77,8 +80,9 @@ void onMspFrame(const MspFrame& f)
   }
 
   if (f.cmd == MSP_RC) {
-    // Passthrough path: RC was not fed through msp.update() — inject cache.
-    msp.applyRcFrame(f);
+    // KISS passthrough: RC not fed through msp.update() — inject cache.
+    if (useKiss())
+      msp.applyRcFrame(f);
     handleUserModesFromRc();
     return;
   }
@@ -108,14 +112,14 @@ void updateOsdFromCamera()
     bridge.camera().getCustomOsdMsg4(l3, sizeof(l3));
   }
 
-#if FC_LINK_MODE_KISS_PASSTHROUGH
-  passthrough.injectDisplayPortOsd(l0, l1, l2, l3, 0);
-#else
-  msp.sendCustomOsd(0, l0);
-  msp.sendCustomOsd(1, l1);
-  msp.sendCustomOsd(2, l2);
-  msp.sendCustomOsd(3, l3);
-#endif
+  if (useKiss())
+    passthrough.injectDisplayPortOsd(l0, l1, l2, l3, 0);
+  else {
+    msp.sendCustomOsd(0, l0);
+    msp.sendCustomOsd(1, l1);
+    msp.sendCustomOsd(2, l2);
+    msp.sendCustomOsd(3, l3);
+  }
 }
 
 void startBridge()
@@ -123,22 +127,25 @@ void startBridge()
   SerialDebug.setDebug(appDebug);
   web.begin();
 
-#if FC_LINK_MODE_KISS_PASSTHROUGH
-  Serial.println("[LINK] KISS passthrough (FC ↔ Air Unit + DisplayPort OSD)");
-  Serial.println("[LINK] USER mapping: set via terminal  aux <user> <aux> <min> <max>");
-  passthrough.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
-  msp.begin(AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
-  passthrough.setAirUnitMsp(&msp);
-  passthrough.onFcFrame(onMspFrame);
-#else
-  Serial.println("[LINK] Betaflight MSP peer");
-  msp.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
-  msp.onFrame(onMspFrame);
-  delay(50);
-  msp.requestV1(1);
-  delay(50);
-  msp.requestModeRanges();
-#endif
+  if (useKiss()) {
+    Serial.println("[LINK] KISS passthrough (FC ↔ Air Unit + DisplayPort OSD)");
+    Serial.println("[LINK] USER mapping: terminal  aux <user> <aux> <min> <max>");
+    passthrough.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN,
+                      AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
+    msp.begin(AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
+    passthrough.setAirUnitMsp(&msp);
+    passthrough.onFcFrame(onMspFrame);
+  } else {
+    Serial.println("[LINK] Betaflight MSP peer");
+    // AuSerial not begun — pins free, no floating RX noise.
+    msp.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+    msp.onFrame(onMspFrame);
+    delay(50);
+    msp.requestV1(1);
+    delay(50);
+    msp.requestModeRanges();
+  }
+  mspLinkStarted_ = true;
 
   delay(50);
   bridge.begin();
@@ -156,11 +163,8 @@ void setup()
   Serial.println();
   Serial.println("========================================");
   Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
-#if FC_LINK_MODE_KISS_PASSTHROUGH
-  Serial.println("  FC mode: KISS passthrough");
-#else
-  Serial.println("  FC mode: Betaflight");
-#endif
+  Serial.printf("  FC mode: %s  (terminal: fc / fc bf / fc kiss)\n",
+                useKiss() ? "KISS passthrough" : "Betaflight");
   Serial.println("========================================");
   Serial.print(F("Device ID: "));
   Serial.println(license.deviceId());
@@ -173,11 +177,12 @@ void setup()
 
 void loop()
 {
-#if FC_LINK_MODE_KISS_PASSTHROUGH
-  passthrough.update();
-#else
-  msp.update();
-#endif
+  if (mspLinkStarted_) {
+    if (useKiss())
+      passthrough.update();
+    else
+      msp.update();
+  }
   bridge.update();
   web.update();
 
@@ -186,31 +191,33 @@ void loop()
     return;
   }
 
-#if FC_LINK_MODE_KISS_PASSTHROUGH
-  static uint32_t lastRcPoll = 0;
-  if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
-    lastRcPoll = millis();
-    passthrough.requestFcV1(MSP_RC);
+  if (!mspLinkStarted_)
+    return;
+
+  if (useKiss()) {
+    static uint32_t lastRcPoll = 0;
+    if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
+      lastRcPoll = millis();
+      passthrough.requestFcV1(MSP_RC);
+    }
+    static uint32_t lastStatusPoll = 0;
+    if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
+      lastStatusPoll = millis();
+      passthrough.requestFcV1(MSP_STATUS);
+    }
+  } else {
+    static uint32_t lastRcPoll = 0;
+    if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
+      lastRcPoll = millis();
+      msp.requestV1(MSP_RC);
+      msp.requestModeRanges();
+    }
+    static uint32_t lastStatusPoll = 0;
+    if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
+      lastStatusPoll = millis();
+      msp.requestV1(MSP_STATUS);
+    }
   }
-  static uint32_t lastStatusPoll = 0;
-  if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
-    lastStatusPoll = millis();
-    passthrough.requestFcV1(MSP_STATUS);
-  }
-#else
-  static uint32_t lastRcPoll = 0;
-  if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
-    lastRcPoll = millis();
-    msp.requestV1(MSP_RC);
-    // MODE_RANGES only until first answer (flag inside requestModeRanges)
-    msp.requestModeRanges();
-  }
-  static uint32_t lastStatusPoll = 0;
-  if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
-    lastStatusPoll = millis();
-    msp.requestV1(MSP_STATUS);
-  }
-#endif
 
   static uint32_t lastOsd = 0;
   if (millis() - lastOsd >= MSP_OSD_INTERVAL_MS) {
