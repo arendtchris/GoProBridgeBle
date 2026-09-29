@@ -35,14 +35,12 @@ static bool mspLinkStarted_ = false;
 
 void startBridge();
 
-static bool useKiss()
-{
+static bool useKiss() {
   return settings.isKissPassthrough();
 }
 
 /** Shared: USER1 shutter, USER2–4 preset slots via terminal/NVS aux mapping. */
-static void handleUserModesFromRc()
-{
+static void handleUserModesFromRc() {
   bridge.applyUserModeShutter(msp.isUserModeActive(0));
 
   for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
@@ -62,8 +60,7 @@ static void handleUserModesFromRc()
   }
 }
 
-void onMspFrame(const MspFrame& f)
-{
+void onMspFrame(const MspFrame& f) {
   if (!f.valid)
     return;
 
@@ -97,8 +94,7 @@ void onMspFrame(const MspFrame& f)
   }
 }
 
-void injectDisplayPortOsd()
-{
+void injectOsd() {
   char l0[32], l1[32], l2[32], l3[32];
   if (!bridge.isConnected()) {
     snprintf(l0, sizeof(l0), "OFFLINE");
@@ -115,12 +111,11 @@ void injectDisplayPortOsd()
   }
 }
 
-void updateOsdFromCamera()
-{
+void updateOsdFromCamera() {
   char l0[32], l1[32], l2[32], l3[32];
-  if (!bridge.isConnected()) { 
+  if (!bridge.isConnected()) {
     snprintf(l0, sizeof(l0), "OFFLINE");
-    msp.sendCustomOsd(0, l0);  
+    msp.sendCustomOsd(0, l0);
   } else {
     bridge.camera().getCustomOsdMsg1(l0, sizeof(l0));
     bridge.camera().getCustomOsdMsg2(l1, sizeof(l1));
@@ -129,12 +124,11 @@ void updateOsdFromCamera()
     msp.sendCustomOsd(0, l0);
     msp.sendCustomOsd(1, l1);
     msp.sendCustomOsd(2, l2);
-    msp.sendCustomOsd(3, l3);  
-  }  
+    msp.sendCustomOsd(3, l3);
+  }
 }
 
-void startBridge()
-{
+void startBridge() {
   SerialDebug.setDebug(appDebug);
   web.begin();
 
@@ -147,7 +141,7 @@ void startBridge()
   } else {
     Serial.println("[LINK] Betaflight MSP peer");
     msp.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
-    msp.onFrame(onMspFrame);  
+    msp.onFrame(onMspFrame);
   }
 
   mspLinkStarted_ = true;
@@ -159,8 +153,7 @@ void startBridge()
     Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
 }
 
-void setup()
-{
+void setup() {
   Serial.begin(115200);
   delay(300);
   settings.begin();
@@ -178,9 +171,8 @@ void setup()
     Serial.println(F("Waiting for LICENSE:<hash> (or factory whitelist)…"));
 }
 
-void loop()
-{
-    
+void loop() {
+
   static uint32_t lastOsd = 0;
   static uint32_t lastStatusPoll = 0;
   static uint32_t lastRcPoll = 0;
@@ -203,18 +195,23 @@ void loop()
     return;
 
   if (useKiss()) {
-    
+
     if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
       lastRcPoll = millis();
       passthrough.requestFcV1(MSP_RC);
     }
-   
+
     if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
       lastStatusPoll = millis();
       passthrough.requestFcV1(MSP_STATUS);
     }
+    if (millis() - lastOsd >= MSP_OSD_INTERVAL_MS) {
+      lastOsd = millis();
+      injectOsd();
+    }
+
   } else {
-  
+
     if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
       lastRcPoll = millis();
       msp.requestV1(MSP_RC);
@@ -224,11 +221,10 @@ void loop()
       lastStatusPoll = millis();
       msp.requestV1(MSP_STATUS);
     }
-  }
 
-
-  if (millis() - lastOsd >= MSP_OSD_INTERVAL_MS) {
-    lastOsd = millis();
-    updateOsdFromCamera();
+    if (millis() - lastOsd >= MSP_OSD_INTERVAL_MS) {
+      lastOsd = millis();
+      updateOsdFromCamera();
+    }
   }
 }
