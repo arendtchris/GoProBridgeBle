@@ -4,16 +4,14 @@
  * config.h – Zentrale Projekt-Konfiguration
  *
  * Board-Pins (C3/C6/S3), WiFi SoftAP, MSP-UART und RC→Shutter-Schwellen.
- * Wird von Camera, MSP und WebTerminal eingebunden.
+ * FC-Link-Modus (Betaflight / KISS) ist Runtime-Softswitch in NVS, nicht hier.
  */
 
 // ---------------------------------------------------------------------------
-// FC link mode
-//   0 = Betaflight side-UART (MSP peer, Custom OSD, USER modes)
-//   1 = KISS passthrough (FC ↔ Air Unit + DisplayPort inject)
+// FC link mode values (stored in NVS key "fc_link", default = BETAFLIGHT)
 // ---------------------------------------------------------------------------
-
-#define FC_LINK_MODE_KISS_PASSTHROUGH  1
+#define FC_LINK_BETAFLIGHT         0   // MSP peer, Custom OSD
+#define FC_LINK_KISS_PASSTHROUGH   1   // FC ↔ Air Unit + DisplayPort inject
 
 // ---------------------------------------------------------------------------
 // MSP UART
@@ -28,11 +26,9 @@
 #define WIFI_AP_CHANNEL         1
 
 // ---------------------------------------------------------------------------
-// MSP RC → GoPro Shutter / presets (KISS: raw AUX, no MODE_RANGES)
-// Kanal-Index 0-basiert: 0=Roll … 3=Throttle, 4=AUX1, 5=AUX2, …
+// MSP RC poll / OSD
+// USER1–4: terminal "aux" / NVS (BF also MODE_RANGES).
 // ---------------------------------------------------------------------------
-// USER1–4 channel ranges: terminal "aux" / NVS overrides (BF also MODE_RANGES).
-// Example: aux 1 1 1700 2100   → USER1 on AUX1 high
 #define MSP_RC_HIGH_THRESHOLD   1700
 #define MSP_RC_LOW_THRESHOLD    1300
 #define MSP_RC_POLL_MS          100
@@ -45,43 +41,28 @@
 #if CONFIG_IDF_TARGET_ESP32S3
 
 #define GO_PRO_BRIDGE "ESP32-S3"
-// FC UART copy from c6 change if needet
 #define MSP_RX_PIN 17
 #define MSP_TX_PIN 16
-
-// DJI Air Unit UART
 #define AIR_UNIT_RX_PIN 4
 #define AIR_UNIT_TX_PIN 5
-
-// LED Pin
 #define GO_PRO_LED_PIN 8
 
 #elif CONFIG_IDF_TARGET_ESP32C3
 
 #define GO_PRO_BRIDGE "ESP32-C3"
-// FC UART
 #define MSP_RX_PIN 4
 #define MSP_TX_PIN 3
-
-// DJI Air Unit UART
 #define AIR_UNIT_RX_PIN 2
 #define AIR_UNIT_TX_PIN 1
-
-// LED Pin
 #define GO_PRO_LED_PIN 8
 
 #elif CONFIG_IDF_TARGET_ESP32C6
 
 #define GO_PRO_BRIDGE "ESP32-C6"
-// FC UART
 #define MSP_RX_PIN 17
 #define MSP_TX_PIN 16
-
-// DJI Air Unit UART
 #define AIR_UNIT_RX_PIN 4
 #define AIR_UNIT_TX_PIN 5
-
-// LED Pin
 #define GO_PRO_LED_PIN 8
 
 #else
