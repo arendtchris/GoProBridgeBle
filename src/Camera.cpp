@@ -215,6 +215,14 @@ uint32_t Camera::getPresetId(uint8_t index) const
   return index < presetCount_ ? static_cast<uint32_t>(presetList_[index].id) : 0;
 }
 
+const char *Camera::getPresetTitleLabel(uint8_t index, char *buf, size_t bufLen) const
+{
+  const PresetInfo *p = getPreset(index);
+  if (!p)
+    return "?";
+  return ProtoBuff::titleLabel(p->titleId, p->customName, buf, bufLen);
+}
+
 const Camera::PresetGroupInfo *Camera::getPresetGroup(uint8_t index) const
 {
   return index < presetGroupCount_ ? &presetGroupList_[index] : nullptr;
@@ -227,19 +235,59 @@ void Camera::addPreset(const PresetInfo &preset)
   presetList_[presetCount_++] = preset;
 }
 
-void Camera::applyPresetIds(const PresetIdParser &parser)
+void Camera::applyPresetStatus(const ProtoBuff::PresetStatus &status)
 {
   clearPresets();
-  for (uint8_t i = 0; i < parser.count(); ++i)
+
+  // Group summary (id + preset count only)
+  for (uint8_t gi = 0; gi < status.groupCount && gi < MAX_PRESET_GROUPS; ++gi)
   {
-    PresetInfo preset;
-    preset.id = static_cast<int32_t>(parser.id(i));
-    addPreset(preset);
+    PresetGroupInfo g;
+    g.id = status.groups[gi].id;
+    g.presetCount = status.groups[gi].presetCount;
+    presetGroupList_[presetGroupCount_++] = g;
   }
 
-  SerialDebug.printf("=== Available Preset IDs: %u ===\n", presetCount_);
+  // Copy into member array without a large stack temporary
+  // (BLE notify path already has limited stack).
+  for (uint8_t gi = 0; gi < status.groupCount; ++gi)
+  {
+    const ProtoBuff::PresetGroup& grp = status.groups[gi];
+    for (uint8_t pi = 0; pi < grp.presetCount; ++pi)
+    {
+      if (presetCount_ >= MAX_PRESETS)
+        break;
+      const ProtoBuff::Preset& src = grp.presets[pi];
+      PresetInfo info;
+      info.id = src.id;
+      info.groupId = grp.id;
+      info.mode = src.mode;
+      info.titleId = src.titleId;
+      info.titleNumber = src.titleNumber;
+      info.userDefined = src.userDefined;
+      memcpy(info.customName, src.customName, sizeof(info.customName));
+      addPreset(info);
+    }
+  }
+
+  SerialDebug.printf("=== Presets: %u groups, %u presets ===\n",
+                     presetGroupCount_, presetCount_);
   for (uint8_t i = 0; i < presetCount_; ++i)
-    SerialDebug.printf("  [%u] id=%lu%s\n", i, static_cast<unsigned long>(getPresetId(i)), getPresetId(i) == currentPresetId_ ? " ACTIVE" : "");
+  {
+    const PresetInfo *p = getPreset(i);
+    if (!p)
+      continue;
+    char titleBuf[16];
+    const char *label = ProtoBuff::titleLabel(p->titleId, p->customName,
+                                              titleBuf, sizeof(titleBuf));
+    SerialDebug.printf("  [%u] id=%ld group=%ld mode=%ld title=%s%s\n",
+                       i,
+                       static_cast<long>(p->id),
+                       static_cast<long>(p->groupId),
+                       static_cast<long>(p->mode),
+                       label,
+                       static_cast<uint32_t>(p->id) == currentPresetId_ ? " ACTIVE" : "");
+  }
 }
 
 // ---- Response parsers ----
@@ -435,17 +483,18 @@ void Camera::onQueryResponse(uint8_t *data, size_t length)
     return;
   }
 
-  // Lightweight preset parsing: only extract uint32 preset IDs.
+  // NotifyPresetStatus (F5/F2) — slim decoder, no settings stored.
+  // static avoids large PresetStatus on BLE-task stack.
   if (data[0] == GoProProtocol::Proto::PRESET_STATUS_FEATURE &&
       data[1] == GoProProtocol::Proto::GET_PRESET_STATUS_RESPONSE)
   {
-    static PresetIdParser parser;
-    if (!parser.parse(data, length))
+    static ProtoBuff::PresetStatus status;
+    if (!ProtoBuff::decodePresetStatus(data, length, status))
     {
-      SerialDebug.printf("Failed to parse preset IDs\n");
+      SerialDebug.printf("Failed to decode preset status\n");
       return;
     }
-    applyPresetIds(parser);
+    applyPresetStatus(status);
     return;
   }
 

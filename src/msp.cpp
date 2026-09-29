@@ -109,6 +109,7 @@ void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t bau
   parser.reset();
   rcChannelCount_ = 0;
   rcValuesValid_ = false;
+  modeRangesReceived_ = false;
   for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
     userModeRanges_[i] = {};
     userModeRangeValid_[i] = false;
@@ -228,14 +229,11 @@ void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, cons
   payload[3] = attribute;
   memcpy(&payload[4], text, len);
 
-  // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
   responseV1(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4));
 }
 
 void MSP::sendDisplayPortDraw() {
   const uint8_t payload[] = { MSP_DP_DRAW_SCREEN };
-
-  // DisplayPort injection is sent toward the Air Unit, so use MSP's '>' direction.
   responseV1(MSP_DISPLAYPORT, payload, sizeof(payload));
 }
 
@@ -380,6 +378,10 @@ bool MSP::isRcFrame(const MspFrame& f) const {
   return f.valid && f.cmd == MSP_RC && f.size >= 2;
 }
 
+void MSP::applyRcFrame(const MspFrame& f) {
+  cacheRc(f);
+}
+
 bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
   if (!isRcFrame(f)) return false;
   if (!userModeRangeValid_[0]) return false;
@@ -394,7 +396,7 @@ bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
 }
 
 void MSP::requestModeRanges() {
-  if (!modeRangeEnabled)
+  if (!modeRangesReceived_)
     requestV1((uint8_t)MSP_MODE_RANGES);
 }
 
@@ -432,14 +434,17 @@ void MSP::clearUserModeOverride(uint8_t userIndex) {
   userModeRangeOverride_[userIndex] = false;
   userModeRangeValid_[userIndex] = false;
   userModeRanges_[userIndex] = {};
+  modeRangesReceived_ = false;
   requestModeRanges();
 }
 
 void MSP::parseModeRanges(const MspFrame& f) {
-  if (!f.valid || f.cmd != MSP_MODE_RANGES || f.size < 4)
+  if (!f.valid || f.cmd != MSP_MODE_RANGES)
     return;
 
-  modeRangeEnabled = true;
+  modeRangesReceived_ = true;
+  if (f.size < 4)
+    return;
 
   const uint16_t count = f.size / 4;
 

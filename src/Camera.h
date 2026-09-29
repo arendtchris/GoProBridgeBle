@@ -2,49 +2,28 @@
 
 #include "SerialDebug.h"
 #include "ProtoBuff.h"
-#include "PresetIdParser.h"
 #include <stdint.h>
 #include <string.h>
 #include <string>
 
 class Camera {
 public:
-  static constexpr uint8_t MAX_PRESETS = PresetIdParser::MAX_PRESETS;
+  static constexpr uint8_t MAX_PRESETS = ProtoBuff::MAX_FLAT_PRESETS;
   static constexpr uint8_t MAX_PRESET_GROUPS = ProtoBuff::MAX_PRESET_GROUPS;
-  static constexpr uint8_t MAX_SETTINGS_PER_PRESET = ProtoBuff::MAX_SETTINGS_PER_PRESET;
 
-  struct PresetSettingInfo {
-    int32_t id = 0;
-    int32_t value = 0;
-    bool isCaption = false;
-  };
-
+  /** Flat preset entry (id opaque for LOAD_PRESET). */
   struct PresetInfo {
     int32_t id = 0;
     int32_t groupId = 0;
     int32_t mode = 0;
     int32_t titleId = -1;
     int32_t titleNumber = 0;
-    int32_t icon = 0;
     bool userDefined = false;
-    bool modified = false;
-    bool fixed = false;
-    bool visible = true;
-    std::string customName;
-
-    uint8_t settingCount = 0;
-    PresetSettingInfo settings[MAX_SETTINGS_PER_PRESET];
+    char customName[ProtoBuff::MAX_NAME_LEN + 1] = {};
   };
 
   struct PresetGroupInfo {
     int32_t id = 0;
-    int32_t icon = 0;
-    bool canAddPreset = false;
-    int32_t activePresetId = 0;
-    std::string customName;
-
-    uint8_t modeCount = 0;
-    int32_t modes[16] = {};
     uint8_t presetCount = 0;
   };
 
@@ -55,7 +34,7 @@ public:
   bool     isEncoding() const                 { return encodingActive_; }
   bool     isSystemBusy() const               { return systemBusy_; }
   bool     isLegacyApi() const               { return legacyApi_; }
-  
+
   uint32_t getRemainingVideoSeconds() const   { return remainingVideoSeconds_; }
   uint32_t getEncodingDurationSeconds() const { return encodingDurationSeconds_; }
   uint32_t getSdRemaining() const             { return sdRemaining_; }
@@ -80,6 +59,9 @@ public:
   uint32_t getPresetId(uint8_t index) const;
   bool hasPresets() const { return presetCount_ > 0; }
   void clearPresets();
+
+  /** Short title for OSD/terminal (uses titleId / customName). */
+  const char* getPresetTitleLabel(uint8_t index, char* buf, size_t bufLen) const;
 
   uint8_t getPresetGroupCount() const { return presetGroupCount_; }
   const PresetGroupInfo* getPresetGroup(uint8_t index) const;
@@ -116,7 +98,7 @@ private:
   void onQueryStatusValuesResponse(uint8_t* data, size_t length);
   void onQuerySettingCapabilitiesResponse(uint8_t* data, size_t length);
 
-  void applyPresetIds(const PresetIdParser& parser);
+  void applyPresetStatus(const ProtoBuff::PresetStatus& status);
   void addPreset(const PresetInfo& preset);
 
   uint8_t  batteryPercent_ = 0;

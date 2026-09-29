@@ -189,7 +189,12 @@ public:
   bool isArmed(const MspFrame& f) const;
   bool isRcFrame(const MspFrame& f) const;
 
+  /** Feed RC frame from external parser (KISS passthrough). */
+  void applyRcFrame(const MspFrame& f);
+
   void requestModeRanges();
+  /** True after a valid MSP_MODE_RANGES response was received. */
+  bool modeRangesReceived() const { return modeRangesReceived_; }
   const ModeRange& userModeRange(uint8_t userIndex) const;
 
   bool isUserModeRangeOverride(uint8_t userIndex) const {
@@ -218,7 +223,7 @@ private:
   MspParser parser;
   MspFrame last;
   bool debugEnabled = false;
-  bool modeRangeEnabled = false;
+  bool modeRangesReceived_ = false;
   FrameCallback frameCb = nullptr;
 
   ModeRange userModeRanges_[USER_MODE_COUNT] = {};

@@ -1,64 +1,86 @@
 /**
  * GoProBridgeBle.ino – Haupt-Sketch
- * ESP32-C3/C6 Bridge: GoPro BLE + Betaflight MSP + WebTerminal
+ * ESP32: GoPro BLE + FC MSP (Betaflight peer OR KISS passthrough) + WebTerminal
+ *
+ * FC link mode is a runtime soft-switch (NVS + terminal "fc").
  */
 
 #include <Arduino.h>
-#include "src/config.h"
+#include "config.h"
 #include "src/AppSettings.h"
 #include "src/License.h"
 #include "src/msp.h"
 #include "src/Esp32CamBridge.h"
 #include "src/WebTerminal.h"
+#include "src/MspPassthrough.h"
 #include "esp_system.h"
 #include "src/SerialDebug.h"
 
-
 bool appDebug = false;
-HardwareSerial MSPSerial(1);
+
+// Always available; AuSerial only begun in KISS mode.
+HardwareSerial FcSerial(1);
+HardwareSerial AuSerial(0);
 
 Esp32CamBridge bridge;
 WebTerminal web;
 AppSettings settings;
 License license(settings);
 MSP msp(settings, appDebug);
+MspPassthrough passthrough;
 
 static bool droneArmed = false;
-static bool webLockedOff = false;
-static bool bridgeStarted = false;
 static bool userPresetActive[MSP::USER_MODE_COUNT] = {};
+static bool mspLinkStarted_ = false;
 
 void startBridge();
 
+static bool useKiss() {
+  return settings.isKissPassthrough();
+}
+
+/** Shared: USER1 shutter, USER2–4 preset slots via terminal/NVS aux mapping. */
+static void handleUserModesFromRc() {
+  bridge.applyUserModeShutter(msp.isUserModeActive(0));
+
+  for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
+    const bool active = msp.isUserModeActive(i);
+    if (active && !userPresetActive[i]) {
+      const uint8_t slot = settings.getUserPresetSlot(i);
+      if (slot == AppSettings::PRESET_SLOT_DISABLED) {
+        Serial.printf("[MSP] USER%u → preset binding disabled\n", i + 1);
+      } else if (slot >= bridge.camera().getPresetCount()) {
+        Serial.printf("[MSP] USER%u → slot %u out of range (have %u)\n",
+                      i + 1, slot, bridge.camera().getPresetCount());
+      } else {
+        bridge.loadPreset(slot);
+      }
+    }
+    userPresetActive[i] = active;
+  }
+}
+
 void onMspFrame(const MspFrame& f) {
-  if (!f.valid) return;
-  if (msp.isStatusFrame(f)) {
+  if (!f.valid)
+    return;
+
+  if (f.cmd == MSP_STATUS && f.size >= 7) {
     const bool armed = msp.isArmed(f);
     if (armed != droneArmed) {
       droneArmed = armed;
       if (droneArmed) {
         Serial.println("[MSP] ARMED → WiFi SoftAP off (stays off)");
         web.stop();
-        webLockedOff = true;
-      } else Serial.println("[MSP] DISARMED (WiFi SoftAP remains off)");
+      }
     }
     return;
   }
 
-  if (msp.isRcFrame(f)) {
-    // USER1 controls recording only. The bridge owns the shutter edge logic.
-    bridge.applyUserModeShutter(msp.isUserModeActive(0));
-
-    // USER2..USER4 activate GoPro presets 1..3 on the rising edge.
-    for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
-      const bool active = msp.isUserModeActive(i);
-      if (active && !userPresetActive[i]) {
-        const uint8_t presetIndex = i - 1;
-        Serial.printf("[MSP] USER%u → Preset %u\n", i + 1, presetIndex + 1);
-        bridge.loadPreset(presetIndex);
-      }
-      userPresetActive[i] = active;
-    }
+  if (f.cmd == MSP_RC) {
+    // KISS passthrough: RC not fed through msp.update() — inject cache.
+    if (useKiss())
+      msp.applyRcFrame(f);
+    handleUserModesFromRc();
     return;
   }
 
@@ -72,59 +94,70 @@ void onMspFrame(const MspFrame& f) {
   }
 }
 
-void updateOsdFromCamera() {
+void injectOsd() {
+  char l0[32], l1[32], l2[32], l3[32];
   if (!bridge.isConnected()) {
-    msp.sendCustomOsd(0, "OFFLINE");
-    return;
+    snprintf(l0, sizeof(l0), "OFFLINE");
+    snprintf(l1, sizeof(l1), "--");
+    snprintf(l2, sizeof(l2), "--");
+    snprintf(l3, sizeof(l3), "--");
+    passthrough.injectDisplayPortOsd(l0, l1, l2, l3, 0);
+  } else {
+    bridge.camera().getCustomOsdMsg1(l0, sizeof(l0));
+    bridge.camera().getCustomOsdMsg2(l1, sizeof(l1));
+    bridge.camera().getCustomOsdMsg3(l2, sizeof(l2));
+    bridge.camera().getCustomOsdMsg4(l3, sizeof(l3));
+    passthrough.injectDisplayPortOsd(l0, l1, l2, l3, 0);
   }
-  char line[32];
-  bridge.camera().getCustomOsdMsg1(line, sizeof(line));
-  msp.sendCustomOsd(0, line);
-  bridge.camera().getCustomOsdMsg2(line, sizeof(line));
-  msp.sendCustomOsd(1, line);
-  bridge.camera().getCustomOsdMsg3(line, sizeof(line));
-  msp.sendCustomOsd(2, line);
-  bridge.camera().getCustomOsdMsg4(line, sizeof(line));
-  msp.sendCustomOsd(3, line);
+}
+
+void updateOsdFromCamera() {
+  char l0[32], l1[32], l2[32], l3[32];
+  if (!bridge.isConnected()) {
+    snprintf(l0, sizeof(l0), "OFFLINE");
+    msp.sendCustomOsd(0, l0);
+  } else {
+    bridge.camera().getCustomOsdMsg1(l0, sizeof(l0));
+    bridge.camera().getCustomOsdMsg2(l1, sizeof(l1));
+    bridge.camera().getCustomOsdMsg3(l2, sizeof(l2));
+    bridge.camera().getCustomOsdMsg4(l3, sizeof(l3));
+    msp.sendCustomOsd(0, l0);
+    msp.sendCustomOsd(1, l1);
+    msp.sendCustomOsd(2, l2);
+    msp.sendCustomOsd(3, l3);
+  }
 }
 
 void startBridge() {
-  if (bridgeStarted) return;
-  bridgeStarted = true;
   SerialDebug.setDebug(appDebug);
-  if (!webLockedOff) web.begin();
-  else Serial.println(F("Web SoftAP skipped (locked off after ARMED)"));
+  web.begin();
+
+  if (useKiss()) {
+    Serial.println("[LINK] KISS passthrough (FC ↔ Air Unit + DisplayPort OSD)");
+    passthrough.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
+    msp.begin(AuSerial, AIR_UNIT_RX_PIN, AIR_UNIT_TX_PIN, MSP_BAUD);
+    passthrough.setAirUnitMsp(&msp);
+    passthrough.onFcFrame(onMspFrame);
+  } else {
+    Serial.println("[LINK] Betaflight MSP peer");
+    msp.begin(FcSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
+    msp.onFrame(onMspFrame);
+  }
+
+  mspLinkStarted_ = true;
+
+  delay(50);
   bridge.begin();
-
-  //  msp.begin(MSPSerial, MSP_KISS_RX_PIN, MSP_KISS_TX_PIN, MSP_BAUD);
-  msp.begin(MSPSerial, MSP_RX_PIN, MSP_TX_PIN, MSP_BAUD);
-  msp.onFrame(onMspFrame);
   delay(50);
-  msp.requestV1(1);
-  delay(50);
-  msp.requestModeRanges();
-
-  if (!bridge.connectAuto(5000)) Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
-  delay(150);
-  bridge.registerStatusUpdates();
-  delay(150);
-  bridge.registerSettingUpdates();
-
-  // Lightweight preset discovery: only uint32 preset IDs are retained.
-  // Current preset ID is queried separately via legacy status 0x61.
-  delay(150);
-  bridge.queryAvailablePresets();
-  delay(50);
-  bridge.querySingleStatus(GoProProtocol::Status::CURRENT_PRESET_ID);
+  if (!bridge.connectAuto(5000))
+    Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
 }
 
 void setup() {
   Serial.begin(115200);
   delay(300);
   settings.begin();
-  web.configure(bridge, msp, settings, license, []() {
-    startBridge();
-  });
+  web.configure(bridge, msp, settings, license);
   Serial.println();
   Serial.println("========================================");
   Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
@@ -132,32 +165,66 @@ void setup() {
   Serial.print(F("Device ID: "));
   Serial.println(license.deviceId());
   license.check();
-  if (license.isActive()) startBridge();
-  else Serial.println(F("Waiting for LICENSE:<hash> (or factory whitelist)…"));
+  if (license.isActive())
+    startBridge();
+  else
+    Serial.println(F("Waiting for LICENSE:<hash> (or factory whitelist)…"));
 }
 
 void loop() {
-  msp.update();
+
+  static uint32_t lastOsd = 0;
+  static uint32_t lastStatusPoll = 0;
+  static uint32_t lastRcPoll = 0;
+
+  if (mspLinkStarted_) {
+    if (useKiss())
+      passthrough.update();
+    else
+      msp.update();
+  }
   bridge.update();
   web.update();
+
   if (!license.isActive()) {
     delay(10);
     return;
   }
-  static uint32_t lastRcPoll = 0;
-  if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
-    lastRcPoll = millis();
-    msp.requestV1(105);
-  }
-  static uint32_t lastStatusPoll = 0;
-  if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
-    lastStatusPoll = millis();
-    msp.requestV1(101);
-    msp.requestModeRanges();
-  }
-  static uint32_t lastOsd = 0;
-  if (millis() - lastOsd >= 1000) {
-    lastOsd = millis();
-    updateOsdFromCamera();
+
+  if (!mspLinkStarted_)
+    return;
+
+  if (useKiss()) {
+
+    if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
+      lastRcPoll = millis();
+      passthrough.requestFcV1(MSP_RC);
+    }
+
+    if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
+      lastStatusPoll = millis();
+      passthrough.requestFcV1(MSP_STATUS);
+    }
+    if (millis() - lastOsd >= MSP_OSD_INTERVAL_MS) {
+      lastOsd = millis();
+      injectOsd();
+    }
+
+  } else {
+
+    if (millis() - lastRcPoll >= MSP_RC_POLL_MS) {
+      lastRcPoll = millis();
+      msp.requestV1(MSP_RC);
+      msp.requestModeRanges();
+    }
+    if (millis() - lastStatusPoll >= MSP_STATUS_POLL_MS) {
+      lastStatusPoll = millis();
+      msp.requestV1(MSP_STATUS);
+    }
+
+    if (millis() - lastOsd >= MSP_OSD_INTERVAL_MS) {
+      lastOsd = millis();
+      updateOsdFromCamera();
+    }
   }
 }

@@ -14,6 +14,84 @@ static AsyncWebServer server(80);
 static AsyncWebSocket ws("/ws");
 static WebTerminal *s_terminal = nullptr;
 
+// ---- command dispatch (one keyword per command) ----
+
+enum class TermCmd : uint8_t {
+  Unknown = 0,
+  Help,
+  Device,
+  ClearLicense,
+  Bonds,
+  ClearBonds,
+  Channels,
+  Reconnect,
+  Bonded,
+  Scan,
+  Status,
+  Hw,
+  Rec,
+  Stop,
+  Aux,
+  Settings,
+  Get,
+  Set,
+  Osd,
+  User,
+  Presets,
+  Load,
+  Fc,
+};
+
+static TermCmd parseTermCmd(const String &word)
+{
+  if (word == "help") return TermCmd::Help;
+  if (word == "device") return TermCmd::Device;
+  if (word == "clearlicense") return TermCmd::ClearLicense;
+  if (word == "bonds") return TermCmd::Bonds;
+  if (word == "clear") return TermCmd::ClearBonds;
+  if (word == "channels") return TermCmd::Channels;
+  if (word == "reconnect") return TermCmd::Reconnect;
+  if (word == "bonded") return TermCmd::Bonded;
+  if (word == "scan") return TermCmd::Scan;
+  if (word == "status") return TermCmd::Status;
+  if (word == "hw") return TermCmd::Hw;
+  if (word == "rec") return TermCmd::Rec;
+  if (word == "stop") return TermCmd::Stop;
+  if (word == "aux") return TermCmd::Aux;
+  if (word == "settings") return TermCmd::Settings;
+  if (word == "get") return TermCmd::Get;
+  if (word == "set") return TermCmd::Set;
+  if (word == "osd") return TermCmd::Osd;
+  if (word == "user") return TermCmd::User;
+  if (word == "presets") return TermCmd::Presets;
+  if (word == "load") return TermCmd::Load;
+  if (word == "fc") return TermCmd::Fc;
+  return TermCmd::Unknown;
+}
+
+static void splitFirstWord(const String &c, String &word, String &rest)
+{
+  word = "";
+  rest = "";
+  int sp = -1;
+  for (unsigned i = 0; i < c.length(); ++i)
+  {
+    if (c[i] == ' ' || c[i] == '\t')
+    {
+      sp = (int)i;
+      break;
+    }
+  }
+  if (sp < 0)
+  {
+    word = c;
+    return;
+  }
+  word = c.substring(0, sp);
+  rest = c.substring(sp + 1);
+  rest.trim();
+}
+
 static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="en">
@@ -50,7 +128,7 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
   <div class="status" id="st">Connecting…</div>
 </header>
 <div id="log"></div>
-<form id="f"><input id="cmd" autocomplete="off" placeholder="help | rec | stop | aux ... | scan | reconnect"><button type="submit" class="send">Send</button></form>
+<form id="f"><input id="cmd" autocomplete="off" placeholder="help | rec | stop | scan | user | presets"><button type="submit" class="send">Send</button></form>
 <script>
 const log=document.getElementById('log'),st=document.getElementById('st'),inp=document.getElementById('cmd');let ws;
 function add(t,cls){const d=document.createElement('div');d.className=cls||'out';d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;}
@@ -80,13 +158,13 @@ static void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *, AwsEventType typ
 }
 
 void WebTerminal::configure(Esp32CamBridge &bridge, MSP &msp, AppSettings &settings,
-                            License &license, StartCallback startCallback)
+                            License &license)
 {
   bridge_ = &bridge;
   msp_ = &msp;
   settings_ = &settings;
   license_ = &license;
-  startCallback_ = startCallback;
+
   s_terminal = this;
 }
 
@@ -161,181 +239,202 @@ void WebTerminal::checkLicense(const String &cmd)
   }
   if (license_->activate(jsonDoc["hash"]))
   {
-    if (startCallback_)
-      startCallback_();
+   println("License activation successful");
   }
 }
 
-void WebTerminal::handleUserCommand(const String &cmd)
+bool WebTerminal::requireConnected()
 {
-  if (!bridge_ || !msp_ || !settings_ || !license_)
-    return;
-  String c = cmd;
-  c.trim();
-  if (!c.length())
-    return;
-  Serial.print("> ");
-  Serial.println(c);
+  if (bridge_->isConnected())
+    return true;
+  println("Not connected");
+  return false;
+}
 
-  String low = c;
-  low.toLowerCase();
+// ---- command handlers ----
 
-  if (c.equalsIgnoreCase("device") || c.equalsIgnoreCase("deviceid"))
-  {
-    license_->printStatus();
-    return;
-  }
-  if (c.equalsIgnoreCase("clearlicense") || c.equalsIgnoreCase("unlicense") || c.equalsIgnoreCase("license clear") || c.equalsIgnoreCase("clear license"))
-  {
-    license_->clear();
-    return;
-  }
-  if (!license_->isActive())
-  {
-    if (c.startsWith("{") || c.startsWith("LICENSE:"))
-    {
-      if (c.startsWith("LICENSE:"))
-        c = c.substring(8);
-      checkLicense(c);
-    }
-    else
-      println("Not licensed. LICENSE JSON or device activation required");
-    return;
-  }
+void WebTerminal::cmdHelp()
+{
+  println("Commands (Serial = Web):");
+  println("  rec              Recording START");
+  println("  stop             Recording STOP");
+  println("  bonds            Bonds + name");
+  println("  clear            Delete all bonds");
+  println("  bonded           Connect all bonds");
+  println("  bonded <n>       Connect bond index n");
+  println("  reconnect        Reconnect");
+  println("  channels         Characteristics");
+  println("  scan             Scan + connect");
+  println("  aux              Show USER mode mapping");
+  println("  aux <u> <a> <s> <e>  Set USER override");
+  println("  aux clear <u>    Remove USER override");
+  println("  status           Status (battery/rec)");
+  println("  hw               Hardware info");
+  println("  settings         Query Res/FPS");
+  println("  get <id>         Query setting ID");
+  println("  set <id> <val>   Set setting (1 byte)");
+  println("  user             Show USER2-4 → preset bindings");
+  println("  user <2|3|4> <n> Bind USER to preset slot n");
+  println("  user clear <2|3|4>  Reset binding to default");
+  println("  presets          List cached GoPro presets");
+  println("  load <index>     Load cached GoPro preset");
+  println("  osd              Show OSD lines");
+  println("  device           Device ID / license");
+  println("  clearlicense     Clear stored license");
+  println("  fc               Show FC link mode");
+  println("  fc bf            Betaflight MSP peer (reboot)");
+  println("  fc kiss          KISS passthrough (reboot)");
+  println("  help             This help");
+}
 
-  if (c.equalsIgnoreCase("bonds") || c.equalsIgnoreCase("5"))
-  {
-    bridge_->printBonds();
+void WebTerminal::cmdDevice()
+{
+  license_->printStatus();
+}
+
+void WebTerminal::cmdClearLicense()
+{
+  license_->clear();
+}
+
+void WebTerminal::cmdBonds()
+{
+  bridge_->printBonds();
+}
+
+void WebTerminal::cmdClearBonds()
+{
+  bridge_->deleteAllBonds();
+  println("All bonds deleted");
+}
+
+void WebTerminal::cmdChannels()
+{
+  if (!requireConnected())
     return;
-  }
-  if (c.equalsIgnoreCase("clear") || c.equalsIgnoreCase("6"))
-  {
-    bridge_->deleteAllBonds();
-    println("All bonds deleted");
-    return;
-  }
-  if (c.equalsIgnoreCase("channels") || c.equalsIgnoreCase("9"))
-  {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected");
-      return;
-    }
-    bridge_->printChannels();
-    return;
-  }
-  if (c.equalsIgnoreCase("reconnect") || c.equalsIgnoreCase("8"))
-  {
-    println("Reconnect (up to 10s)…");
-    bridge_->disconnect();
-    delay(300);
-    if (bridge_->connectAuto(8000))
-      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
-    else
-      println("Connect failed – scan / pairing?");
-    return;
-  }
-  if (low.equals("bonded") || low.equals("bond") || low.equals("connect bonded") || low.equals("connect bond"))
+  bridge_->printChannels();
+}
+
+void WebTerminal::cmdReconnect()
+{
+  println("Reconnect (up to 10s)…");
+  bridge_->disconnect();
+  delay(300);
+  if (bridge_->connectAuto(8000))
+    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
+           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
+           bridge_->isEncrypted() ? "yes" : "no");
+  else
+    println("Connect failed – scan / pairing?");
+}
+
+void WebTerminal::cmdBonded(const String &rest)
+{
+  if (rest.length() == 0)
   {
     println("Connect bonded (all indices)…");
     bridge_->disconnect();
     delay(300);
     if (bridge_->connectBondedTryAll())
-      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
+      printf("GoPro connected  Name=\"%s\"  enc=%s\n",
+             bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
+             bridge_->isEncrypted() ? "yes" : "no");
     else
       println("Bond connect failed – bonds / scan?");
     return;
   }
-  if (low.startsWith("bonded ") || low.startsWith("bond "))
-  {
-    int sp = c.indexOf(' '), idx = c.substring(sp + 1).toInt();
-    if (idx < 0 || idx >= bridge_->getNumBonds())
-    {
-      printf("Index 0…%d expected (see bonds)\n", bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
-      return;
-    }
-    printf("Connect bonded [%d]…\n", idx);
-    bridge_->disconnect();
-    delay(300);
-    if (bridge_->connectBonded(idx))
-      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
-    else
-      println("Bond connect failed");
-    return;
-  }
-  if (c.equalsIgnoreCase("scan"))
-  {
-    println("Scan 8s (FEA6 or name GoPro)…");
-    if (!bridge_->scan(8000))
-      return;
-    println("Found, connecting…");
-    if (bridge_->connect())
-      printf("GoPro connected  Name=\"%s\"  enc=%s\n", bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(), bridge_->isEncrypted() ? "yes" : "no");
-    else
-      println("Connect/GATT failed – try scan again");
-    return;
-  }
-  if (c.equalsIgnoreCase("status") || c.equalsIgnoreCase("2"))
-  {
-    printf("Link: %s  Enc: %s\n", bridge_->isConnected() ? "yes" : "no", bridge_->isEncrypted() ? "yes" : "no");
-    if (bridge_->isConnected())
-      printf("Bat %u%%  Rec %s\n", bridge_->camera().getBatteryPercent(), bridge_->camera().isEncoding() ? "ON" : "OFF");
-    return;
-  }
-  if (c.equalsIgnoreCase("hw") || c.equalsIgnoreCase("info") || c.equalsIgnoreCase("10") || c.equalsIgnoreCase("hardware"))
-  {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected");
-      return;
-    }
-    bridge_->queryHardwareInfo();
-    return;
-  }
-  if (c.equalsIgnoreCase("rec") || c.equalsIgnoreCase("record") || c.equalsIgnoreCase("start") || c.equalsIgnoreCase("1"))
-  {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected – no REC");
-      return;
-    }
-    println(">>> REC START");
-    bool ok = bridge_->shutter(true);
-    println(ok ? "Shutter ON OK" : "Shutter ON FAILED");
-    return;
-  }
-  if (c.equalsIgnoreCase("stop") || c.equalsIgnoreCase("0"))
-  {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected – no STOP");
-      return;
-    }
-    println(">>> REC STOP");
-    bool ok = bridge_->shutter(false);
-    println(ok ? "Shutter OFF OK" : "Shutter OFF FAILED");
-    return;
-  }
 
-  if (low.equals("aux") || low.equals("usermodes") || low.equals("user") || low.equals("mappings"))
+  const int idx = rest.toInt();
+  if (idx < 0 || idx >= bridge_->getNumBonds())
   {
-    if (low.equals("aux")) {
-      println("Usage: aux <user> <auxChannel> <start> <end>");
-      println("Example: aux 1 1 1700 2100");
-      println("USER: 1..4   AUX: 1..12   range: 900..2100 (25us steps)");
-    }
+    printf("Index 0…%d expected (see bonds)\n",
+           bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
+    return;
+  }
+  printf("Connect bonded [%d]…\n", idx);
+  bridge_->disconnect();
+  delay(300);
+  if (bridge_->connectBonded(idx))
+    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
+           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
+           bridge_->isEncrypted() ? "yes" : "no");
+  else
+    println("Bond connect failed");
+}
+
+void WebTerminal::cmdScan()
+{
+  println("Scan 8s (FEA6 or name GoPro)…");
+  if (!bridge_->scan(8000))
+    return;
+  println("Found, connecting…");
+  if (bridge_->connect())
+    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
+           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
+           bridge_->isEncrypted() ? "yes" : "no");
+  else
+    println("Connect/GATT failed – try scan again");
+}
+
+void WebTerminal::cmdStatus()
+{
+  printf("Link: %s  Enc: %s\n",
+         bridge_->isConnected() ? "yes" : "no",
+         bridge_->isEncrypted() ? "yes" : "no");
+  if (bridge_->isConnected())
+    printf("Bat %u%%  Rec %s\n",
+           bridge_->camera().getBatteryPercent(),
+           bridge_->camera().isEncoding() ? "ON" : "OFF");
+}
+
+void WebTerminal::cmdHw()
+{
+  if (!requireConnected())
+    return;
+  bridge_->queryHardwareInfo();
+}
+
+void WebTerminal::cmdRec()
+{
+  if (!bridge_->isConnected())
+  {
+    println("Not connected – no REC");
+    return;
+  }
+  println(">>> REC START");
+  println(bridge_->shutter(true) ? "Shutter ON OK" : "Shutter ON FAILED");
+}
+
+void WebTerminal::cmdStop()
+{
+  if (!bridge_->isConnected())
+  {
+    println("Not connected – no STOP");
+    return;
+  }
+  println(">>> REC STOP");
+  println(bridge_->shutter(false) ? "Shutter OFF OK" : "Shutter OFF FAILED");
+}
+
+void WebTerminal::cmdAux(const String &rest)
+{
+  if (rest.length() == 0)
+  {
+    println("Usage: aux <user> <auxChannel> <start> <end>");
+    println("Example: aux 1 1 1700 2100");
+    println("USER: 1..4   AUX: 1..12   range: 900..2100 (25us steps)");
     msp_->printUserModeRanges();
     return;
   }
 
-  if (low.startsWith("aux clear "))
+  if (rest.startsWith("clear ") || rest.equalsIgnoreCase("clear"))
   {
-    const String userArg = c.substring(10);
+    String userArg = rest.substring(5);
+    userArg.trim();
     const int user = userArg.toInt();
     if (user < 1 || user > MSP::USER_MODE_COUNT || userArg != String(user))
     {
       println("Usage: aux clear <user>");
-      println("USER: 1..4");
       return;
     }
     msp_->clearUserModeOverride((uint8_t)(user - 1));
@@ -343,255 +442,392 @@ void WebTerminal::handleUserCommand(const String &cmd)
     return;
   }
 
-  if (low.startsWith("aux "))
+  char args[96];
+  rest.toCharArray(args, sizeof(args));
+  char *tokens[4] = {};
+  uint8_t tokenCount = 0;
+  char *token = strtok(args, " \t");
+  while (token && tokenCount < 4)
   {
-    char args[96];
-    String rest = c.substring(4);
-    rest.trim();
-    rest.toCharArray(args, sizeof(args));
-
-    char *tokens[4] = {};
-    uint8_t tokenCount = 0;
-    char *token = strtok(args, " \t");
-    while (token && tokenCount < 4)
-    {
-      tokens[tokenCount++] = token;
-      token = strtok(nullptr, " \t");
-    }
-
-    if (tokenCount != 4 || token != nullptr)
-    {
-      println("Usage: aux <user> <auxChannel> <start> <end>");
-      println("Example: aux 1 1 1700 2100");
-      return;
-    }
-
-    const int user = atoi(tokens[0]);
-    const int auxChannel = atoi(tokens[1]);
-    const int rangeMin = atoi(tokens[2]);
-    const int rangeMax = atoi(tokens[3]);
-
-    if (user < 1 || user > MSP::USER_MODE_COUNT)
-    {
-      println("USER must be 1..4");
-      return;
-    }
-    if (auxChannel < 1 || auxChannel > (MSP::MAX_RC_CHANNELS - 4))
-    {
-      println("AUX channel must be 1..12");
-      return;
-    }
-    if (rangeMin < 900 || rangeMin > 2100 ||
-        rangeMax < 900 || rangeMax > 2100 ||
-        rangeMin > rangeMax)
-    {
-      println("Range must be 900..2100 and start <= end");
-      return;
-    }
-    if (((rangeMin - 900) % 25) != 0 ||
-        ((rangeMax - 900) % 25) != 0)
-    {
-      println("Range values must be 25us steps (900..2100)");
-      return;
-    }
-
-    MSP::ModeRange range;
-    range.auxChannel = (uint8_t)(auxChannel - 1);
-    range.startStep = (uint8_t)((rangeMin - 900) / 25);
-    range.endStep = (uint8_t)((rangeMax - 900) / 25);
-
-    msp_->setUserModeOverride((uint8_t)(user - 1), range);
-    printf("USER%u override saved: AUX%u %d..%d (step %u..%u) source=TERMINAL\n",
-           user, auxChannel, rangeMin, rangeMax,
-           range.startStep, range.endStep);
+    tokens[tokenCount++] = token;
+    token = strtok(nullptr, " \t");
+  }
+  if (tokenCount != 4 || token != nullptr)
+  {
+    println("Usage: aux <user> <auxChannel> <start> <end>");
     return;
   }
 
-  if (c.equalsIgnoreCase("settings") || c.equalsIgnoreCase("setts"))
+  const int user = atoi(tokens[0]);
+  const int auxChannel = atoi(tokens[1]);
+  const int rangeMin = atoi(tokens[2]);
+  const int rangeMax = atoi(tokens[3]);
+
+  if (user < 1 || user > MSP::USER_MODE_COUNT)
   {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected");
-      return;
-    }
-    println("Query settings (Res + FPS)…");
-    if (!bridge_->querySettings())
-    {
-      println("Query settings failed");
-      return;
-    }
+    println("USER must be 1..4");
+    return;
+  }
+  if (auxChannel < 1 || auxChannel > (MSP::MAX_RC_CHANNELS - 4))
+  {
+    println("AUX channel must be 1..12");
+    return;
+  }
+  if (rangeMin < 900 || rangeMin > 2100 || rangeMax < 900 || rangeMax > 2100 ||
+      rangeMin > rangeMax)
+  {
+    println("Range must be 900..2100 and start <= end");
+    return;
+  }
+  if (((rangeMin - 900) % 25) != 0 || ((rangeMax - 900) % 25) != 0)
+  {
+    println("Range values must be 25us steps (900..2100)");
+    return;
+  }
+
+  MSP::ModeRange range;
+  range.auxChannel = (uint8_t)(auxChannel - 1);
+  range.startStep = (uint8_t)((rangeMin - 900) / 25);
+  range.endStep = (uint8_t)((rangeMax - 900) / 25);
+  msp_->setUserModeOverride((uint8_t)(user - 1), range);
+  printf("USER%u override saved: AUX%u %d..%d (step %u..%u) source=TERMINAL\n",
+         user, auxChannel, rangeMin, rangeMax, range.startStep, range.endStep);
+}
+
+void WebTerminal::cmdSettings()
+{
+  if (!requireConnected())
+    return;
+  println("Query settings (Res + FPS)…");
+  if (!bridge_->querySettings())
+  {
+    println("Query settings failed");
+    return;
+  }
+  delay(400);
+  printf("  Resolution : %s  (id=%u)\n",
+         bridge_->camera().videoResolutionLabel(),
+         (unsigned)bridge_->camera().getVideoResolution());
+  printf("  FPS        : %s  (id=%u)\n",
+         bridge_->camera().framesPerSecondLabel(),
+         (unsigned)bridge_->camera().getFramesPerSecond());
+  println("Common IDs: 2=Resolution  3=FPS");
+  println("Set:  set 2 27   (e.g. 5.3K)   set 3 8  (30fps)");
+}
+
+void WebTerminal::cmdGet(const String &rest)
+{
+  if (!requireConnected())
+    return;
+  if (rest.length() == 0)
+  {
+    println("Usage: get <settingId>");
+    return;
+  }
+  const int id = rest.toInt();
+  if (id < 0 || id > 255)
+  {
+    println("Usage: get <settingId>");
+    return;
+  }
+  printf("Query setting id=%u…\n", (unsigned)id);
+  if (!bridge_->querySingleSetting((uint8_t)id))
+  {
+    println("Query failed");
+    return;
+  }
+  delay(400);
+  if (id == 2)
+    printf("  Resolution : %s  (raw=%u)\n",
+           bridge_->camera().videoResolutionLabel(),
+           (unsigned)bridge_->camera().getVideoResolution());
+  else if (id == 3)
+    printf("  FPS        : %s  (raw=%u)\n",
+           bridge_->camera().framesPerSecondLabel(),
+           (unsigned)bridge_->camera().getFramesPerSecond());
+  else
+  {
+    println("  Response received (see BLE log if debug on)");
+    printf("  Cached Res=%u FPS=%u\n",
+           (unsigned)bridge_->camera().getVideoResolution(),
+           (unsigned)bridge_->camera().getFramesPerSecond());
+  }
+}
+
+void WebTerminal::cmdSet(const String &rest)
+{
+  if (!requireConnected())
+    return;
+  int sp2 = rest.indexOf(' ');
+  if (sp2 < 0)
+  {
+    println("Usage: set <settingId> <value>");
+    return;
+  }
+  const int id = rest.substring(0, sp2).toInt();
+  const int val = rest.substring(sp2 + 1).toInt();
+  if (id < 0 || id > 255 || val < 0 || val > 255)
+  {
+    println("settingId and value must be 0…255");
+    return;
+  }
+  uint8_t v = (uint8_t)val, st = 2;
+  printf("Set setting id=%u value=%u…\n", (unsigned)id, (unsigned)val);
+  bool ok = bridge_->setSetting((uint8_t)id, &v, 1, &st, 3000);
+  printf("  %s  status=%u\n", ok ? "OK" : "FAILED", (unsigned)st);
+  if (ok)
+  {
+    delay(200);
+    bridge_->querySettings();
     delay(400);
-    printf("  Resolution : %s  (id=%u)\n", bridge_->camera().videoResolutionLabel(), (unsigned)bridge_->camera().getVideoResolution());
-    printf("  FPS        : %s  (id=%u)\n", bridge_->camera().framesPerSecondLabel(), (unsigned)bridge_->camera().getFramesPerSecond());
-    println("Common IDs: 2=Resolution  3=FPS");
-    println("Set:  set 2 27   (e.g. 5.3K)   set 3 8  (30fps)");
+    printf("  Now Res=%s FPS=%s\n",
+           bridge_->camera().videoResolutionLabel(),
+           bridge_->camera().framesPerSecondLabel());
+  }
+}
+
+void WebTerminal::cmdOsd()
+{
+  println("--- OSD ---");
+  if (!bridge_->isConnected())
+  {
+    println("  MSG1: OFFLINE");
     return;
   }
-  if (c.startsWith("get ") || c.startsWith("GET "))
+  char line[32];
+  bridge_->camera().getCustomOsdMsg1(line, sizeof(line));
+  printf("  MSG1: %s\n", line);
+  bridge_->camera().getCustomOsdMsg2(line, sizeof(line));
+  printf("  MSG2: %s\n", line);
+  bridge_->camera().getCustomOsdMsg3(line, sizeof(line));
+  printf("  MSG3: %s\n", line);
+  bridge_->camera().getCustomOsdMsg4(line, sizeof(line));
+  printf("  MSG4: %s\n", line);
+}
+
+void WebTerminal::cmdUser(const String &rest)
+{
+  if (rest.length() == 0)
   {
-    if (!bridge_->isConnected())
+    println("--- USER → Preset bindings ---");
+    println("  USER1: REC (shutter)");
+    for (uint8_t u = 1; u <= 3; ++u)
     {
-      println("Not connected");
-      return;
+      const uint8_t slot = settings_->getUserPresetSlot(u);
+      if (slot == AppSettings::PRESET_SLOT_DISABLED)
+        printf("  USER%u: disabled\n", u + 1);
+      else
+      {
+        char titleBuf[16];
+        const char *label = "?";
+        if (bridge_->camera().getPresetCount() > slot)
+          label = bridge_->camera().getPresetTitleLabel(slot, titleBuf, sizeof(titleBuf));
+        printf("  USER%u: preset slot %u  (%s)\n", u + 1, slot, label);
+      }
     }
-    int sp = c.indexOf(' '), id = c.substring(sp + 1).toInt();
-    if (id < 0 || id > 255)
-    {
-      println("Usage: get <settingId>");
-      return;
-    }
-    printf("Query setting id=%u…\n", (unsigned)id);
-    if (!bridge_->querySingleSetting((uint8_t)id))
-    {
-      println("Query failed");
-      return;
-    }
-    delay(400);
-    if (id == 2)
-      printf("  Resolution : %s  (raw=%u)\n", bridge_->camera().videoResolutionLabel(), (unsigned)bridge_->camera().getVideoResolution());
-    else if (id == 3)
-      printf("  FPS        : %s  (raw=%u)\n", bridge_->camera().framesPerSecondLabel(), (unsigned)bridge_->camera().getFramesPerSecond());
-    else
-    {
-      println("  Response received (see BLE log if debug on)");
-      printf("  Cached Res=%u FPS=%u\n", (unsigned)bridge_->camera().getVideoResolution(), (unsigned)bridge_->camera().getFramesPerSecond());
-    }
-    return;
-  }
-  if (c.startsWith("set ") || c.startsWith("SET "))
-  {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected");
-      return;
-    }
-    int sp1 = c.indexOf(' ');
-    String rest = c.substring(sp1 + 1);
-    rest.trim();
-    int sp2 = rest.indexOf(' ');
-    if (sp2 < 0)
-    {
-      println("Usage: set <settingId> <value>");
-      println("  e.g. set 2 27   (resolution 5.3K)");
-      println("       set 3 8    (30 fps)");
-      return;
-    }
-    int id = rest.substring(0, sp2).toInt(), val = rest.substring(sp2 + 1).toInt();
-    if (id < 0 || id > 255 || val < 0 || val > 255)
-    {
-      println("settingId and value must be 0…255");
-      return;
-    }
-    uint8_t v = (uint8_t)val, st = 2;
-    printf("Set setting id=%u value=%u…\n", (unsigned)id, (unsigned)val);
-    bool ok = bridge_->setSetting((uint8_t)id, &v, 1, &st, 3000);
-    printf("  %s  status=%u\n", ok ? "OK" : "FAILED", (unsigned)st);
-    if (ok)
-    {
-      delay(200);
-      bridge_->querySettings();
-      delay(400);
-      printf("  Now Res=%s FPS=%s\n", bridge_->camera().videoResolutionLabel(), bridge_->camera().framesPerSecondLabel());
-    }
+    println("Set:  user <2|3|4> <slot>   (0-based, same as load)");
+    println("Off:  user <2|3|4> off");
+    println("Def:  user clear <2|3|4>");
     return;
   }
 
-  if (c.equalsIgnoreCase("osd"))
+  if (rest.startsWith("clear "))
   {
-    println("--- OSD ---");
-    if (!bridge_->isConnected())
+    String arg = rest.substring(6);
+    arg.trim();
+    const int user = arg.toInt();
+    if (user < 2 || user > 4 || arg != String(user))
     {
-      println("  MSG1: OFFLINE");
+      println("Usage: user clear <2|3|4>");
       return;
     }
-    char line[32];
-    bridge_->camera().getCustomOsdMsg1(line, sizeof(line));
-    printf("  MSG1: %s\n", line);
-    bridge_->camera().getCustomOsdMsg2(line, sizeof(line));
-    printf("  MSG2: %s\n", line);
-    bridge_->camera().getCustomOsdMsg3(line, sizeof(line));
-    printf("  MSG3: %s\n", line);
-    bridge_->camera().getCustomOsdMsg4(line, sizeof(line));
-    printf("  MSG4: %s\n", line);
+    settings_->clearUserPresetSlot((uint8_t)(user - 1));
+    printf("USER%u reset to default slot %u\n", user,
+           settings_->getUserPresetSlot((uint8_t)(user - 1)));
     return;
   }
-  if (c.equalsIgnoreCase("presets"))
-  {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected");
-      return;
-    }
-    printf("=== GoPro Presets (%u) ===\n", (unsigned)bridge_->camera().getPresetCount());
-    for (uint8_t i = 0; i < bridge_->camera().getPresetCount(); ++i)
-    {
-      const auto *p = bridge_->camera().getPreset(i);
-      if (!p)
-        continue;
-      printf("  [%u] id=%ld group=%ld mode=%ld title=%ld custom=\"%s\"\n", (unsigned)i, (long)p->id, (long)p->groupId, (long)p->mode, (long)p->titleId, p->customName.c_str());
-    }
-    return;
-  }
-  if (c.startsWith("load ") || c.startsWith("LOAD "))
-  {
-    if (!bridge_->isConnected())
-    {
-      println("Not connected");
-      return;
-    }
 
-    int sp = c.indexOf(' ');
-    int index = c.substring(sp + 1).toInt();
-    uint8_t count = bridge_->camera().getPresetCount();
-    if (index < 0 || index >= count)
-    {
-      printf("Preset index 0…%u expected\n", count > 0 ? (unsigned)count - 1 : 0);
-      return;
-    }
-
-    const auto *preset = bridge_->camera().getPreset((uint8_t)index);
-    if (!preset)
-    {
-      println("Preset not available");
-      return;
-    }
-
-    printf("Load preset [%d] id=%ld…\n", index, (long)preset->id);
-    bool ok = bridge_->loadPreset((uint8_t)index);
-    println(ok ? "Preset load OK" : "Preset load FAILED");
-    return;
-  }
-  if (c.equalsIgnoreCase("help") || c.equalsIgnoreCase("?"))
+  char args[48];
+  rest.toCharArray(args, sizeof(args));
+  char *tok1 = strtok(args, " \t");
+  char *tok2 = strtok(nullptr, " \t");
+  if (!tok1 || !tok2 || strtok(nullptr, " \t"))
   {
-    println("Commands (Serial = Web):");
-    println("  rec | start | 1  Recording START");
-    println("  stop | 0         Recording STOP");
-    println("  bonds | 5        Bonds + name");
-    println("  clear | 6        Delete all bonds");
-    println("  bonded | bond    Connect all bonds");
-    println("  bonded <n>       Connect bond index n");
-    println("  reconnect | 8    Reconnect");
-    println("  channels | 9     Characteristics");
-    println("  scan             Scan + connect");
-    println("  aux              Show USER mode mapping");
-    println("  aux <user> <aux> <start> <end>  Set + save USER override");
-    println("  aux clear <user>                 Remove USER override");
-    println("  usermodes        Show USER mode mapping");
-    println("  status | 2       Status (battery/rec)");
-    println("  hw | info | 10   Hardware info");
-    println("  settings         Query Res/FPS");
-    println("  get <id>         Query setting ID");
-    println("  set <id> <val>   Set setting (1 byte)");
-    println("  presets          List cached GoPro presets");
-    println("  load <index>     Load cached GoPro preset");
-    println("  osd              Show OSD lines");
-    println("  device           Device ID / license");
-    println("  LICENSE:<json>   Activate license");
-    println("  clearlicense     Clear stored license");
-    println("  help             This help");
+    println("Usage: user <2|3|4> <slot|off>");
+    println("Example: user 2 1");
     return;
   }
-  println("Unknown. Type: help");
+  const int user = atoi(tok1);
+  if (user < 2 || user > 4)
+  {
+    println("USER must be 2, 3 or 4 (USER1 is REC)");
+    return;
+  }
+  uint8_t slot;
+  String tok2s(tok2);
+  tok2s.toLowerCase();
+  if (tok2s == "off" || tok2s == "none" || tok2s == "-")
+    slot = AppSettings::PRESET_SLOT_DISABLED;
+  else
+  {
+    const int s = atoi(tok2);
+    if (s < 0 || s > 31)
+    {
+      println("slot must be 0..31 or off");
+      return;
+    }
+    slot = (uint8_t)s;
+  }
+  settings_->setUserPresetSlot((uint8_t)(user - 1), slot);
+  if (slot == AppSettings::PRESET_SLOT_DISABLED)
+    printf("USER%u → disabled (saved)\n", user);
+  else
+    printf("USER%u → preset slot %u (saved)\n", user, slot);
+}
+
+void WebTerminal::cmdPresets()
+{
+  if (!requireConnected())
+    return;
+  printf("=== GoPro Presets (%u) ===\n", (unsigned)bridge_->camera().getPresetCount());
+  for (uint8_t i = 0; i < bridge_->camera().getPresetCount(); ++i)
+  {
+    const auto *p = bridge_->camera().getPreset(i);
+    if (!p)
+      continue;
+    char titleBuf[16];
+    const char *label = bridge_->camera().getPresetTitleLabel(i, titleBuf, sizeof(titleBuf));
+    printf("  [%u] id=%ld group=%ld mode=%ld title=%s\n",
+           (unsigned)i, (long)p->id, (long)p->groupId, (long)p->mode, label);
+  }
+}
+
+void WebTerminal::cmdLoad(const String &rest)
+{
+  if (!requireConnected())
+    return;
+  if (rest.length() == 0)
+  {
+    println("Usage: load <index>");
+    return;
+  }
+  const int index = rest.toInt();
+  const uint8_t count = bridge_->camera().getPresetCount();
+  if (index < 0 || index >= count)
+  {
+    printf("Preset index 0…%u expected\n", count > 0 ? (unsigned)count - 1 : 0);
+    return;
+  }
+  const auto *preset = bridge_->camera().getPreset((uint8_t)index);
+  if (!preset)
+  {
+    println("Preset not available");
+    return;
+  }
+  printf("Load preset [%d] id=%ld…\n", index, (long)preset->id);
+  println(bridge_->loadPreset((uint8_t)index) ? "Preset load OK" : "Preset load FAILED");
+}
+
+// ---- dispatcher ----
+
+
+void WebTerminal::cmdFc(const String &rest)
+{
+  if (!settings_) {
+    println("Settings not ready");
+    return;
+  }
+  if (rest.length() == 0) {
+    const uint8_t m = settings_->getFcLinkMode();
+    printf("FC link: %s  (fc bf | fc kiss)\n",
+           m == FC_LINK_KISS_PASSTHROUGH ? "KISS passthrough" : "Betaflight");
+    return;
+  }
+  String arg = rest;
+  arg.toLowerCase();
+  arg.trim();
+  if (arg == "bf" || arg == "betaflight" || arg == "0") {
+    settings_->setFcLinkMode(FC_LINK_BETAFLIGHT);
+    println("FC link → Betaflight (MSP peer)");
+    println("Reboot required (reset or power-cycle)");
+    return;
+  }
+  if (arg == "kiss" || arg == "1") {
+    settings_->setFcLinkMode(FC_LINK_KISS_PASSTHROUGH);
+    println("FC link → KISS passthrough (FC↔AU + DisplayPort)");
+    println("Reboot required (reset or power-cycle)");
+    return;
+  }
+  println("Usage: fc | fc bf | fc kiss");
+}
+
+void WebTerminal::handleUserCommand(const String &cmd)
+{
+  if (!bridge_ || !msp_ || !settings_ || !license_)
+    return;
+
+  String c = cmd;
+  c.trim();
+  if (!c.length())
+    return;
+
+  Serial.print("> ");
+  Serial.println(c);
+
+  if (!license_->isActive())
+  {
+    if (c.startsWith("{") || c.startsWith("LICENSE:"))
+    {
+      if (c.startsWith("LICENSE:"))
+        c = c.substring(8);
+      checkLicense(c);
+      return;
+    }
+    else if (!c.equalsIgnoreCase("device") && !c.equalsIgnoreCase("clearlicense"))
+    {
+      println("Not licensed. LICENSE JSON or device activation required");
+      return;
+    }
+  }
+
+  String word, rest;
+  splitFirstWord(c, word, rest);
+  word.toLowerCase();
+
+  const TermCmd tc = parseTermCmd(word);
+
+  if (!license_->isActive() && tc != TermCmd::Device && tc != TermCmd::ClearLicense)
+  {
+    println("Not licensed. LICENSE JSON or device activation required");
+    return;
+  }
+
+  switch (tc)
+  {
+  case TermCmd::Help:         cmdHelp(); break;
+  case TermCmd::Device:       cmdDevice(); break;
+  case TermCmd::ClearLicense: cmdClearLicense(); break;
+  case TermCmd::Bonds:        cmdBonds(); break;
+  case TermCmd::ClearBonds:   cmdClearBonds(); break;
+  case TermCmd::Channels:     cmdChannels(); break;
+  case TermCmd::Reconnect:    cmdReconnect(); break;
+  case TermCmd::Bonded:       cmdBonded(rest); break;
+  case TermCmd::Scan:         cmdScan(); break;
+  case TermCmd::Status:       cmdStatus(); break;
+  case TermCmd::Hw:           cmdHw(); break;
+  case TermCmd::Rec:          cmdRec(); break;
+  case TermCmd::Stop:         cmdStop(); break;
+  case TermCmd::Aux:          cmdAux(rest); break;
+  case TermCmd::Settings:     cmdSettings(); break;
+  case TermCmd::Get:          cmdGet(rest); break;
+  case TermCmd::Set:          cmdSet(rest); break;
+  case TermCmd::Osd:          cmdOsd(); break;
+  case TermCmd::User:         cmdUser(rest); break;
+  case TermCmd::Presets:      cmdPresets(); break;
+  case TermCmd::Load:         cmdLoad(rest); break;
+  case TermCmd::Fc:           cmdFc(rest); break;
+  default:                    println("Unknown. Type: help"); break;
+  }
 }
 
 void WebTerminal::print(const String &s)
