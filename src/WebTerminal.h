@@ -50,12 +50,12 @@ private:
   void cmdUser(const String& rest);
   void cmdPresets();
   void cmdLoad(const String& rest);
+  void cmdFc(const String& rest);
 
   Esp32CamBridge* bridge_ = nullptr;
   MSP* msp_ = nullptr;
   AppSettings* settings_ = nullptr;
   License* license_ = nullptr;
-  
 
   bool started = false;
   bool routesBound = false;

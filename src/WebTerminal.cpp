@@ -39,6 +39,7 @@ enum class TermCmd : uint8_t {
   User,
   Presets,
   Load,
+  Fc,
 };
 
 static TermCmd parseTermCmd(const String &word)
@@ -64,6 +65,7 @@ static TermCmd parseTermCmd(const String &word)
   if (word == "user") return TermCmd::User;
   if (word == "presets") return TermCmd::Presets;
   if (word == "load") return TermCmd::Load;
+  if (word == "fc") return TermCmd::Fc;
   return TermCmd::Unknown;
 }
 
@@ -279,6 +281,9 @@ void WebTerminal::cmdHelp()
   println("  osd              Show OSD lines");
   println("  device           Device ID / license");
   println("  clearlicense     Clear stored license");
+  println("  fc               Show FC link mode");
+  println("  fc bf            Betaflight MSP peer (reboot)");
+  println("  fc kiss          KISS passthrough (reboot)");
   println("  help             This help");
 }
 
@@ -725,6 +730,37 @@ void WebTerminal::cmdLoad(const String &rest)
 
 // ---- dispatcher ----
 
+
+void WebTerminal::cmdFc(const String &rest)
+{
+  if (!settings_) {
+    println("Settings not ready");
+    return;
+  }
+  if (rest.length() == 0) {
+    const uint8_t m = settings_->getFcLinkMode();
+    printf("FC link: %s  (fc bf | fc kiss)\n",
+           m == FC_LINK_KISS_PASSTHROUGH ? "KISS passthrough" : "Betaflight");
+    return;
+  }
+  String arg = rest;
+  arg.toLowerCase();
+  arg.trim();
+  if (arg == "bf" || arg == "betaflight" || arg == "0") {
+    settings_->setFcLinkMode(FC_LINK_BETAFLIGHT);
+    println("FC link → Betaflight (MSP peer)");
+    println("Reboot required (reset or power-cycle)");
+    return;
+  }
+  if (arg == "kiss" || arg == "1") {
+    settings_->setFcLinkMode(FC_LINK_KISS_PASSTHROUGH);
+    println("FC link → KISS passthrough (FC↔AU + DisplayPort)");
+    println("Reboot required (reset or power-cycle)");
+    return;
+  }
+  println("Usage: fc | fc bf | fc kiss");
+}
+
 void WebTerminal::handleUserCommand(const String &cmd)
 {
   if (!bridge_ || !msp_ || !settings_ || !license_)
@@ -789,6 +825,7 @@ void WebTerminal::handleUserCommand(const String &cmd)
   case TermCmd::User:         cmdUser(rest); break;
   case TermCmd::Presets:      cmdPresets(); break;
   case TermCmd::Load:         cmdLoad(rest); break;
+  case TermCmd::Fc:           cmdFc(rest); break;
   default:                    println("Unknown. Type: help"); break;
   }
 }
