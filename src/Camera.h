@@ -10,6 +10,7 @@ class Camera {
 public:
   static constexpr uint8_t MAX_PRESETS = ProtoBuff::MAX_FLAT_PRESETS;
   static constexpr uint8_t MAX_PRESET_GROUPS = ProtoBuff::MAX_PRESET_GROUPS;
+  static constexpr uint8_t MAX_SETTING_CAPABILITIES = 32;
 
   /** Flat preset entry (id opaque for LOAD_PRESET). */
   struct PresetInfo {
@@ -41,6 +42,8 @@ public:
   uint32_t getSdCapacity() const              { return sdCapacity_; }
   uint8_t  getVideoResolution() const         { return videoResolution_; }
   uint8_t  getFramesPerSecond() const         { return framesPerSecond_; }
+  const uint8_t* getSettingCapabilities(uint8_t settingId, uint8_t& count) const;
+  uint8_t getSettingCapabilitiesRevision(uint8_t settingId) const;
   const char* videoResolutionLabel() const;
   const char* framesPerSecondLabel() const;
 
@@ -86,6 +89,7 @@ public:
   size_t buildQueryAvailablePresets(uint8_t* out) const;
   size_t buildQuerySingleStatus(uint8_t queryId, uint8_t* out) const;
   size_t buildQuerySingleSetting(uint8_t queryId, uint8_t* out) const;
+  size_t buildQuerySettingCapabilities(uint8_t settingId, uint8_t* out) const;
   size_t buildLoadPreset(uint32_t presetId, uint8_t* out) const;
   size_t buildSetSetting(uint8_t settingId,  uint8_t value, uint8_t* out) const;
 
@@ -112,6 +116,15 @@ private:
   uint32_t sdCapacity_ = 0;
   uint8_t  videoResolution_ = 0;
   uint8_t  framesPerSecond_ = 0;
+
+  struct SettingCapabilities {
+    uint8_t values[MAX_SETTING_CAPABILITIES] = {};
+    uint8_t count = 0;
+    volatile uint8_t revision = 0;
+    volatile bool valid = false;
+  };
+  SettingCapabilities resolutionCapabilities_;
+  SettingCapabilities fpsCapabilities_;
 
   uint8_t     modelNumber_ = 0;
   std::string modelName_;

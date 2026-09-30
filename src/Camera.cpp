@@ -170,6 +170,42 @@ size_t Camera::buildQuerySingleSetting(uint8_t queryId, uint8_t *out) const
   return 3;
 }
 
+size_t Camera::buildQuerySettingCapabilities(uint8_t settingId, uint8_t *out) const
+{
+  if (!out) return 0;
+  out[0] = 0x02;
+  out[1] = GoProProtocol::Command::GET_SETTING_CAPABILITIES;
+  out[2] = settingId;
+  return 3;
+}
+
+const uint8_t* Camera::getSettingCapabilities(uint8_t settingId, uint8_t& count) const
+{
+  const SettingCapabilities* capabilities = nullptr;
+  if (settingId == GoProProtocol::Setting::RESOLUTION)
+    capabilities = &resolutionCapabilities_;
+  else if (settingId == GoProProtocol::Setting::FPS)
+    capabilities = &fpsCapabilities_;
+
+  if (!capabilities || !capabilities->valid)
+  {
+    count = 0;
+    return nullptr;
+  }
+
+  count = capabilities->count;
+  return capabilities->values;
+}
+
+uint8_t Camera::getSettingCapabilitiesRevision(uint8_t settingId) const
+{
+  if (settingId == GoProProtocol::Setting::RESOLUTION)
+    return resolutionCapabilities_.revision;
+  if (settingId == GoProProtocol::Setting::FPS)
+    return fpsCapabilities_.revision;
+  return 0;
+}
+
 size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
 {
   if (!out) return 0;
@@ -468,10 +504,21 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
 
   while (reader.read(settingId, value, valueLen))
   {
-    SerialDebug.printf("Setting id: %02X\n", settingId);
-    for (uint8_t j = 0; j < valueLen; ++j)
-      SerialDebug.printf("%02X ", value[j]);
-    SerialDebug.printf("\n");
+    SettingCapabilities* capabilities = nullptr;
+    if (settingId == GoProProtocol::Setting::RESOLUTION)
+      capabilities = &resolutionCapabilities_;
+    else if (settingId == GoProProtocol::Setting::FPS)
+      capabilities = &fpsCapabilities_;
+
+    if (!capabilities)
+      continue;
+
+    const uint8_t count = valueLen < MAX_SETTING_CAPABILITIES ? valueLen : MAX_SETTING_CAPABILITIES;
+    for (uint8_t index = 0; index < count; index++)
+      capabilities->values[index] = value[index];
+    capabilities->count = count;
+    capabilities->valid = true;
+    capabilities->revision++;
   }
 }
 

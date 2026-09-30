@@ -543,6 +543,16 @@ void MSP::sendSettingsReport(uint8_t settingId, uint8_t settingValue) {
   responseV2(MSP2_GP_SETTINGS_REPORT, pl, n);
 }
 
+void MSP::sendSettingCapabilitiesReport(uint8_t settingId, const uint8_t* values, uint8_t count) {
+  if (count > 32) count = 32;
+
+  uint8_t pl[34];
+  pl[0] = settingId;
+  pl[1] = count;
+  if (count && values) memcpy(&pl[2], values, count);
+  responseV2(MSP2_GP_SETTING_CAPABILITIES_REPORT, pl, (uint16_t)(count + 2));
+}
+
 void MSP::printUserModeRanges() const
 {
   Serial.println("--- USER mode range mapping ---");

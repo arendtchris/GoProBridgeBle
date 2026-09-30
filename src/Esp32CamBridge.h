@@ -49,6 +49,7 @@ public:
   bool queryAvailablePresets();
   bool querySingleStatus(uint8_t queryId);
   bool querySingleSetting(uint8_t queryId);
+  bool querySettingCapabilities(uint8_t settingId);
   bool loadPreset(uint8_t index);
   bool setSetting(uint8_t settingId, const uint8_t* value, uint8_t valueLen,
                   uint8_t* statusOut = nullptr, uint32_t timeoutMs = 3000);

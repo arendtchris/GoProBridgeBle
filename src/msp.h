@@ -117,6 +117,8 @@
 #define MSP2_GP_SET_RESULT              0x4002
 #define MSP2_GP_GET_SETTINGS            0x4003
 #define MSP2_GP_SETTINGS_REPORT         0x4004
+#define MSP2_GP_GET_SETTING_CAPABILITIES 0x4005
+#define MSP2_GP_SETTING_CAPABILITIES_REPORT 0x4006
 
 #define MSP2TEXT_CUSTOM_MSG_0           0x07
 #define CUSTOM_MSG_MAX_NUM              0x04
@@ -171,6 +173,7 @@ public:
 
   void sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value = nullptr, uint8_t valueLen = 0);
   void sendSettingsReport(uint8_t settingId, uint8_t settingValue);
+  void sendSettingCapabilitiesReport(uint8_t settingId, const uint8_t* values, uint8_t count);
 
   static constexpr uint8_t MODE_USER1 = 0x28;
   static constexpr uint8_t MODE_USER2 = 0x29;

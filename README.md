@@ -130,6 +130,10 @@ The current custom GoPro commands are:
 | `0x4002` | ESP → FC | Setting result |
 | `0x4003` | FC → ESP | Request settings |
 | `0x4004` | ESP → FC | Settings report |
+| `0x4005` | FC → ESP | Request setting capabilities |
+| `0x4006` | ESP → FC | Setting capabilities report |
+
+Capability requests contain `[settingId]`. The ESP32 queries GoPro BLE Get Setting Capabilities (`0x32`) and replies with `[settingId, count, value...]`. Betaflight filters its local Resolution/FPS labels against those values. FPS capabilities are queried again after a resolution change.
 
 Betaflight Custom Text is also used for the four OSD messages.
 
