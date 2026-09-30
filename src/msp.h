@@ -170,7 +170,7 @@ public:
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
   void sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value = nullptr, uint8_t valueLen = 0);
-  void sendSettingsReport(uint8_t resolution, uint8_t fps);
+  void sendSettingsReport(uint8_t settingId, uint8_t settingValue);
 
   static constexpr uint8_t MODE_USER1 = 0x28;
   static constexpr uint8_t MODE_USER2 = 0x29;

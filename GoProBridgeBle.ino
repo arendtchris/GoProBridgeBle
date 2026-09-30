@@ -85,11 +85,26 @@ void onMspFrame(const MspFrame& f) {
   }
 
   if (f.cmd == MSP2_GP_SET_SETTING) {
-    Serial.printf("[MSP] SET  cmd=0x%02X\n", f.cmd);
+    Serial.printf("[MSP] SET  cmd=0x%02X settinId=0x%02X settingValue=0x%02X\n", f.cmd, f.payload[0], f.payload[1]);
+    //    msp.printFrame(f);
+    bridge.setSetting(f.payload[0], f.payload + 1, 1);
+
     return;
   }
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
-    Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd);
+    //Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd);
+    Serial.printf("[MSP] GET  cmd=0x%02X settinId=0x%02X\n", f.cmd, f.payload[0]);
+    if(f.payload[0]==2){
+    printf("  Resolution : %s  (id=%u)\n", bridge.camera().videoResolutionLabel(), (unsigned)bridge.camera().getVideoResolution());
+
+    msp.sendSettingsReport(f.payload[0], bridge.camera().getVideoResolution());
+    }else if (f.payload[0]==3){
+
+    printf("  FPS        : %s  (id=%u)\n", bridge.camera().framesPerSecondLabel(), (unsigned)bridge.camera().getFramesPerSecond());
+
+    msp.sendSettingsReport(f.payload[0], bridge.camera().getFramesPerSecond());
+    }
+
     return;
   }
 }

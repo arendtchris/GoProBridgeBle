@@ -535,16 +535,11 @@ void MSP::sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value,
   requestV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
 }
 
-void MSP::sendSettingsReport(uint8_t resolution, uint8_t fps) {
-  uint8_t pl[16];
+void MSP::sendSettingsReport(uint8_t settingId, uint8_t settingValue) {
+  uint8_t pl[4];
   uint8_t n = 0;
-  pl[n++] = 2;
-  pl[n++] = 0x02;
-  pl[n++] = 1;
-  pl[n++] = resolution;
-  pl[n++] = 0x03;
-  pl[n++] = 1;
-  pl[n++] = fps;
+  pl[n++] = settingId;
+  pl[n++] = settingValue;
   requestV2(MSP2_GP_SETTINGS_REPORT, pl, n);
 }
 
