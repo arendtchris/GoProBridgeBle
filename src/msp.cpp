@@ -532,7 +532,7 @@ void MSP::sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value,
   pl[1] = status;
   pl[2] = valueLen;
   if (value && valueLen) memcpy(&pl[3], value, valueLen);
-  requestV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
+  responseV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
 }
 
 void MSP::sendSettingsReport(uint8_t settingId, uint8_t settingValue) {
@@ -540,7 +540,7 @@ void MSP::sendSettingsReport(uint8_t settingId, uint8_t settingValue) {
   uint8_t n = 0;
   pl[n++] = settingId;
   pl[n++] = settingValue;
-  requestV2(MSP2_GP_SETTINGS_REPORT, pl, n);
+  responseV2(MSP2_GP_SETTINGS_REPORT, pl, n);
 }
 
 void MSP::printUserModeRanges() const
