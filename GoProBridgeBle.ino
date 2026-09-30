@@ -85,6 +85,9 @@ void onMspFrame(const MspFrame& f) {
   }
 
   if (f.cmd == MSP2_GP_SET_SETTING) {
+    if (f.direction != '<' || f.size < 2)
+      return;
+
     Serial.printf("[MSP] SET  cmd=0x%02X settinId=0x%02X settingValue=0x%02X\n", f.cmd, f.payload[0], f.payload[1]);
     //    msp.printFrame(f);
     bridge.setSetting(f.payload[0], f.payload + 1, 1);
@@ -92,6 +95,9 @@ void onMspFrame(const MspFrame& f) {
     return;
   }
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
+    if (f.direction != '<' || f.size < 1)
+      return;
+
     //Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd);
     Serial.printf("[MSP] GET  cmd=0x%02X settinId=0x%02X\n", f.cmd, f.payload[0]);
     if(f.payload[0]==2){
