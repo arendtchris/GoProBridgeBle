@@ -45,6 +45,7 @@ private:
   void cmdAux(const String& rest);
   void cmdSettings();
   void cmdGet(const String& rest);
+  void cmdCapabilities(const String& rest);
   void cmdSet(const String& rest);
   void cmdOsd();
   void cmdUser(const String& rest);

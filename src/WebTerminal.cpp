@@ -34,6 +34,7 @@ enum class TermCmd : uint8_t {
   Aux,
   Settings,
   Get,
+  Capabilities,
   Set,
   Osd,
   User,
@@ -60,6 +61,7 @@ static TermCmd parseTermCmd(const String &word)
   if (word == "aux") return TermCmd::Aux;
   if (word == "settings") return TermCmd::Settings;
   if (word == "get") return TermCmd::Get;
+  if (word == "caps" || word == "getcaps") return TermCmd::Capabilities;
   if (word == "set") return TermCmd::Set;
   if (word == "osd") return TermCmd::Osd;
   if (word == "user") return TermCmd::User;
@@ -128,7 +130,7 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
   <div class="status" id="st">Connecting…</div>
 </header>
 <div id="log"></div>
-<form id="f"><input id="cmd" autocomplete="off" placeholder="help | rec | stop | scan | user | presets"><button type="submit" class="send">Send</button></form>
+<form id="f"><input id="cmd" autocomplete="off" placeholder="help | caps 2 | get 3 | set 3 8"><button type="submit" class="send">Send</button></form>
 <script>
 const log=document.getElementById('log'),st=document.getElementById('st'),inp=document.getElementById('cmd');let ws;
 function add(t,cls){const d=document.createElement('div');d.className=cls||'out';d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;}
@@ -272,6 +274,7 @@ void WebTerminal::cmdHelp()
   println("  hw               Hardware info");
   println("  settings         Query Res/FPS");
   println("  get <id>         Query setting ID");
+  println("  caps <id>        Query supported option values (alias: getcaps)");
   println("  set <id> <val>   Set setting (1 byte)");
   println("  user             Show USER2-4 → preset bindings");
   println("  user <2|3|4> <n> Bind USER to preset slot n");
@@ -554,6 +557,59 @@ void WebTerminal::cmdGet(const String &rest)
   }
 }
 
+void WebTerminal::cmdCapabilities(const String &rest)
+{
+  if (!requireConnected())
+    return;
+  if (rest.length() == 0)
+  {
+    println("Usage: caps <settingId> (2=Resolution, 3=FPS)");
+    return;
+  }
+
+  const int id = rest.toInt();
+  if (id < 0 || id > 255)
+  {
+    println("settingId must be 0…255");
+    return;
+  }
+
+  const uint8_t settingId = (uint8_t)id;
+  const uint8_t revision = bridge_->camera().getSettingCapabilitiesRevision(settingId);
+  printf("Query setting capabilities id=%u…\n", (unsigned)settingId);
+  if (!bridge_->querySettingCapabilities(settingId))
+  {
+    println("Capability query failed to send");
+    return;
+  }
+
+  const uint32_t startMs = millis();
+  while (bridge_->camera().getSettingCapabilitiesRevision(settingId) == revision &&
+         millis() - startMs < 3000)
+  {
+    delay(10);
+  }
+
+  if (bridge_->camera().getSettingCapabilitiesRevision(settingId) == revision)
+  {
+    println("Capability query timed out");
+    return;
+  }
+
+  uint8_t count = 0;
+  const uint8_t *values = bridge_->camera().getSettingCapabilities(settingId, count);
+  if (!values)
+  {
+    println("No capability response available");
+    return;
+  }
+
+  printf("  %u supported option(s):", (unsigned)count);
+  for (uint8_t index = 0; index < count; index++)
+    printf(" %u", (unsigned)values[index]);
+  println("");
+}
+
 void WebTerminal::cmdSet(const String &rest)
 {
   if (!requireConnected())
@@ -820,6 +876,7 @@ void WebTerminal::handleUserCommand(const String &cmd)
   case TermCmd::Aux:          cmdAux(rest); break;
   case TermCmd::Settings:     cmdSettings(); break;
   case TermCmd::Get:          cmdGet(rest); break;
+  case TermCmd::Capabilities: cmdCapabilities(rest); break;
   case TermCmd::Set:          cmdSet(rest); break;
   case TermCmd::Osd:          cmdOsd(); break;
   case TermCmd::User:         cmdUser(rest); break;
