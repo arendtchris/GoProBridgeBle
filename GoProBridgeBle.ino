@@ -100,16 +100,36 @@ void onMspFrame(const MspFrame& f) {
 
     //Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd);
     Serial.printf("[MSP] GET  cmd=0x%02X settinId=0x%02X\n", f.cmd, f.payload[0]);
-    if(f.payload[0]==2){
-    printf("  Resolution : %s  (id=%u)\n", bridge.camera().videoResolutionLabel(), (unsigned)bridge.camera().getVideoResolution());
+    if (f.payload[0] == 2) {
+      printf("  Resolution : %s  (id=%u)\n", bridge.camera().videoResolutionLabel(), (unsigned)bridge.camera().getVideoResolution());
 
-    msp.sendSettingsReport(f.payload[0], bridge.camera().getVideoResolution());
-    }else if (f.payload[0]==3){
+      msp.sendSettingsReport(f.payload[0], bridge.camera().getVideoResolution());
+    } else if (f.payload[0] == 3) {
 
-    printf("  FPS        : %s  (id=%u)\n", bridge.camera().framesPerSecondLabel(), (unsigned)bridge.camera().getFramesPerSecond());
+      printf("  FPS        : %s  (id=%u)\n", bridge.camera().framesPerSecondLabel(), (unsigned)bridge.camera().getFramesPerSecond());
 
-    msp.sendSettingsReport(f.payload[0], bridge.camera().getFramesPerSecond());
+      msp.sendSettingsReport(f.payload[0], bridge.camera().getFramesPerSecond());
     }
+
+    return;
+  }
+  if (f.cmd == MSP2_GP_GET_SETTING_CAPABILITIES) {
+    if (f.direction != '<' || f.size < 1)
+      return;
+    Serial.printf("[MSP] GET  cmd=0x%02X settinId=0x%02X\n", f.cmd, f.payload[0]);
+    uint8_t count = 0;
+
+
+
+    bridge.querySettingCapabilities(f.payload[0]);
+
+
+
+    const uint8_t *values = bridge.camera().getSettingCapabilities(f.payload[0], count);
+    Serial.printf("  Setting capabilities (settingId=%u, count=%u):", f.payload[0], count);
+    for (uint8_t i = 0; i < count; ++i)
+      Serial.printf(" 0x%02X", values[i]);
+    Serial.println(); 
 
     return;
   }
