@@ -181,11 +181,7 @@ size_t Camera::buildQuerySettingCapabilities(uint8_t settingId, uint8_t *out) co
 
 const uint8_t* Camera::getSettingCapabilities(uint8_t settingId, uint8_t& count) const
 {
-  const SettingCapabilities* capabilities = nullptr;
-  if (settingId == GoProProtocol::Setting::RESOLUTION)
-    capabilities = &resolutionCapabilities_;
-  else if (settingId == GoProProtocol::Setting::FPS)
-    capabilities = &fpsCapabilities_;
+  const SettingCapabilities* capabilities = &capabilities_;   
 
   if (!capabilities || !capabilities->valid)
   {
@@ -199,11 +195,9 @@ const uint8_t* Camera::getSettingCapabilities(uint8_t settingId, uint8_t& count)
 
 uint8_t Camera::getSettingCapabilitiesRevision(uint8_t settingId) const
 {
-  if (settingId == GoProProtocol::Setting::RESOLUTION)
-    return resolutionCapabilities_.revision;
-  if (settingId == GoProProtocol::Setting::FPS)
-    return fpsCapabilities_.revision;
-  return 0;
+   
+    return capabilities_.revision;
+  
 }
 
 size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
@@ -501,25 +495,32 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
   uint8_t settingId;
   uint8_t valueLen;
   const uint8_t *value;
+  capabilities_.count = 0;    
 
   while (reader.read(settingId, value, valueLen))
   {
-    SettingCapabilities* capabilities = nullptr;
-    if (settingId == GoProProtocol::Setting::RESOLUTION)
-      capabilities = &resolutionCapabilities_;
-    else if (settingId == GoProProtocol::Setting::FPS)
-      capabilities = &fpsCapabilities_;
-
-    if (!capabilities)
+    if (!value || valueLen == 0||valueLen > 1){
+      SerialDebug.printf("Value length greater than 1, skipping\n");
       continue;
-
-    const uint8_t count = valueLen < MAX_SETTING_CAPABILITIES ? valueLen : MAX_SETTING_CAPABILITIES;
-    for (uint8_t index = 0; index < count; index++)
-      capabilities->values[index] = value[index];
-    capabilities->count = count;
-    capabilities->valid = true;
-    capabilities->revision++;
+    }
+      
+      
+    if (capabilities_.count < MAX_SETTING_CAPABILITIES)
+    {
+      // valueLen < MAX_SETTING_CAPABILITIES ? valueLen : MAX_SETTING_CAPABILITIES;
+      capabilities_.values[capabilities_.count] = *value;
+      capabilities_.count++;
+      capabilities_.valid = true;
+  
+    }else{
+      SerialDebug.printf("Exceeded max setting capabilities\n");
+      capabilities_.valid = true;
+      return;
+    }
   }
+
+  capabilities_.revision++;
+
 }
 
 void Camera::onQueryResponse(uint8_t *data, size_t length)

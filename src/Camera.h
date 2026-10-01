@@ -123,8 +123,7 @@ private:
     volatile uint8_t revision = 0;
     volatile bool valid = false;
   };
-  SettingCapabilities resolutionCapabilities_;
-  SettingCapabilities fpsCapabilities_;
+  SettingCapabilities capabilities_;
 
   uint8_t     modelNumber_ = 0;
   std::string modelName_;
