@@ -500,14 +500,16 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
   while (reader.read(settingId, value, valueLen))
   {
     if (!value || valueLen == 0||valueLen > 1){
-      SerialDebug.printf("Value length greater than 1, skipping\n");
+      SerialDebug.printf("Value length greater than 1, skipping (settingId=%u, valueLen=%u)\n", settingId, valueLen);
       continue;
     }
       
       
     if (capabilities_.count < MAX_SETTING_CAPABILITIES)
     {
-      // valueLen < MAX_SETTING_CAPABILITIES ? valueLen : MAX_SETTING_CAPABILITIES;
+
+      SerialDebug.printf("Value  (settingId = %u, value = %u, valueLen=%u)\n", settingId, *value, valueLen);
+
       capabilities_.values[capabilities_.count] = *value;
       capabilities_.count++;
       capabilities_.valid = true;
