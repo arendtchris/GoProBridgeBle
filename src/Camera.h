@@ -44,6 +44,8 @@ public:
   uint8_t  getFramesPerSecond() const         { return framesPerSecond_; }
   const uint8_t* getSettingCapabilities(uint8_t settingId, uint8_t& count) const;
   uint8_t getSettingCapabilitiesRevision(uint8_t settingId) const;
+  bool queueSettingCapabilitiesRequest(uint8_t settingId);
+  void cancelLastSettingCapabilitiesRequest();
   const char* videoResolutionLabel() const;
   const char* framesPerSecondLabel() const;
 
@@ -123,7 +125,13 @@ private:
     volatile uint8_t revision = 0;
     volatile bool valid = false;
   };
-  SettingCapabilities capabilities_;
+  static constexpr uint16_t SETTING_ID_COUNT = 256;
+  static constexpr uint8_t CAPABILITIES_QUERY_QUEUE_SIZE = 8;
+  SettingCapabilities capabilities_[SETTING_ID_COUNT] = {};
+  uint8_t capabilitiesQueryIds_[CAPABILITIES_QUERY_QUEUE_SIZE] = {};
+  uint8_t capabilitiesQueryHead_ = 0;
+  uint8_t capabilitiesQueryTail_ = 0;
+  uint8_t capabilitiesQueryCount_ = 0;
 
   uint8_t     modelNumber_ = 0;
   std::string modelName_;

@@ -181,23 +181,42 @@ size_t Camera::buildQuerySettingCapabilities(uint8_t settingId, uint8_t *out) co
 
 const uint8_t* Camera::getSettingCapabilities(uint8_t settingId, uint8_t& count) const
 {
-  const SettingCapabilities* capabilities = &capabilities_;   
+  const SettingCapabilities& capabilities = capabilities_[settingId];
 
-  if (!capabilities || !capabilities->valid)
+  if (!capabilities.valid)
   {
     count = 0;
     return nullptr;
   }
 
-  count = capabilities->count;
-  return capabilities->values;
+  count = capabilities.count;
+  return capabilities.values;
 }
 
 uint8_t Camera::getSettingCapabilitiesRevision(uint8_t settingId) const
 {
-   
-    return capabilities_.revision;
-  
+  return capabilities_[settingId].revision;
+}
+
+bool Camera::queueSettingCapabilitiesRequest(uint8_t settingId)
+{
+  if (capabilitiesQueryCount_ >= CAPABILITIES_QUERY_QUEUE_SIZE)
+    return false;
+
+  capabilitiesQueryIds_[capabilitiesQueryTail_] = settingId;
+  capabilitiesQueryTail_ = (capabilitiesQueryTail_ + 1) % CAPABILITIES_QUERY_QUEUE_SIZE;
+  ++capabilitiesQueryCount_;
+  return true;
+}
+
+void Camera::cancelLastSettingCapabilitiesRequest()
+{
+  if (capabilitiesQueryCount_ == 0)
+    return;
+
+  capabilitiesQueryTail_ =
+      (capabilitiesQueryTail_ + CAPABILITIES_QUERY_QUEUE_SIZE - 1) % CAPABILITIES_QUERY_QUEUE_SIZE;
+  --capabilitiesQueryCount_;
 }
 
 size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
@@ -491,37 +510,50 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
   if (!data || length < 2)
     return;
 
+  if (capabilitiesQueryCount_ == 0)
+    return;
+
+  const uint8_t settingId = capabilitiesQueryIds_[capabilitiesQueryHead_];
+  capabilitiesQueryHead_ = (capabilitiesQueryHead_ + 1) % CAPABILITIES_QUERY_QUEUE_SIZE;
+  --capabilitiesQueryCount_;
+  SettingCapabilities& capabilities = capabilities_[settingId];
+  if (data[1] != GoProProtocol::Value::SUCCESS)
+  {
+    capabilities.count = 0;
+    capabilities.valid = false;
+    capabilities.revision++;
+    return;
+  }
+
   TlvReader reader(data + 2, length - 2);
-  uint8_t settingId;
+  uint8_t capabilityId;
   uint8_t valueLen;
   const uint8_t *value;
-  capabilities_.count = 0;    
+  capabilities.count = 0;
 
-  while (reader.read(settingId, value, valueLen))
+  while (reader.read(capabilityId, value, valueLen))
   {
     if (!value || valueLen == 0||valueLen > 1){
-      SerialDebug.printf("Value length greater than 1, skipping (settingId=%u, valueLen=%u)\n", settingId, valueLen);
+      SerialDebug.printf("Value length greater than 1, skipping (capabilityId=%u, valueLen=%u)\n", capabilityId, valueLen);
       continue;
     }
       
       
-    if (capabilities_.count < MAX_SETTING_CAPABILITIES)
+    if (capabilities.count < MAX_SETTING_CAPABILITIES)
     {
 
-      SerialDebug.printf("Value  (settingId = %u, value = %u, valueLen=%u)\n", settingId, *value, valueLen);
+      SerialDebug.printf("Value  (capabilityId = %u, value = %u, valueLen=%u)\n", capabilityId, *value, valueLen);
 
-      capabilities_.values[capabilities_.count] = *value;
-      capabilities_.count++;
-      capabilities_.valid = true;
+      capabilities.values[capabilities.count] = *value;
+      capabilities.count++;
   
     }else{
       SerialDebug.printf("Exceeded max setting capabilities\n");
-      capabilities_.valid = true;
-      return;
     }
   }
 
-  capabilities_.revision++;
+  capabilities.valid = true;
+  capabilities.revision++;
 
 }
 
@@ -556,7 +588,11 @@ void Camera::onQueryResponse(uint8_t *data, size_t length)
                      status == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
 
   if (status != GoProProtocol::Value::SUCCESS)
+  {
+    if (queryId == GoProProtocol::Command::GET_SETTING_CAPABILITIES)
+      onQuerySettingCapabilitiesResponse(data, length);
     return;
+  }
 
   switch (queryId)
   {

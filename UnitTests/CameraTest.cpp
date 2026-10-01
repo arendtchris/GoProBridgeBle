@@ -5,6 +5,7 @@
 #include "../src/Camera.h"
 #include "../src/MsgAssembler.h"
 #include "../src/SerialDebug.h"
+#include "../src/GoProProtocol.h"
 #include "TestMessage.h"
 #include "testmsg1.h"
 #include "testmsg2.h"
@@ -146,6 +147,54 @@ static bool testSettingResponse(Camera& camera)
     return true;
 }
 
+static bool testSettingCapabilitiesAreCachedById(Camera& camera)
+{
+    static uint8_t resolutionResponse[] = {
+        GoProProtocol::Command::GET_SETTING_CAPABILITIES,
+        GoProProtocol::Value::SUCCESS,
+        0x01, 0x01, 0x10,
+        0x02, 0x01, 0x20,
+    };
+    static uint8_t fpsResponse[] = {
+        GoProProtocol::Command::GET_SETTING_CAPABILITIES,
+        GoProProtocol::Value::SUCCESS,
+        0x03, 0x01, 0x30,
+        0x04, 0x01, 0x40,
+    };
+
+    if (!camera.queueSettingCapabilitiesRequest(GoProProtocol::Setting::RESOLUTION) ||
+        !camera.queueSettingCapabilitiesRequest(GoProProtocol::Setting::FPS)) {
+        std::printf("FAIL: Could not queue both setting capability requests.\n");
+        return false;
+    }
+
+    camera.onQueryResponse(resolutionResponse, sizeof(resolutionResponse));
+    camera.onQueryResponse(fpsResponse, sizeof(fpsResponse));
+
+    uint8_t count = 0;
+    const uint8_t* resolution =
+        camera.getSettingCapabilities(GoProProtocol::Setting::RESOLUTION, count);
+    if (!resolution || count != 2 || resolution[0] != 0x10 || resolution[1] != 0x20) {
+        std::printf("FAIL: Resolution capabilities were not cached independently.\n");
+        return false;
+    }
+
+    const uint8_t* fps = camera.getSettingCapabilities(GoProProtocol::Setting::FPS, count);
+    if (!fps || count != 2 || fps[0] != 0x30 || fps[1] != 0x40) {
+        std::printf("FAIL: FPS capabilities were not cached independently.\n");
+        return false;
+    }
+
+    if (camera.getSettingCapabilitiesRevision(GoProProtocol::Setting::RESOLUTION) != 1 ||
+        camera.getSettingCapabilitiesRevision(GoProProtocol::Setting::FPS) != 1) {
+        std::printf("FAIL: Capability revisions were not tracked per setting.\n");
+        return false;
+    }
+
+    std::printf("Setting capability cache by ID: PASS\n");
+    return true;
+}
+
 int main()
 {
     std::printf("========================================\n");
@@ -163,6 +212,7 @@ int main()
 
     const bool protobufPassed = testProtobufResponse(camera);
     const bool settingPassed = testSettingResponse(camera);
+    const bool capabilitiesPassed = testSettingCapabilitiesAreCachedById(camera);
 
     std::printf("\n========================================\n");
     std::printf(" TEST RESULT\n");
@@ -171,6 +221,7 @@ int main()
     std::printf("Query responses : %s\n", queryPassed ? "PASS" : "FAIL");
     std::printf("Protobuf response: %s\n", protobufPassed ? "PASS" : "FAIL");
     std::printf("Setting response: %s\n", settingPassed ? "PASS" : "FAIL");
+    std::printf("Setting capabilities: %s\n", capabilitiesPassed ? "PASS" : "FAIL");
 
-    return (commandPassed && queryPassed && protobufPassed && settingPassed) ? 0 : 1;
+    return (commandPassed && queryPassed && protobufPassed && settingPassed && capabilitiesPassed) ? 0 : 1;
 }

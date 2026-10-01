@@ -680,7 +680,14 @@ bool Esp32CamBridge::querySingleSetting(uint8_t queryId)
 bool Esp32CamBridge::querySettingCapabilities(uint8_t settingId)
 {
   size_t n = cam_.buildQuerySettingCapabilities(settingId, cmdBuf_);
-  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
+  if (!n || !cam_.queueSettingCapabilitiesRequest(settingId))
+    return false;
+  if (!writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true))
+  {
+    cam_.cancelLastSettingCapabilitiesRequest();
+    return false;
+  }
+  return true;
 }
 
 bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
