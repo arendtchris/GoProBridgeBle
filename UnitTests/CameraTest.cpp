@@ -203,7 +203,6 @@ int main()
     SerialDebug.setDebug(true);
 
     Camera camera;
-    camera.setDebug(true);
 
     const bool commandPassed = testCommandResponse(camera);
 
