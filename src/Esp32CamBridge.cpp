@@ -137,14 +137,7 @@ bool Esp32CamBridge::waitForFlag(volatile bool &flag, uint32_t timeoutMs)
 
 bool Esp32CamBridge::waitForCommandResponse(uint32_t timeoutMs)
 {
-  uint32_t t0 = millis();
-  while (!cam_.cmdResponseReceived())
-  {
-    if (millis() - t0 > timeoutMs)
-      return false;
-    delay(10);
-  }
-  return cam_.lastCmdStatus() == 0x00;
+  return cam_.cmdWait().wait(timeoutMs);
 }
 
 // ---- NVS peer names ----
@@ -572,10 +565,11 @@ bool Esp32CamBridge::sendCommand(const uint8_t *data, size_t len)
     Serial.println("sendCommand: not connected");
     return false;
   }
-  cam_.clearCmdResponse();
+  const uint8_t cmdId = (len >= 2) ? data[1] : 0;
+  cam_.cmdWait().begin(cmdId);
   if (!writeChar(GoProBle::CMD_REQ, data, len, false))
     return false;
-  return waitForCommandResponse(3000);
+  return cam_.cmdWait().wait(3000);
 }
 
 bool Esp32CamBridge::sendSession5KeepAlive()
@@ -680,7 +674,10 @@ bool Esp32CamBridge::querySingleSetting(uint8_t queryId)
 bool Esp32CamBridge::querySettingCapabilities(uint8_t settingId)
 {
   size_t n = cam_.buildQuerySettingCapabilities(settingId, cmdBuf_);
-  return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
+  if (!n)
+    return false;
+  cam_.queryWait().begin(GoProProtocol::Command::GET_SETTING_CAPABILITIES);
+  return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
 bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
@@ -703,27 +700,22 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
       *statusOut = 3;
     return false;
   }
-  cam_.clearSettingResponse();
+  cam_.settingWait().begin(settingId);
   if (!writeChar(GoProBle::SETTINGS, cmdBuf_, n, false))
   {
     if (statusOut)
       *statusOut = 1;
     return false;
   }
-  uint32_t t0 = millis();
-  while (!cam_.settingResponseReceived())
+  if (!cam_.settingWait().wait(timeoutMs))
   {
-    if (millis() - t0 > timeoutMs)
-    {
-      if (statusOut)
-        *statusOut = 4;
-      return false;
-    }
-    delay(10);
+    if (statusOut)
+      *statusOut = cam_.settingWait().done() ? 1 : 4;
+    return false;
   }
   if (statusOut)
-    *statusOut = (cam_.lastSettingStatus() == 0x00) ? 0 : 1;
-  return cam_.lastSettingStatus() == 0x00;
+    *statusOut = 0;
+  return true;
 }
 
 bool Esp32CamBridge::applyUserModeShutter(bool active)
