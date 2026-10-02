@@ -608,7 +608,7 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
 
   if (index >= cam_.getPresetCount())
   {
-    AppLog::printf("Load preset: invalid index %u (have %u)\n", index, cam_.getPresetCount());
+     SerialDebug.printf("Load preset: invalid index %u (have %u)\n", index, cam_.getPresetCount());
     return false;
   }
 
@@ -618,6 +618,8 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
   {
     SerialDebug.printf("Load preset: preset ID %lu is already current\n", static_cast<unsigned long>(presetId));
     return false;
+  }else{
+    AppLog::printf("  currentPresetId [%u] presetId=%u\n",  currentPresetId, presetId);
   }
 
   const size_t n = cam_.buildLoadPreset(presetId, cmdBuf_);

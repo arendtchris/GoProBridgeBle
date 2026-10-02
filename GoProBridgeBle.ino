@@ -41,36 +41,6 @@ static bool useKiss()
   return settings.isKissPassthrough();
 }
 
-/** Shared: USER1 shutter, USER2–4 preset slots via terminal/NVS aux mapping. */
-static void handleUserModesFromRc()
-{
-  bridge.applyUserModeShutter(msp.isUserModeActive(0));
-
-  for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++)
-  {
-    const bool active = msp.isUserModeActive(i);
-    if (active && !userPresetActive[i])
-    {
-      // USER mode just became active; check if a preset slot is assigned.
-      const uint8_t slot = settings.getUserPresetSlot(i);
-      if (slot == AppSettings::PRESET_SLOT_DISABLED)
-      {
-        Serial.printf("[MSP] USER%u → preset binding disabled\n", i + 1);
-      }
-      else if (slot >= bridge.camera().getPresetCount())
-      {
-        Serial.printf("[MSP] USER%u → slot %u out of range (have %u)\n",
-                      i + 1, slot, bridge.camera().getPresetCount());
-      }
-      else
-      {
-        bridge.loadPreset(slot);
-      }
-    }
-    userPresetActive[i] = active;
-  }
-}
-
 // Verarbeitet MSP-Status, RC-Modi und GoPro-Kommandos aus empfangenen Frames.
 void onMspFrame(const MspFrame &f)
 {
@@ -92,7 +62,7 @@ void onMspFrame(const MspFrame &f)
     // KISS passthrough: RC not fed through msp.update() — inject cache.
     if (useKiss())
       msp.applyRcFrame(f);
-   
+
     bridge.applyUserModeShutter(msp.isUserModeActive(0));
 
     bridge.loadPreset(msp.getActivePresetSlot());
@@ -126,7 +96,7 @@ void onMspFrame(const MspFrame &f)
     const uint8_t settingId = f.payload[0];
     Serial.printf("[MSP] MSP2_GP_GET_SETTINGS  settingId=0x%02X\n", settingId);
 
-      switch (settingId)
+    switch (settingId)
     {
     case GoProProtocol::Setting::RESOLUTION:
       msp.sendSettingsReport(settingId, bridge.camera().getVideoResolution());
@@ -135,15 +105,15 @@ void onMspFrame(const MspFrame &f)
       msp.sendSettingsReport(settingId, bridge.camera().getFramesPerSecond());
       break;
     default:
-        Serial.printf("[MSP] GET: unsupported settingId=0x%02X\n", settingId);
+      Serial.printf("[MSP] GET: unsupported settingId=0x%02X\n", settingId);
       break;
-    }   
+    }
     return;
   }
 
   if (f.cmd == MSP2_GP_GET_SETTING_CAPABILITIES)
   {
-   
+
     const uint8_t settingId = f.payload[0];
     Serial.printf("[MSP] CAPS settingId=0x%02X\n", settingId);
 
