@@ -17,6 +17,7 @@
  */
 class BleWaiter {
 public:
+  // Beginnt eine Antwortwartephase; ID 0 akzeptiert die nächste beliebige Antwort.
   void begin(uint8_t requestId = 0)
   {
     id_ = requestId;
@@ -25,14 +26,15 @@ public:
     pending_ = true;
   }
 
+  // Setzt nur das Abschlussflag zurück, ohne Sequenz oder Antwortdaten zu ändern.
   void clearDone()
   {
     done_ = false;
   }
 
   /**
-   * Notify path: always advances seq.
-   * Sets done only if a wait is pending and (id matches or begin used id 0).
+    * Übernimmt eine Notification und erhöht immer die Sequenznummer.
+    * Eine laufende Wartephase wird nur bei passender ID (oder ID 0) abgeschlossen.
    */
   void complete(uint8_t responseId, uint8_t status)
   {
@@ -51,7 +53,7 @@ public:
     }
   }
 
-  /** Block until done or timeout. True if done && status == 0x00. */
+  /** Wartet bis zum Abschluss oder Timeout; true bedeutet Status 0x00. */
   bool wait(uint32_t timeoutMs) const
   {
     const uint32_t t0 = millis();
@@ -60,6 +62,7 @@ public:
     return done_ && status_ == 0x00;
   }
 
+  // Wartet auf eine neuere Notification als `before` und meldet deren Erfolg.
   bool waitSeq(uint16_t before, uint32_t timeoutMs) const
   {
     const uint32_t t0 = millis();
@@ -68,12 +71,19 @@ public:
     return advancedSince(before) && status_ == 0x00;
   }
 
+  // Meldet, ob die aktuelle Antwortwartephase abgeschlossen ist.
   bool done() const { return done_; }
+  // Meldet, ob derzeit eine Antwort erwartet wird.
   bool pending() const { return pending_; }
+  // Liefert die ID der zuletzt zugeordneten Antwort.
   uint8_t id() const { return id_; }
+  // Liefert den Status der zuletzt zugeordneten Antwort.
   uint8_t status() const { return status_; }
+  // Liefert die Anzahl empfangener Notifications modulo 16 Bit.
   uint16_t seq() const { return seq_; }
+  // Prüft, ob sich die Notification-Sequenz seit `before` geändert hat.
   bool advancedSince(uint16_t before) const { return seq_ != before; }
+  // Meldet Erfolg, wenn eine Antwort abgeschlossen und ihr Status 0x00 ist.
   bool ok() const { return done_ && status_ == 0x00; }
 
 private:

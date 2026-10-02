@@ -165,6 +165,7 @@ static void sendRecordTest(uint32_t elapsedSeconds)
 }
 
 
+// Initialisiert UARTs und MSP-Helfer und zeigt die Testkonfiguration an.
 void setup()
 {
   // USB serial port used for debugging.
@@ -230,6 +231,7 @@ void setup()
 }
 
 
+// Leitet beide seriellen Datenströme weiter und sendet periodisch Test-OSD.
 void loop()
 {
   // Timestamp of the last generated DisplayPort test.

@@ -6,8 +6,11 @@
 
 // Compatibility shim during the WebTerminal logging migration.
 namespace AppLog {
+  // Leitet Text an das Web-Terminal weiter.
   inline void print(const String& s) { web.print(s); }
+  // Leitet Text samt Zeilenumbruch an das Web-Terminal weiter.
   inline void println(const String& s) { web.println(s); }
+  // Formatiert eine Nachricht in einem begrenzten Puffer und sendet sie ans Web-Terminal.
   inline void printf(const char* fmt, ...) {
     char buf[256];
     va_list args;

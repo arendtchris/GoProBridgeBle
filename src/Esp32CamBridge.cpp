@@ -13,6 +13,7 @@ Esp32CamBridge *Esp32CamBridge::instance_ = nullptr;
 // ---- Client callbacks ----
 class BridgeClientCallbacks : public NimBLEClientCallbacks
 {
+  // Markiert den Verbindungsaufbau für die wartende Bridge.
   void onConnect(NimBLEClient * /*c*/) override
   {
     if (Esp32CamBridge::instance_)
@@ -21,6 +22,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
       Serial.println(">>> onConnect");
     }
   }
+  // Setzt Verbindungsdaten und Characteristic-Cache nach dem Trennen zurück.
   void onDisconnect(NimBLEClient * /*c*/, int reason) override
   {
     if (!Esp32CamBridge::instance_)
@@ -33,6 +35,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
     b->msgAssembler_.reset();
     Serial.printf(">>> onDisconnect reason=%d\n", reason);
   }
+  // Übernimmt Verschlüsselungs- und Bond-Status nach der Authentifizierung.
   void onAuthenticationComplete(NimBLEConnInfo &info) override
   {
     if (!Esp32CamBridge::instance_)
@@ -46,6 +49,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
 
 class BridgeScanCallbacks : public NimBLEScanCallbacks
 {
+  // Merkt sich ein angekündigtes Gerät, das den GoPro-BLE-Dienst anbietet.
   void onResult(const NimBLEAdvertisedDevice *advertisedDevice) override
   {
     if (!advertisedDevice)
@@ -57,6 +61,7 @@ class BridgeScanCallbacks : public NimBLEScanCallbacks
   }
 };
 
+// Setzt BLE-Notifications zusammen und leitet vollständige Antworten an Camera weiter.
 void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *data, size_t length, bool /*isNotify*/)
 {
   Esp32CamBridge *b = Esp32CamBridge::instance_;

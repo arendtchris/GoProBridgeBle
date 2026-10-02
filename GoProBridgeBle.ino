@@ -35,6 +35,7 @@ static bool mspLinkStarted_ = false;
 
 void startBridge();
 
+// Meldet, ob der gespeicherte FC-Link-Modus den KISS-Passthrough verwendet.
 static bool useKiss() {
   return settings.isKissPassthrough();
 }
@@ -60,6 +61,7 @@ static void handleUserModesFromRc() {
   }
 }
 
+// Verarbeitet MSP-Status, RC-Modi und GoPro-Kommandos aus empfangenen Frames.
 void onMspFrame(const MspFrame& f) {
   if (!f.valid)
     return;
@@ -167,6 +169,7 @@ void onMspFrame(const MspFrame& f) {
   }
 }
 
+// Sendet Kamera-OSD-Zeilen oder einen Offline-Hinweis über DisplayPort.
 void injectOsd() {
   char l0[32], l1[32], l2[32], l3[32];
   if (!bridge.isConnected()) {
@@ -184,6 +187,7 @@ void injectOsd() {
   }
 }
 
+// Aktualisiert die vier benutzerdefinierten OSD-Zeilen des Betaflight-Peers.
 void updateOsdFromCamera() {
   char l0[32], l1[32], l2[32], l3[32];
   if (!bridge.isConnected()) {
@@ -201,6 +205,7 @@ void updateOsdFromCamera() {
   }
 }
 
+// Startet Web-Terminal, ausgewählten MSP-Link und die GoPro-BLE-Verbindung.
 void startBridge() {
   SerialDebug.setDebug(appDebug);
   web.begin();
@@ -226,6 +231,7 @@ void startBridge() {
     Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
 }
 
+// Initialisiert Serial, NVS, Lizenz und die Haupt-Bridge beim Gerätestart.
 void setup() {
   Serial.begin(115200);
   delay(300);
@@ -244,6 +250,7 @@ void setup() {
     Serial.println(F("Waiting for LICENSE:<hash> (or factory whitelist)…"));
 }
 
+// Bedient MSP/BLE/WebSocket und taktet RC-, Status- und OSD-Abfragen.
 void loop() {
 
   static uint32_t lastOsd = 0;

@@ -8,6 +8,7 @@
 #include "testmsg1.h"
 #include "testmsg4.h"
 
+// Prüft, ob genau eine vollständige Nachricht mit der erwarteten Länge entsteht.
 static bool runTest(const TestMessage& test)
 {
     std::printf("\n========================================\n");
@@ -54,6 +55,7 @@ static bool runTest(const TestMessage& test)
     return true;
 }
 
+// Führt den Paketassembler-Test mit den gespeicherten BLE-Testdaten aus.
 int main()
 {
     SerialDebug.setDebug(true);

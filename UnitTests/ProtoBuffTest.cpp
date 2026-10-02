@@ -3,6 +3,7 @@
 
 #include "../src/ProtoBuff.h"
 
+// Prüft die Registrierung und Aktionszuordnung der bekannten F5/F2-Nachricht.
 static bool testKnownMessage()
 {
   const uint8_t msg[] = {0xF5, 0xF2, 0x00};
@@ -36,6 +37,7 @@ static bool testKnownMessage()
   return true;
 }
 
+// Prüft, dass eine nicht unterstützte Aktion weder erkannt noch zugeordnet wird.
 static bool testUnknownMessage()
 {
   const uint8_t msg[] = {0xF5, 0x99, 0x00};
@@ -53,6 +55,7 @@ static bool testUnknownMessage()
   return true;
 }
 
+// Prüft die Erkennung einer bekannten Aktion aus einem Message-Objekt.
 static bool testMessageObject()
 {
   const ProtoBuff::Message msg = {
@@ -69,6 +72,7 @@ static bool testMessageObject()
   return true;
 }
 
+// Führt Positiv-, Negativ- und Objektprüfungen der Protobuf-Registrierung aus.
 int main()
 {
   const bool known = testKnownMessage();

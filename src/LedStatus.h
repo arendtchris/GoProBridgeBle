@@ -12,12 +12,14 @@
  */
 class LedStatus {
 public:
+  // Startet den Status-Task, der bis zur Initialisierung von NimBLE wartet.
   LedStatus() {
     // Global objects are constructed before setup(); start the task here and
     // let it wait until the NimBLE stack has been initialized.
     xTaskCreate(ledTaskEntry, "GoProLed", 2048, this, 1, &task_);
   }
 
+  // Beendet den Status-Task, falls er noch läuft.
   ~LedStatus() {
     if (task_) {
       vTaskDelete(task_);
@@ -26,14 +28,17 @@ public:
   }
 
   // Kept as an explicit API for setup code. The worker is already running.
+  // Behält einen Setup-Einstiegspunkt bei; die Initialisierung läuft im Konstruktor.
   void begin() {}
 
 private:
+  // Task-Einstiegspunkt, der die LED-Schleife auf dem Objekt startet.
   static void ledTaskEntry(void* arg) {
     static_cast<LedStatus*>(arg)->taskLoop();
     vTaskDelete(nullptr);
   }
 
+  // Aktualisiert die LED dauerhaft passend zu Verbindungs- und Blinkzustand.
   void taskLoop() {
     bool previousConnected = false;
     bool initialized = false;

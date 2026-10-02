@@ -43,6 +43,7 @@ enum class TermCmd : uint8_t {
   Fc,
 };
 
+// Ordnet den ersten Befehlsbegriff samt unterstützten Aliasnamen einem Befehl zu.
 static TermCmd parseTermCmd(const String &word)
 {
   if (word == "help") return TermCmd::Help;
@@ -71,6 +72,7 @@ static TermCmd parseTermCmd(const String &word)
   return TermCmd::Unknown;
 }
 
+// Trennt den ersten Begriff eines Kommandos vom getrimmten Argumentrest.
 static void splitFirstWord(const String &c, String &word, String &rest)
 {
   word = "";
@@ -94,6 +96,9 @@ static void splitFirstWord(const String &c, String &word, String &rest)
   rest.trim();
 }
 
+// `add` hängt Logtext sicher an, `send` überträgt Befehle nur bei offener Verbindung.
+// `connect` verwaltet WebSocket-Ereignisse und den automatischen Wiederverbindungsversuch.
+// Formular und Schaltflächen leiten ihre Eingaben über dieselbe Sendefunktion weiter.
 static const char INDEX_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="en">
@@ -143,6 +148,7 @@ document.getElementById('btnRec').onclick=()=>send('rec');document.getElementByI
 </html>
 )rawliteral";
 
+// Akzeptiert vollständige Textframes und übergibt deren Inhalt an den Befehlsdispatcher.
 static void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *, AwsEventType type, void *arg, uint8_t *data, size_t len)
 {
   if (type != WS_EVT_DATA)
@@ -190,6 +196,7 @@ bool WebTerminal::begin()
   Serial.println(ip);
   if (!routesBound)
   {
+    // Liefert an der Root-Route die eingebettete Web-Terminal-Oberfläche aus.
     server.on("/", HTTP_GET, [](AsyncWebServerRequest *request)
               { request->send_P(200, "text/html", INDEX_HTML); });
     ws.onEvent(onWsEvent);

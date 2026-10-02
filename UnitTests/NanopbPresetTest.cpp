@@ -8,6 +8,7 @@
 #include "../src/SerialDebug.h"
 #include "testmsg4.h"
 
+// Setzt testmsg4 zusammen und prüft Länge, Puffergrenze sowie Protobuf-Kennung.
 static bool assembleTestMessage(uint8_t* out, size_t outCapacity, size_t& outLength)
 {
     MsgAssembler assembler;
@@ -43,6 +44,7 @@ static bool assembleTestMessage(uint8_t* out, size_t outCapacity, size_t& outLen
     return true;
 }
 
+// Prüft den älteren Nanopb-Decoder anhand erwarteter Gruppen, Presets und Settings.
 static bool testProtoBuffTranslation(const uint8_t* message, size_t messageLength)
 {
     ProtoBuff::PresetStatus status;
@@ -108,6 +110,7 @@ static bool testProtoBuffTranslation(const uint8_t* message, size_t messageLengt
     return true;
 }
 
+// Prüft, ob Camera die dekodierten Preset-, Gruppen- und Setting-Daten übernimmt.
 static bool testCameraIntegration(const uint8_t* message, size_t messageLength)
 {
     Camera camera;
@@ -160,6 +163,7 @@ static bool testCameraIntegration(const uint8_t* message, size_t messageLength)
     return true;
 }
 
+// Führt Paketaufbau, Decoderprüfung und Kamera-Integrationstest aus.
 int main()
 {
     SerialDebug.setDebug(false);

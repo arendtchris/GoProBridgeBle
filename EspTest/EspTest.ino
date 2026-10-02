@@ -27,6 +27,7 @@ AppSettings appSettings;
 MSP msp(appSettings);
 
 
+// Leitet gültige Frames an den laufenden Sequenztest weiter.
 static void onMspFrame(const MspFrame &frame) {
   if (!frame.valid) {
     Serial.printf("[MSP] invalid frame: cmd=0x%04X size=%u\n", frame.cmd, frame.size);
@@ -39,6 +40,7 @@ static void onMspFrame(const MspFrame &frame) {
   }
 }
 
+// Initialisiert UART und MSP und startet den ausgewählten Sequenztest.
 void setup() {
   Serial.begin(115200);
   delay(500);
@@ -58,6 +60,7 @@ void setup() {
   mspSequentialTestStart(msp, TEST_CASE);
 }
 
+// Bedient MSP-Empfang und den zeitgesteuerten Ablauf des Sequenztests.
 void loop() {
   msp.update();
   mspSequentialTestUpdate(msp);

@@ -1,16 +1,19 @@
 #include "AppSettings.h"
 
 namespace {
+// Ordnet USER1-4 ihren NVS-Schlüsseln für AUX-Bereichsüberschreibungen zu.
 static const char* userModeKey(uint8_t userIndex) {
   static const char* const keys[] = {"um0", "um1", "um2", "um3"};
   return userIndex < 4 ? keys[userIndex] : nullptr;
 }
 
+// Liefert für USER2-4 den NVS-Schlüssel der Preset-Zuordnung.
 static const char* userPresetKey(uint8_t userIndex) {
   static const char* const keys[] = {nullptr, "up1", "up2", "up3"};
   return (userIndex >= 1 && userIndex <= 3) ? keys[userIndex] : nullptr;
 }
 
+// Liefert den Standard-Preset-Slot oder den deaktivierten Wert für USER1/ungültige Indizes.
 static uint8_t defaultPresetSlot(uint8_t userIndex) {
   if (userIndex >= 1 && userIndex <= 3)
     return static_cast<uint8_t>(userIndex - 1);

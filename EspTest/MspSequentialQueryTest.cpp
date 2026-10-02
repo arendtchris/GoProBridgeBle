@@ -127,18 +127,22 @@ bool running = false;
 uint16_t okCount = 0;
 uint16_t timeoutCount = 0;
 
+// Dekodiert zwei Bytes im Little-Endian-Format als vorzeichenlosen Wert.
 uint16_t readU16(const uint8_t *p) {
   return (uint16_t)p[0] | ((uint16_t)p[1] << 8);
 }
 
+// Dekodiert zwei Little-Endian-Bytes als vorzeichenbehafteten Wert.
 int16_t readS16(const uint8_t *p) {
   return (int16_t)readU16(p);
 }
 
+// Dekodiert vier Bytes im Little-Endian-Format als vorzeichenlosen Wert.
 uint32_t readU32(const uint8_t *p) {
   return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+// Gibt den kompletten Frame-Payload in hexadezimaler Schreibweise aus.
 void printPayloadHex(const MspFrame &frame) {
   Serial.print("   PAYLOAD: ");
   for (uint16_t i = 0; i < frame.size; ++i) {
@@ -149,6 +153,7 @@ void printPayloadHex(const MspFrame &frame) {
   Serial.println();
 }
 
+// Gibt den Payload nur aus, wenn alle Bytes als druckbarer Text gelten.
 void printPayloadAscii(const MspFrame &frame) {
   if (frame.size == 0)
     return;
@@ -175,6 +180,7 @@ void printPayloadAscii(const MspFrame &frame) {
   Serial.println('"');
 }
 
+// Dekodiert bekannte MSP-Antwortlayouts für die lesbare Testausgabe.
 void decodeKnownPayload(const TestCommand &test, const MspFrame &frame) {
   const uint8_t *p = frame.payload;
   const uint16_t n = frame.size;
@@ -270,6 +276,7 @@ void decodeKnownPayload(const TestCommand &test, const MspFrame &frame) {
   }
 }
 
+// Gibt eine erfolgreiche Antwort samt Rohdaten und bekannter Dekodierung aus.
 void printResponse(const TestCommand &test, const MspFrame &frame) {
   Serial.printf("[MSP TEST] #%u CMD=%u %s <- RX OK len=%u\n",
                 (unsigned)(currentIndex + 1), test.cmd, test.name, frame.size);
@@ -278,6 +285,7 @@ void printResponse(const TestCommand &test, const MspFrame &frame) {
   decodeKnownPayload(test, frame);
 }
 
+// Sendet den aktuellen Testbefehl und startet dessen Antwort-Timeout.
 void sendCurrent() {
   const TestCommand &test = activeTests[currentIndex];
   Serial.printf("[MSP TEST] #%u/%u CMD=%u %s -> TX\n",
@@ -287,6 +295,7 @@ void sendCurrent() {
   waiting = true;
 }
 
+// Wechselt zum nächsten Befehl oder beendet den Test mit einer Zusammenfassung.
 void advance() {
   ++currentIndex;
   waiting = false;
@@ -302,6 +311,7 @@ void advance() {
 
 }  // namespace
 
+// Wählt die passende Befehlsliste und setzt den sequenziellen Testzustand zurück.
 void mspSequentialTestStart(MSP &msp, MspTestCase testCase) {
   testMsp = &msp;
   activeTestCase = testCase;
@@ -320,6 +330,7 @@ void mspSequentialTestStart(MSP &msp, MspTestCase testCase) {
                 (unsigned)activeCount);
 }
 
+// Startet fällige Befehle und behandelt Antwort-Timeouts ohne blockierende Wartezeit.
 void mspSequentialTestUpdate(MSP &msp) {
   if (!running)
     return;
@@ -339,6 +350,7 @@ void mspSequentialTestUpdate(MSP &msp) {
   }
 }
 
+// Nimmt nur die gültige Antwort auf den aktuell erwarteten MSP-Befehl an.
 void mspSequentialTestHandleFrame(const MspFrame &frame) {
   if (!running || !waiting)
     return;
@@ -354,6 +366,7 @@ void mspSequentialTestHandleFrame(const MspFrame &frame) {
   advance();
 }
 
+// Liefert den Laufzustand des Testautomaten.
 bool mspSequentialTestIsRunning() {
   return running;
 }

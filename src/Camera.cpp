@@ -585,6 +585,7 @@ void Camera::onQueryResponse(uint8_t *data, size_t length)
 
 // ---- Custom OSD messages (uppercase, CAMLINK-style) ----
 
+// Wandelt ASCII-Kleinbuchstaben im OSD-Puffer in Großbuchstaben um.
 static void osdToUpper(char *s)
 {
   for (; s && *s; ++s)

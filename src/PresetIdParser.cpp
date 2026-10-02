@@ -4,6 +4,7 @@ namespace {
 constexpr uint8_t kPresetFeature = 0xF5;
 constexpr uint8_t kPresetStatusResponse = 0xF2;
 
+// Liest einen Protobuf-Varint und aktualisiert die Position im Eingabepuffer.
 bool readVarint(const uint8_t* data, size_t length, size_t& pos, uint64_t& value)
 {
     value = 0;
@@ -19,6 +20,7 @@ bool readVarint(const uint8_t* data, size_t length, size_t& pos, uint64_t& value
     return false;
 }
 
+// Überspringt ein unbekanntes Protobuf-Feld, sofern dessen Daten vollständig sind.
 bool skipField(const uint8_t* data, size_t length, size_t& pos, uint8_t wireType)
 {
     switch (wireType) {
@@ -45,6 +47,7 @@ bool skipField(const uint8_t* data, size_t length, size_t& pos, uint8_t wireType
     }
 }
 
+// Zerlegt den nächsten Protobuf-Schlüssel in Feldnummer und Wire-Typ.
 bool readField(const uint8_t* data, size_t length, size_t& pos,
                uint32_t& fieldNumber, uint8_t& wireType)
 {
