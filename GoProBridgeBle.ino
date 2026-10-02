@@ -47,6 +47,7 @@ static void handleUserModesFromRc() {
   for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
     const bool active = msp.isUserModeActive(i);
     if (active && !userPresetActive[i]) {
+      // USER mode just became active; check if a preset slot is assigned.
       const uint8_t slot = settings.getUserPresetSlot(i);
       if (slot == AppSettings::PRESET_SLOT_DISABLED) {
         Serial.printf("[MSP] USER%u → preset binding disabled\n", i + 1);

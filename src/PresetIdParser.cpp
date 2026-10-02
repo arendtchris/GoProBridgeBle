@@ -48,8 +48,7 @@ bool skipField(const uint8_t* data, size_t length, size_t& pos, uint8_t wireType
 }
 
 // Zerlegt den nächsten Protobuf-Schlüssel in Feldnummer und Wire-Typ.
-bool readField(const uint8_t* data, size_t length, size_t& pos,
-               uint32_t& fieldNumber, uint8_t& wireType)
+bool readField(const uint8_t* data, size_t length, size_t& pos,  uint32_t& fieldNumber, uint8_t& wireType)
 {
     uint64_t key = 0;
     if (!readVarint(data, length, pos, key) || key > UINT32_MAX) return false;

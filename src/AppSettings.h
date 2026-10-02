@@ -20,11 +20,9 @@ public:
 
   // ---- USER mode range overrides ----
   // Lädt den gespeicherten AUX-Bereich und liefert false bei fehlenden/ungültigen Daten.
-  bool getUserModeOverride(uint8_t userIndex, uint8_t& auxChannel,
-                           uint8_t& startStep, uint8_t& endStep) const;
+  bool getUserModeOverride(uint8_t userIndex, uint8_t& auxChannel, uint8_t& startStep, uint8_t& endStep) const;
   // Speichert einen gültigen AUX-Kanal samt Start- und Endschritt.
-  void setUserModeOverride(uint8_t userIndex, uint8_t auxChannel,
-                           uint8_t startStep, uint8_t endStep);
+  void setUserModeOverride(uint8_t userIndex, uint8_t auxChannel, uint8_t startStep, uint8_t endStep);
   // Entfernt den gespeicherten AUX-Bereich für den USER-Modus.
   void clearUserModeOverride(uint8_t userIndex);
 

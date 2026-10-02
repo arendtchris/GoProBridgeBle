@@ -598,6 +598,41 @@ bool Esp32CamBridge::shutter(bool on)
   return ok;
 }
 
+
+bool Esp32CamBridge::loadPreset(uint8_t index)
+{
+  if (!connected_)
+  {
+    AppLog::println("Load preset: not connected");
+    return false;
+  }
+
+  if (index >= cam_.getPresetCount())
+  {
+    AppLog::printf("Load preset: invalid index %u (have %u)\n", index, cam_.getPresetCount());
+    return false;
+  }
+
+  const uint32_t presetId = cam_.getPresetId(index);
+  const uint32_t currentPresetId = cam_.getCurrentPresetId();
+  if (presetId == currentPresetId)
+  {
+    SerialDebug.printf("Load preset: preset ID %lu is already current\n", static_cast<unsigned long>(presetId));
+    return false;
+  }
+
+  const size_t n = cam_.buildLoadPreset(presetId, cmdBuf_);
+  if (!n)
+  {
+    return false;
+  }
+
+  AppLog::printf("Load preset [%u] id=%lu\n",  index, static_cast<unsigned long>(presetId));
+  return sendCommand(cmdBuf_, n);
+}
+
+
+
 bool Esp32CamBridge::queryStatus()
 {
   size_t n = cam_.buildQueryStatus(cmdBuf_);
@@ -685,8 +720,7 @@ bool Esp32CamBridge::querySettingCapabilities(uint8_t settingId)
   return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
-bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
-                                uint8_t *statusOut, uint32_t timeoutMs)
+bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen, uint8_t *statusOut, uint32_t timeoutMs)
 {
   if (statusOut)
     *statusOut = 2;

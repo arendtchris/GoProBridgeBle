@@ -558,6 +558,24 @@ bool MSP::isUserModeActive(uint8_t userIndex) const {
   return step >= range.startStep && step <= range.endStep;
 }
 
+
+
+// Gibt den aktiven Preset-Slot basierend auf den USER-Modi zurück.
+uint8_t MSP::getActivePresetSlot() {
+  
+  for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++) {
+    const bool active = isUserModeActive(i);
+    const uint8_t slot = settings_.getUserPresetSlot(i);
+ 
+    if (active && slot != AppSettings::PRESET_SLOT_DISABLED) {
+      return slot;    
+    }
+  }
+  return AppSettings::PRESET_SLOT_DISABLED;
+}
+
+
+
 // Sendet das Ergebnis einer GoPro-Setting-Änderung an den Flight Controller.
 void MSP::sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value, uint8_t valueLen) {
   uint8_t pl[20];

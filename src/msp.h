@@ -243,6 +243,10 @@ public:
   
   // Prüft, ob der aktuelle RC-Wert im Bereich des angegebenen USER-Modus liegt.
   bool isUserModeActive(uint8_t userIndex) const;
+  
+  static uint8_t getActivePresetSlot();
+
+
   // Liest einen AUX-Kanal aus dem zuletzt gecachten RC-Frame.
   bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
   // Liest den für USER1 konfigurierten AUX-Kanal aus einem übergebenen RC-Frame.

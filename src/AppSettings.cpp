@@ -44,8 +44,7 @@ void AppSettings::close() {
   prefs_.end();
 }
 
-bool AppSettings::getUserModeOverride(uint8_t userIndex, uint8_t& auxChannel,
-                                      uint8_t& startStep, uint8_t& endStep) const {
+bool AppSettings::getUserModeOverride(uint8_t userIndex, uint8_t& auxChannel,  uint8_t& startStep, uint8_t& endStep) const {
   const char* key = userModeKey(userIndex);
   if (!key) return false;
 
@@ -64,16 +63,13 @@ bool AppSettings::getUserModeOverride(uint8_t userIndex, uint8_t& auxChannel,
   return auxChannel < 12 && startStep <= endStep && endStep <= 48;
 }
 
-void AppSettings::setUserModeOverride(uint8_t userIndex, uint8_t auxChannel,
-                                      uint8_t startStep, uint8_t endStep) {
+void AppSettings::setUserModeOverride(uint8_t userIndex, uint8_t auxChannel, uint8_t startStep, uint8_t endStep) {
   const char* key = userModeKey(userIndex);
   if (!key) return;
   if (auxChannel >= 12 || startStep > 48 || endStep > 48 || startStep > endStep)
     return;
 
-  const uint32_t packed = (uint32_t)auxChannel
-                        | ((uint32_t)startStep << 8)
-                        | ((uint32_t)endStep << 16);
+  const uint32_t packed = (uint32_t)auxChannel | ((uint32_t)startStep << 8) | ((uint32_t)endStep << 16);
 
   if (openWrite()) {
     prefs_.putUInt(key, packed);
