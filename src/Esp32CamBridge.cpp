@@ -598,7 +598,6 @@ bool Esp32CamBridge::shutter(bool on)
   return ok;
 }
 
-
 bool Esp32CamBridge::loadPreset(uint8_t index)
 {
   if (!connected_)
@@ -630,8 +629,6 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
   AppLog::printf("Load preset [%u] id=%lu\n",  index, static_cast<unsigned long>(presetId));
   return sendCommand(cmdBuf_, n);
 }
-
-
 
 bool Esp32CamBridge::queryStatus()
 {
