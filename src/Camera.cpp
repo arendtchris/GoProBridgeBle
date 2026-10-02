@@ -136,7 +136,7 @@ size_t Camera::buildQueryStatus(uint8_t *out) const
   out[0] = 0x09;
   out[1] = GoProProtocol::Command::GET_STATUS_VALUES;
   out[2] = GoProProtocol::Status::BATTERY_PERCENT;
-  out[3] = 0x02;
+  out[3] = GoProProtocol::Status::BATTERY_BARS;
   out[4] = GoProProtocol::Status::ENCODING_ACTIVE;
   out[5] = GoProProtocol::Status::ENCODING_DURATION;
   out[6] = GoProProtocol::Status::SYSTEM_BUSY;
@@ -150,17 +150,19 @@ size_t Camera::buildRegisterStatusUpdates(uint8_t *out) const
 {
   if (!out)
     return 0;
-  out[0] = 0x09;
+  out[0] = 0x0A;
   out[1] = GoProProtocol::Command::REGISTER_STATUS_UPDATES;
   out[2] = GoProProtocol::Status::BATTERY_PERCENT;
-  out[3] = 0x02;
+  out[3] = GoProProtocol::Status::BATTERY_BARS;
   out[4] = GoProProtocol::Status::ENCODING_ACTIVE;
   out[5] = GoProProtocol::Status::ENCODING_DURATION;
   out[6] = GoProProtocol::Status::SYSTEM_BUSY;
   out[7] = GoProProtocol::Status::SD_REMAINING;
   out[8] = GoProProtocol::Status::SD_CAPACITY;
   out[9] = GoProProtocol::Status::REMAINING_VIDEO_TIME_2;
-  return 10;
+  out[10] = GoProProtocol::Status::CURRENT_PRESET_ID;
+
+  return 11;
 }
 
 size_t Camera::buildQuerySettings(uint8_t *out) const
@@ -447,9 +449,7 @@ void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
     case GoProProtocol::Setting::FPS:
          framesPerSecond_ = value[0];
       break;
-      case GoProProtocol::Setting::CURRENT_PRESET_ID:
-        currentPresetId_ = value[0];
-        break;
+ 
     default:
       SerialDebug.printf("  Unsupported setting ID: 0x%02X (len=%u)\n", settingId, valueLen);
       break;
