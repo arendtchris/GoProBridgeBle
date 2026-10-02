@@ -84,53 +84,85 @@ void onMspFrame(const MspFrame& f) {
     return;
   }
 
+  // ---- GoPro CMS via MSP2 (Betaflight peer) ----
+
   if (f.cmd == MSP2_GP_SET_SETTING) {
     if (f.direction != '<' || f.size < 2)
       return;
 
-    Serial.printf("[MSP] SET  cmd=0x%02X settinId=0x%02X settingValue=0x%02X\n", f.cmd, f.payload[0], f.payload[1]);
-    //    msp.printFrame(f);
-    bridge.setSetting(f.payload[0], f.payload + 1, 1);
+    const uint8_t settingId = f.payload[0];
+    const uint8_t value = f.payload[1];
+    Serial.printf("[MSP] SET  settingId=0x%02X value=0x%02X\n", settingId, value);
 
+    if (!bridge.isConnected()) {
+      msp.sendSetResult(settingId, 2 /* not connected */, &value, 1);
+      return;
+    }
+
+    uint8_t statusOut = 2;
+    const bool ok = bridge.setSetting(settingId, f.payload + 1, 1, &statusOut, 3000);
+    // statusOut: 0=ok, 1=error, 2=not connected, 3=bad args, 4=timeout
+    msp.sendSetResult(settingId, ok ? 0 : statusOut, &value, 1);
     return;
   }
+
   if (f.cmd == MSP2_GP_GET_SETTINGS) {
     if (f.direction != '<' || f.size < 1)
       return;
 
-    //Serial.printf("[MSP] GET  cmd=0x%02X\n", f.cmd);
-    Serial.printf("[MSP] GET  cmd=0x%02X settinId=0x%02X\n", f.cmd, f.payload[0]);
-    if (f.payload[0] == 2) {
-      printf("  Resolution : %s  (id=%u)\n", bridge.camera().videoResolutionLabel(), (unsigned)bridge.camera().getVideoResolution());
+    const uint8_t settingId = f.payload[0];
+    Serial.printf("[MSP] GET  settingId=0x%02X\n", settingId);
 
-      msp.sendSettingsReport(f.payload[0], bridge.camera().getVideoResolution());
-    } else if (f.payload[0] == 3) {
-
-      printf("  FPS        : %s  (id=%u)\n", bridge.camera().framesPerSecondLabel(), (unsigned)bridge.camera().getFramesPerSecond());
-
-      msp.sendSettingsReport(f.payload[0], bridge.camera().getFramesPerSecond());
+    if (settingId == GoProProtocol::Setting::RESOLUTION) {
+      const uint8_t v = bridge.camera().getVideoResolution();
+      Serial.printf("  Resolution : %s  (id=%u)\n",
+                    bridge.camera().videoResolutionLabel(), (unsigned)v);
+      msp.sendSettingsReport(settingId, v);
+    } else if (settingId == GoProProtocol::Setting::FPS) {
+      const uint8_t v = bridge.camera().getFramesPerSecond();
+      Serial.printf("  FPS        : %s  (id=%u)\n",
+                    bridge.camera().framesPerSecondLabel(), (unsigned)v);
+      msp.sendSettingsReport(settingId, v);
+    } else {
+      Serial.printf("[MSP] GET: unsupported settingId=0x%02X\n", settingId);
     }
-
     return;
   }
+
   if (f.cmd == MSP2_GP_GET_SETTING_CAPABILITIES) {
     if (f.direction != '<' || f.size < 1)
       return;
-    Serial.printf("[MSP] GET  cmd=0x%02X settinId=0x%02X\n", f.cmd, f.payload[0]);
+
+    const uint8_t settingId = f.payload[0];
+    Serial.printf("[MSP] CAPS settingId=0x%02X\n", settingId);
+
+    if (!bridge.isConnected()) {
+      Serial.println("[MSP] CAPS: not connected");
+      msp.sendSettingCapabilitiesReport(settingId, nullptr, 0);
+      return;
+    }
+
+    // Fire BLE query (begin is inside querySettingCapabilities) and wait.
+    if (!bridge.querySettingCapabilities(settingId)) {
+      Serial.println("[MSP] CAPS: BLE TX failed");
+      msp.sendSettingCapabilitiesReport(settingId, nullptr, 0);
+      return;
+    }
+
+    if (!bridge.camera().queryWait().wait(3000)) {
+      Serial.println("[MSP] CAPS: BLE timeout / error");
+      msp.sendSettingCapabilitiesReport(settingId, nullptr, 0);
+      return;
+    }
+
     uint8_t count = 0;
-
-
-
-    bridge.querySettingCapabilities(f.payload[0]);
-
-
-
-    const uint8_t *values = bridge.camera().getSettingCapabilities(f.payload[0], count);
-    Serial.printf("  Setting capabilities (settingId=%u, count=%u):", f.payload[0], count);
+    const uint8_t* values = bridge.camera().getSettingCapabilities(settingId, count);
+    Serial.printf("[MSP] CAPS: settingId=%u count=%u values:", settingId, count);
     for (uint8_t i = 0; i < count; ++i)
       Serial.printf(" 0x%02X", values[i]);
-    Serial.println(); 
+    Serial.println();
 
+    msp.sendSettingCapabilitiesReport(settingId, values, count);
     return;
   }
 }
