@@ -1,7 +1,9 @@
 #include "msp.h"
 
+// Setzt den Parser beim Erzeugen auf den Zustand zum Suchen nach einem Frame.
 MspParser::MspParser() { reset(); }
 
+// Verwirft einen unvollständigen Frame und initialisiert Prüfsumme und Zustand neu.
 void MspParser::reset() {
   state = IDLE;
   idx = 0;
@@ -9,6 +11,7 @@ void MspParser::reset() {
   checksum = 0;
 }
 
+// Berechnet einen Schritt der DVB-S2-CRC für MSP-v2-Frames.
 uint8_t MspParser::crc8_dvb_s2(uint8_t crc, uint8_t a) {
   crc ^= a;
   for (int i = 0; i < 8; i++)
@@ -16,6 +19,7 @@ uint8_t MspParser::crc8_dvb_s2(uint8_t crc, uint8_t a) {
   return crc;
 }
 
+// Nimmt ein Byte entgegen und gibt true zurück, sobald ein vollständiger Frame vorliegt.
 bool MspParser::feed(uint8_t b, MspFrame& out) {
   switch (state) {
     case IDLE:
@@ -88,9 +92,11 @@ bool MspParser::feed(uint8_t b, MspFrame& out) {
   return false;
 }
 
+// Bindet den MSP-Zugriff an Einstellungen und übernimmt den Debug-Startzustand.
 MSP::MSP(AppSettings& settings, bool debug)
   : settings_(settings), port(nullptr), debugEnabled(debug), frameCb(nullptr) {}
 
+// Lädt persistierte USER-Modus-Bereiche in den flüchtigen Laufzeitzustand.
 void MSP::loadSettings() {
   for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
     uint8_t aux = 0, start = 0, end = 0;
@@ -103,6 +109,7 @@ void MSP::loadSettings() {
   }
 }
 
+// Initialisiert UART und setzt Parser, RC-Cache sowie USER-Bereiche zurück.
 void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t baud) {
   port = &serial;
   port->begin(baud, SERIAL_8N1, rxPin, txPin);
@@ -119,6 +126,7 @@ void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t bau
   Serial.printf("[MSP] UART started – RX=%d TX=%d %lu baud\n", rxPin, txPin, baud);
 }
 
+// Liest verfügbare UART-Bytes, aktualisiert Caches und ruft den Frame-Callback auf.
 void MSP::update() {
   if (!port) return;
 
@@ -139,6 +147,7 @@ void MSP::update() {
   }
 }
 
+// Sammelt rohe Eingabebytes und gibt jeweils 16 davon als Hex-Zeile aus.
 void MSP::debugRaw(uint8_t b) {
   static char line[80];
   static uint8_t pos = 0;
@@ -153,6 +162,7 @@ void MSP::debugRaw(uint8_t b) {
   }
 }
 
+// Serialisiert und sendet einen MSP-v1-Frame mit Richtung und XOR-Prüfsumme.
 void MSP::messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction) {
   if (!port) return;
 
@@ -173,14 +183,17 @@ void MSP::messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char dire
   port->write(checksum);
 }
 
+// Sendet einen MSP-v1-Request an den Flight Controller.
 void MSP::requestV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
   messageV1(cmd, payload, size, '<');
 }
 
+// Sendet eine MSP-v1-Antwort in Richtung des verbundenen Gegenübers.
 void MSP::responseV1(uint8_t cmd, const uint8_t* payload, uint8_t size) {
   messageV1(cmd, payload, size, '>');
 }
 
+// Serialisiert und sendet einen MSP-v2-Frame mit DVB-S2-Prüfsumme.
 void MSP::messageV2(uint16_t cmd, const uint8_t* payload, uint16_t size, char direction) {
   if (!port) return;
 
@@ -207,14 +220,17 @@ void MSP::messageV2(uint16_t cmd, const uint8_t* payload, uint16_t size, char di
   port->write(checksum);
 }
 
+// Sendet einen MSP-v2-Request an den Flight Controller.
 void MSP::requestV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   messageV2(cmd, payload, size, '<');
 }
 
+// Sendet eine MSP-v2-Antwort in Richtung des verbundenen Gegenübers.
 void MSP::responseV2(uint16_t cmd, const uint8_t* payload, uint16_t size) {
   messageV2(cmd, payload, size, '>');
 }
 
+// Sendet einen begrenzten DisplayPort-Text für eine Zeile und Spalte.
 void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text) {
   if (!text) return;
 
@@ -232,11 +248,13 @@ void MSP::sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, cons
   responseV1(MSP_DISPLAYPORT, payload, (uint8_t)(len + 4));
 }
 
+// Sendet den DisplayPort-Befehl zum Zeichnen der vorbereiteten Anzeige.
 void MSP::sendDisplayPortDraw() {
   const uint8_t payload[] = { MSP_DP_DRAW_SCREEN };
   responseV1(MSP_DISPLAYPORT, payload, sizeof(payload));
 }
 
+// Aktualisiert eine benutzerdefinierte OSD-Zeile über MSP-v2.
 void MSP::sendCustomOsd(uint8_t index, const char* text) {
   if (index >= CUSTOM_MSG_MAX_NUM || !text) return;
 
@@ -249,11 +267,13 @@ void MSP::sendCustomOsd(uint8_t index, const char* text) {
   requestV2(MSP2_SET_TEXT, payload, (uint16_t)(len + 2));
 }
 
+// Sendet alle nichtleeren benutzerdefinierten OSD-Zeilen.
 void MSP::sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]) {
   for (uint8_t i = 0; i < CUSTOM_MSG_MAX_NUM; i++)
     if (texts[i] && texts[i][0]) sendCustomOsd(i, texts[i]);
 }
 
+// Gibt Frame-Metadaten und bekannte Status-, RC- oder DisplayPort-Payloads aus.
 void MSP::printFrame(const MspFrame& f) {
   Serial.printf("\n[MSP %s] dir=%c  cmd=0x%04X (%u)  size=%u  %s\n",
                 f.isV2 ? "v2" : "v1", f.direction,
@@ -350,6 +370,7 @@ void MSP::printFrame(const MspFrame& f) {
   }
 }
 
+// Aktualisiert die DVB-S2-CRC mit einem Byte.
 uint8_t MSP::crc8(uint8_t crc, uint8_t a) {
   crc ^= a;
   for (int i = 0; i < 8; i++)
@@ -357,10 +378,12 @@ uint8_t MSP::crc8(uint8_t crc, uint8_t a) {
   return crc;
 }
 
+// Prüft Gültigkeit, MSP_STATUS-Kennung und Mindestlänge des Frames.
 bool MSP::isStatusFrame(const MspFrame& f) const {
   return f.valid && f.cmd == MSP_STATUS && f.size >= 7;
 }
 
+// Liest das ARM-Flag aus einem gültigen MSP_STATUS-Frame.
 bool MSP::isArmed(const MspFrame& f) const {
   if (!isStatusFrame(f)) return false;
 
@@ -374,14 +397,17 @@ bool MSP::isArmed(const MspFrame& f) const {
   return (flags & 0x01) != 0;
 }
 
+// Prüft, ob der Frame gültige RC-Kanalwerte enthält.
 bool MSP::isRcFrame(const MspFrame& f) const {
   return f.valid && f.cmd == MSP_RC && f.size >= 2;
 }
 
+// Übernimmt RC-Werte aus einem extern geparsten Frame in den internen Cache.
 void MSP::applyRcFrame(const MspFrame& f) {
   cacheRc(f);
 }
 
+// Liest den für USER1 konfigurierten AUX-Wert direkt aus einem RC-Frame.
 bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
   if (!isRcFrame(f)) return false;
   if (!userModeRangeValid_[0]) return false;
@@ -395,11 +421,13 @@ bool MSP::rcChannel(const MspFrame& f, uint16_t& value) const {
   return true;
 }
 
+// Fragt die USER-Modusbereiche nur an, wenn noch keine Antwort vorliegt.
 void MSP::requestModeRanges() {
   if (!modeRangesReceived_)
     requestV1((uint8_t)MSP_MODE_RANGES);
 }
 
+// Setzt einen gültigen USER-Bereich im Arbeitsspeicher, ohne ihn zu persistieren.
 void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
   if (userIndex >= USER_MODE_COUNT)
     return;
@@ -412,6 +440,7 @@ void MSP::setUserModeRange(uint8_t userIndex, const ModeRange& range) {
   userModeRangeValid_[userIndex] = true;
 }
 
+// Setzt eine gültige USER-Bereichsüberschreibung und speichert sie im NVS.
 void MSP::setUserModeOverride(uint8_t userIndex, const ModeRange& range) {
   if (userIndex >= USER_MODE_COUNT)
     return;
@@ -426,6 +455,7 @@ void MSP::setUserModeOverride(uint8_t userIndex, const ModeRange& range) {
                                 range.startStep, range.endStep);
 }
 
+// Entfernt eine USER-Bereichsüberschreibung und fordert FC-Werte erneut an.
 void MSP::clearUserModeOverride(uint8_t userIndex) {
   if (userIndex >= USER_MODE_COUNT)
     return;
@@ -438,6 +468,7 @@ void MSP::clearUserModeOverride(uint8_t userIndex) {
   requestModeRanges();
 }
 
+// Dekodiert USER-Modusbereiche und lässt gespeicherte Überschreibungen unverändert.
 void MSP::parseModeRanges(const MspFrame& f) {
   if (!f.valid || f.cmd != MSP_MODE_RANGES)
     return;
@@ -472,6 +503,7 @@ void MSP::parseModeRanges(const MspFrame& f) {
   }
 }
 
+// Liefert den gültigen USER-Bereich oder eine statische leere Ersatzreferenz.
 const MSP::ModeRange& MSP::userModeRange(uint8_t userIndex) const {
   static const ModeRange invalidRange = {};
   if (userIndex >= USER_MODE_COUNT || !userModeRangeValid_[userIndex])
@@ -479,6 +511,7 @@ const MSP::ModeRange& MSP::userModeRange(uint8_t userIndex) const {
   return userModeRanges_[userIndex];
 }
 
+// Kopiert gültige RC-Kanäle in den begrenzten internen Cache.
 void MSP::cacheRc(const MspFrame& f) {
   if (!isRcFrame(f)) return;
 
@@ -495,6 +528,7 @@ void MSP::cacheRc(const MspFrame& f) {
   rcValuesValid_ = true;
 }
 
+// Liest einen AUX-Kanal aus dem zuletzt gespeicherten RC-Frame.
 bool MSP::auxChannel(uint8_t auxIndex, uint16_t& value) const {
   if (!rcValuesValid_ || auxIndex >= (MAX_RC_CHANNELS - 4))
     return false;
@@ -507,6 +541,7 @@ bool MSP::auxChannel(uint8_t auxIndex, uint16_t& value) const {
   return true;
 }
 
+// Prüft, ob der gecachte AUX-Wert innerhalb des angegebenen USER-Bereichs liegt.
 bool MSP::isUserModeActive(uint8_t userIndex) const {
   if (userIndex >= USER_MODE_COUNT || !userModeRangeValid_[userIndex] || !rcValuesValid_)
     return false;
@@ -525,6 +560,7 @@ bool MSP::isUserModeActive(uint8_t userIndex) const {
   return step >= range.startStep && step <= range.endStep;
 }
 
+// Sendet das Ergebnis einer GoPro-Setting-Änderung an den Flight Controller.
 void MSP::sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value, uint8_t valueLen) {
   uint8_t pl[20];
   if (valueLen > 16) valueLen = 16;
@@ -535,6 +571,7 @@ void MSP::sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value,
   responseV2(MSP2_GP_SET_RESULT, pl, (uint16_t)(3 + valueLen));
 }
 
+// Meldet einen einzelnen GoPro-Einstellungswert per MSP-v2.
 void MSP::sendSettingsReport(uint8_t settingId, uint8_t settingValue) {
   uint8_t pl[4];
   uint8_t n = 0;
@@ -543,6 +580,7 @@ void MSP::sendSettingsReport(uint8_t settingId, uint8_t settingValue) {
   responseV2(MSP2_GP_SETTINGS_REPORT, pl, n);
 }
 
+// Meldet die begrenzte Liste unterstützter Werte einer GoPro-Einstellung.
 void MSP::sendSettingCapabilitiesReport(uint8_t settingId, const uint8_t* values, uint8_t count) {
   if (count > 32) count = 32;
 
@@ -553,6 +591,7 @@ void MSP::sendSettingCapabilitiesReport(uint8_t settingId, const uint8_t* values
   responseV2(MSP2_GP_SETTING_CAPABILITIES_REPORT, pl, (uint16_t)(count + 2));
 }
 
+// Gibt USER-Bereiche, Quelle und jeweils aktuellen RC-Aktivierungszustand aus.
 void MSP::printUserModeRanges() const
 {
   Serial.println("--- USER mode range mapping ---");
