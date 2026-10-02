@@ -1,4 +1,5 @@
 #include "msp.h"
+#include "SerialDebug.h"
 
 // Setzt den Parser beim Erzeugen auf den Zustand zum Suchen nach einem Frame.
 MspParser::MspParser() { reset(); }
@@ -103,7 +104,7 @@ void MSP::loadSettings() {
     if (settings_.getUserModeOverride(i, aux, start, end)) {
       setUserModeRange(i, {aux, start, end});
       userModeRangeOverride_[i] = true;
-      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n", i + 1, aux + 1, start, end);
+      SerialDebug.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n", i + 1, aux + 1, start, end);
     }
   }
 }
@@ -122,7 +123,7 @@ void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t bau
     userModeRangeOverride_[i] = false;
   }
   loadSettings();
-  Serial.printf("[MSP] UART started – RX=%d TX=%d %lu baud\n", rxPin, txPin, baud);
+  SerialDebug.printf("[MSP] UART started – RX=%d TX=%d %lu baud\n", rxPin, txPin, baud);
 }
 
 // Liest verfügbare UART-Bytes, aktualisiert Caches und ruft den Frame-Callback auf.
@@ -156,7 +157,7 @@ void MSP::debugRaw(uint8_t b) {
   pos++;
 
   if (pos >= 16) {
-    Serial.println(line);
+    SerialDebug.printf("%s\n", line);
     pos = 0;
   }
 }
@@ -274,7 +275,7 @@ void MSP::sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]) {
 
 // Gibt Frame-Metadaten und bekannte Status-, RC- oder DisplayPort-Payloads aus.
 void MSP::printFrame(const MspFrame& f) {
-  Serial.printf("\n[MSP %s] dir=%c  cmd=0x%04X (%u)  size=%u  %s\n",
+  SerialDebug.printf("\n[MSP %s] dir=%c  cmd=0x%04X (%u)  size=%u  %s\n",
                 f.isV2 ? "v2" : "v1", f.direction,
                 f.cmd, f.cmd, f.size, f.valid ? "OK" : "CRC-FAIL");
 
@@ -288,29 +289,26 @@ void MSP::printFrame(const MspFrame& f) {
             | ((uint32_t)f.payload[9] << 24);
     }
     uint8_t load = (f.size > 11) ? f.payload[11] : 0;
-    Serial.printf("  → STATUS: %s | cycle=%u µs | load=%u%%\n",
+    SerialDebug.printf("  → STATUS: %s | cycle=%u µs | load=%u%%\n",
                   (flags & 0x01) ? "ARMED" : "DISARMED", cycleTime, load);
   }
   else if (f.cmd == MSP_RC && f.size >= 2 && f.valid) {
     uint8_t channels = f.size / 2;
-    Serial.printf("  → RC (%u channels):\n", channels);
+    SerialDebug.printf("  → RC (%u channels):\n", channels);
     for (uint8_t i = 0; i < channels; i++) {
       uint16_t val = f.payload[i * 2] | ((uint16_t)f.payload[i * 2 + 1] << 8);
       if (i < 4) {
         const char* name[] = {"Roll", "Pitch", "Yaw", "Throttle"};
-        Serial.printf("     %s: %u\n", name[i], val);
+        SerialDebug.printf("     %s: %u\n", name[i], val);
       } else {
-        Serial.printf("     AUX%u: %u", i - 3, val);
-        if (val < 1300) Serial.print(" [LOW]");
-        else if (val > 1700) Serial.print(" [HIGH]");
-        else Serial.print(" [MID]");
-        Serial.println();
+        const char* state = val < 1300 ? "LOW" : val > 1700 ? "HIGH" : "MID";
+        SerialDebug.printf("     AUX%u: %u [%s]\n", i - 3, val, state);
       }
     }
 
     for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
       if (userModeRangeValid_[i]) {
-        Serial.printf("     USER%u: AUX%u %s\n",
+        SerialDebug.printf("     USER%u: AUX%u %s\n",
                       i + 1,
                       userModeRanges_[i].auxChannel + 1,
                       isUserModeActive(i) ? "ON" : "OFF");
@@ -321,7 +319,7 @@ void MSP::printFrame(const MspFrame& f) {
     for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
       if (userModeRangeValid_[i]) {
         const ModeRange& r = userModeRanges_[i];
-        Serial.printf("  → USER%u: AUX%u  step=%u..%u\n",
+        SerialDebug.printf("  → USER%u: AUX%u  step=%u..%u\n",
                       i + 1, r.auxChannel + 1, r.startStep, r.endStep);
       }
     }
@@ -329,11 +327,11 @@ void MSP::printFrame(const MspFrame& f) {
   else if (f.cmd == MSP_DISPLAYPORT && f.size >= 1 && f.valid) {
     uint8_t subcmd = f.payload[0];
     switch (subcmd) {
-      case MSP_DP_HEARTBEAT: Serial.println("  → DP: HEARTBEAT"); break;
-      case MSP_DP_RELEASE: Serial.println("  → DP: RELEASE"); break;
-      case MSP_DP_CLEAR_SCREEN: Serial.println("  → DP: CLEAR_SCREEN"); break;
+      case MSP_DP_HEARTBEAT: SerialDebug.printf("  → DP: HEARTBEAT\n"); break;
+      case MSP_DP_RELEASE: SerialDebug.printf("  → DP: RELEASE\n"); break;
+      case MSP_DP_CLEAR_SCREEN: SerialDebug.printf("  → DP: CLEAR_SCREEN\n"); break;
       case MSP_DP_WRITE_STRING: {
-        if (f.size < 5) { Serial.println("  → DP: WRITE_STRING (truncated)"); break; }
+        if (f.size < 5) { SerialDebug.printf("  → DP: WRITE_STRING (truncated)\n"); break; }
         uint8_t row = f.payload[1];
         uint8_t col = f.payload[2];
         uint8_t attr = f.payload[3];
@@ -343,29 +341,29 @@ void MSP::printFrame(const MspFrame& f) {
         memcpy(str, &f.payload[4], len);
         bool blink = (attr & 0x40) != 0;
         uint8_t font = attr & 0x03;
-        Serial.printf("  → DP: WRITE_STRING  row=%u  col=%u  font=%u%s  \"%s\"\n",
+        SerialDebug.printf("  → DP: WRITE_STRING  row=%u  col=%u  font=%u%s  \"%s\"\n",
                       row, col, font, blink ? " BLINK" : "", str);
         break;
       }
-      case MSP_DP_DRAW_SCREEN: Serial.println("  → DP: DRAW_SCREEN"); break;
+      case MSP_DP_DRAW_SCREEN: SerialDebug.printf("  → DP: DRAW_SCREEN\n"); break;
       case MSP_DP_OPTIONS:
-        if (f.size >= 2) Serial.printf("  → DP: OPTIONS  mode=%u\n", f.payload[1]);
-        else Serial.println("  → DP: OPTIONS");
+        if (f.size >= 2) SerialDebug.printf("  → DP: OPTIONS  mode=%u\n", f.payload[1]);
+        else SerialDebug.printf("  → DP: OPTIONS\n");
         break;
       case MSP_DP_SYS:
         if (f.size >= 4)
-          Serial.printf("  → DP: SYS  row=%u  col=%u  element=%u\n",
+          SerialDebug.printf("  → DP: SYS  row=%u  col=%u  element=%u\n",
                         f.payload[1], f.payload[2], f.payload[3]);
-        else Serial.println("  → DP: SYS");
+        else SerialDebug.printf("  → DP: SYS\n");
         break;
-      default: Serial.printf("  → DP: UNKNOWN subcmd=%u\n", subcmd); break;
+      default: SerialDebug.printf("  → DP: UNKNOWN subcmd=%u\n", subcmd); break;
     }
   }
   else if (f.size > 0) {
-    Serial.print("  payload: ");
+    SerialDebug.printf("  payload:");
     for (uint16_t i = 0; i < f.size && i < sizeof(f.payload); i++)
-      Serial.printf("%02X ", f.payload[i]);
-    Serial.println();
+      SerialDebug.printf(" %02X", f.payload[i]);
+    SerialDebug.printf("\n");
   }
 }
 
@@ -610,11 +608,11 @@ void MSP::sendSettingCapabilitiesReport(uint8_t settingId, const uint8_t* values
 // Gibt USER-Bereiche, Quelle und jeweils aktuellen RC-Aktivierungszustand aus.
 void MSP::printUserModeRanges() const
 {
-  Serial.println("--- USER mode range mapping ---");
+  SerialDebug.printf("--- USER mode range mapping ---\n");
 
   for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
     if (!userModeRangeValid_[i]) {
-      Serial.printf("USER%u: not available\n", i + 1);
+      SerialDebug.printf("USER%u: not available\n", i + 1);
       continue;
     }
 
@@ -625,7 +623,7 @@ void MSP::printUserModeRanges() const
     const uint16_t endUs = 900U + (uint16_t)r.endStep * 25U;
     const char* source = userModeRangeOverride_[i] ? "TERMINAL" : "BETAFIGHT";
 
-    Serial.printf(
+    SerialDebug.printf(
       "USER%u: AUX%u  %u..%u us  step=%u..%u  current=%s%u  source=%s  %s\n",
       i + 1,
       r.auxChannel + 1,
