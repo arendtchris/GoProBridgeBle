@@ -105,6 +105,12 @@ void onMspFrame(const MspFrame &f) {
           case GoProProtocol::Setting::FPS:
             msp.sendSettingsReport(settingId, bridge.camera().getFramesPerSecond());
             break;
+          case GoProProtocol::Setting::VIDEO_LENS:
+            msp.sendSettingsReport(settingId, bridge.camera().getVideoLens());
+            break;
+          case GoProProtocol::Setting::HYPERSMOOTH:
+            msp.sendSettingsReport(settingId, bridge.camera().getHypersmooth());
+            break;
           default:
             Serial.printf("[MSP] GET: unsupported settingId=0x%02X\n", settingId);
             break;

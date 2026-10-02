@@ -57,6 +57,8 @@ public:
   uint8_t getVideoResolution() const { return videoResolution_; }
   // Liefert die eingestellte Bildraten-ID.
   uint8_t getFramesPerSecond() const { return framesPerSecond_; }
+  uint8_t getVideoLens() const { return videoLens_; }
+  uint8_t getHypersmooth() const { return hypersmooth_; }
   // Liefert die unterstützten Werte einer Einstellung und setzt deren Anzahl.
   const uint8_t *getSettingCapabilities(uint8_t settingId, uint8_t &count) const;
   // Wandelt die aktuelle Auflösungs-ID in ein lesbares Kurzlabel um.
@@ -190,6 +192,8 @@ private:
   uint32_t sdCapacity_ = 0;
   uint8_t videoResolution_ = 0;
   uint8_t framesPerSecond_ = 0;
+  uint8_t videoLens_ = 0;
+  uint8_t hypersmooth_ = 0;
 
   struct SettingCapabilities
   {

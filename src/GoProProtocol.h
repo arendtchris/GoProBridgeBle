@@ -65,6 +65,8 @@ namespace Setting {
 
 static constexpr uint8_t RESOLUTION = 0x02;
 static constexpr uint8_t FPS        = 0x03;
+static constexpr uint8_t VIDEO_LENS = 121;
+static constexpr uint8_t HYPERSMOOTH = 135;
 
 } // namespace Setting
 

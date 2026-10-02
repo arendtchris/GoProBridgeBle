@@ -169,11 +169,13 @@ size_t Camera::buildQuerySettings(uint8_t *out) const
 {
   if (!out)
     return 0;
-  out[0] = 0x03;
+  out[0] = 0x05;
   out[1] = GoProProtocol::Command::GET_SETTING_VALUES;
   out[2] = GoProProtocol::Setting::RESOLUTION;
   out[3] = GoProProtocol::Setting::FPS;
-  return 4;
+  out[4] = GoProProtocol::Setting::VIDEO_LENS;
+  out[5] = GoProProtocol::Setting::HYPERSMOOTH;
+  return 6;
 }
 
 size_t Camera::buildRegisterSettingUpdates(uint8_t *out) const
@@ -431,10 +433,11 @@ void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
   uint8_t settingId;
   uint8_t valueLen;
   const uint8_t *value;
-  if (valueLen != 1)
-    return;
   while (reader.read(settingId, value, valueLen))
   {
+    if (!value || valueLen != 1)
+      continue;
+
     switch (settingId)
     {
     case GoProProtocol::Setting::RESOLUTION:
@@ -443,6 +446,12 @@ void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
       break;
     case GoProProtocol::Setting::FPS:
          framesPerSecond_ = value[0];
+      break;
+    case GoProProtocol::Setting::VIDEO_LENS:
+      videoLens_ = value[0];
+      break;
+    case GoProProtocol::Setting::HYPERSMOOTH:
+      hypersmooth_ = value[0];
       break;
  
     default:
