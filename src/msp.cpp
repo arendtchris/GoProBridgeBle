@@ -103,8 +103,7 @@ void MSP::loadSettings() {
     if (settings_.getUserModeOverride(i, aux, start, end)) {
       setUserModeRange(i, {aux, start, end});
       userModeRangeOverride_[i] = true;
-      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n",
-                    i + 1, aux + 1, start, end);
+      Serial.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n", i + 1, aux + 1, start, end);
     }
   }
 }
@@ -451,8 +450,7 @@ void MSP::setUserModeOverride(uint8_t userIndex, const ModeRange& range) {
 
   setUserModeRange(userIndex, range);
   userModeRangeOverride_[userIndex] = true;
-  settings_.setUserModeOverride(userIndex, range.auxChannel,
-                                range.startStep, range.endStep);
+  settings_.setUserModeOverride(userIndex, range.auxChannel, range.startStep, range.endStep);
 }
 
 // Entfernt eine USER-Bereichsüberschreibung und fordert FC-Werte erneut an.
