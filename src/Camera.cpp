@@ -242,7 +242,7 @@ const uint8_t *Camera::getSettingCapabilities(uint8_t settingId, uint8_t &count)
 {
   const SettingCapabilities *capabilities = &capabilities_;
 
-  if (!capabilities || !capabilities->valid)
+  if (!capabilities->valid || capabilities->settingId != settingId)
   {
     count = 0;
     return nullptr;
@@ -542,6 +542,7 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
   uint8_t valueLen;
   const uint8_t *value;
   capabilities_.count = 0;
+  capabilities_.valid = false;
 
   while (reader.read(settingId, value, valueLen))
   {
@@ -549,6 +550,15 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
     {
       SerialDebug.printf("Value length greater than 1, skipping (settingId=%u, valueLen=%u)\n",
                          settingId, valueLen);
+      continue;
+    }
+
+    if (capabilities_.count == 0)
+    {
+      capabilities_.settingId = settingId;
+    }
+    else if (capabilities_.settingId != settingId)
+    {
       continue;
     }
 

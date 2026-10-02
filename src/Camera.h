@@ -194,6 +194,7 @@ private:
   struct SettingCapabilities
   {
     uint8_t values[MAX_SETTING_CAPABILITIES] = {};
+    uint8_t settingId = 0;
     uint8_t count = 0;
     volatile bool valid = false;
   };
