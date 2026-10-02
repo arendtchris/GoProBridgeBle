@@ -434,19 +434,22 @@ void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
   uint8_t settingId;
   uint8_t valueLen;
   const uint8_t *value;
-
+  if (valueLen != 1)
+    return;
   while (reader.read(settingId, value, valueLen))
   {
     switch (settingId)
     {
     case GoProProtocol::Setting::RESOLUTION:
-      if (valueLen >= 1)
+       
         videoResolution_ = value[0];
       break;
     case GoProProtocol::Setting::FPS:
-      if (valueLen >= 1)
-        framesPerSecond_ = value[0];
+         framesPerSecond_ = value[0];
       break;
+      case GoProProtocol::Setting::CURRENT_PRESET_ID:
+        currentPresetId_ = value[0];
+        break;
     default:
       SerialDebug.printf("  Unsupported setting ID: 0x%02X (len=%u)\n", settingId, valueLen);
       break;
