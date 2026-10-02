@@ -519,8 +519,12 @@ void Camera::onQueryStatusValuesResponse(uint8_t *data, size_t length)
         systemBusy_ = (value[0] != 0);
       break;
     case GoProProtocol::Status::CURRENT_PRESET_ID:
+
       if (valueLen >= 1 && valueLen <= 4)
       {
+
+            Serial.printf("[CURRENT_PRESET_ID] valueLen=%u\n", valueLen);
+
         uint32_t v = 0;
         for (uint8_t j = 0; j < valueLen; ++j)
           v = (v << 8) | value[j];
