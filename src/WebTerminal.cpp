@@ -582,7 +582,6 @@ void WebTerminal::cmdCapabilities(const String &rest)
   }
 
   const uint8_t settingId = (uint8_t)id;
-  const uint8_t revision = bridge_->camera().getSettingCapabilitiesRevision(settingId);
   printf("Query setting capabilities id=%u…\n", (unsigned)settingId);
   if (!bridge_->querySettingCapabilities(settingId))
   {
@@ -590,16 +589,10 @@ void WebTerminal::cmdCapabilities(const String &rest)
     return;
   }
 
-  const uint32_t startMs = millis();
-  while (bridge_->camera().getSettingCapabilitiesRevision(settingId) == revision &&
-         millis() - startMs < 3000)
+  BleWaiter &queryWait = bridge_->camera().queryWait();
+  if (!queryWait.wait(3000))
   {
-    delay(10);
-  }
-
-  if (bridge_->camera().getSettingCapabilitiesRevision(settingId) == revision)
-  {
-    println("Capability query timed out");
+    println(queryWait.done() ? "Capability query failed" : "Capability query timed out");
     return;
   }
 

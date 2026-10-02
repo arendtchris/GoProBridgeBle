@@ -59,8 +59,6 @@ public:
   uint8_t getFramesPerSecond() const { return framesPerSecond_; }
   // Liefert die unterstützten Werte einer Einstellung und setzt deren Anzahl.
   const uint8_t *getSettingCapabilities(uint8_t settingId, uint8_t &count) const;
-  // Liefert die Sequenznummer der letzten abgefragten Einstellungskapazitäten.
-  uint16_t getSettingCapabilitiesRevision(uint8_t settingId = 0) const;
   // Wandelt die aktuelle Auflösungs-ID in ein lesbares Kurzlabel um.
   const char *videoResolutionLabel() const;
   // Wandelt die aktuelle Bildraten-ID in ein lesbares Kurzlabel um.

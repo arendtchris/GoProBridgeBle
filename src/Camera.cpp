@@ -252,11 +252,6 @@ const uint8_t *Camera::getSettingCapabilities(uint8_t settingId, uint8_t &count)
   return capabilities->values;
 }
 
-uint16_t Camera::getSettingCapabilitiesRevision(uint8_t /*settingId*/) const
-{
-  return queryWait_.seq();
-}
-
 size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
 {
   if (!out)
