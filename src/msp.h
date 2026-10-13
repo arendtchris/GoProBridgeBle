@@ -206,8 +206,6 @@ public:
     uint8_t endStep    = 0;
   };
 
-  // Prüft Gültigkeit, Befehl und Mindestlänge eines MSP_STATUS-Frames.
-  bool isStatusFrame(const MspFrame& f) const;
   // Liest den ARM-Status aus einem gültigen MSP_STATUS-Frame.
   bool isArmed(const MspFrame& f) const;
   // Prüft, ob ein gültiger RC-Frame mit mindestens einem Kanal vorliegt.
@@ -249,9 +247,7 @@ public:
 
   // Liest einen AUX-Kanal aus dem zuletzt gecachten RC-Frame.
   bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
-  // Liest den für USER1 konfigurierten AUX-Kanal aus einem übergebenen RC-Frame.
-  bool rcChannel(const MspFrame& f, uint16_t& value) const;
-
+ 
   // Liefert den zuletzt vom Parser ausgegebenen Frame.
   const MspFrame& lastFrame() const { return last; }
 
