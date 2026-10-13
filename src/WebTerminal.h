@@ -51,8 +51,6 @@ private:
   void cmdBonds();
   // Löscht alle gespeicherten BLE-Bonds.
   void cmdClearBonds();
-  // Gibt die Characteristic-Kanäle der verbundenen Kamera aus.
-  void cmdChannels();
   // Trennt die Kamera und versucht eine automatische Neuverbindung.
   void cmdReconnect();
   // Verbindet sich mit allen Bonds oder mit dem angegebenen Bond-Index.

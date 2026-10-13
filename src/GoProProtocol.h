@@ -46,9 +46,9 @@ static constexpr uint8_t SHUTTER = 0x01;
 // -----------------------------------------------------------------------------
 namespace Proto {
 
-static constexpr uint8_t PRESET_STATUS_FEATURE       = 0xF5;
-static constexpr uint8_t GET_PRESET_STATUS           = 0x72;
-static constexpr uint8_t GET_PRESET_STATUS_RESPONSE  = 0xF2;
+static constexpr uint8_t PRESET_STATUS_FEATURE        = 0xF5;
+static constexpr uint8_t GET_PRESET_STATUS            = 0x72;
+static constexpr uint8_t GET_PRESET_STATUS_RESPONSE   = 0xF2;
 static constexpr uint8_t PRESET_MODIFIED_NOTIFICATION = 0xF3;
 
 static constexpr uint8_t PRESET_STATUS_REGISTER       = 1;
@@ -75,8 +75,8 @@ static constexpr uint8_t HYPERSMOOTH = 135;
 // -----------------------------------------------------------------------------
 namespace Status {
 
-static constexpr uint8_t BATTERY_PERCENT       = 0x46;
-static constexpr uint8_t ENCODING_ACTIVE       = 0x0A;
+static constexpr uint8_t BATTERY_PERCENT        = 0x46;
+static constexpr uint8_t ENCODING_ACTIVE        = 0x0A;
 static constexpr uint8_t ENCODING_DURATION      = 0x0D;
 static constexpr uint8_t SD_REMAINING           = 0x36;
 static constexpr uint8_t SD_CAPACITY            = 0x75;

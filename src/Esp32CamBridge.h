@@ -86,8 +86,7 @@ public:
 
   // Gibt gespeicherte BLE-Bonds im Terminal aus.
   void printBonds();
-  // Gibt verfügbare BLE-Datenkanäle im Terminal aus.
-  void printChannels();
+ 
   // Löscht alle gespeicherten BLE-Bonds.
   bool deleteAllBonds();
   // Löscht den Bond am angegebenen Index.

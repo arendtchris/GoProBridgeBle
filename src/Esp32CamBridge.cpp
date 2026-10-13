@@ -602,7 +602,6 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
 {
   if (!connected_)
   {
-    AppLog::println("Load preset: not connected");
     return false;
   }
 
@@ -665,8 +664,7 @@ bool Esp32CamBridge::queryHardwareInfo()
   bool ok = sendCommand(cmdBuf_, n);
   if (ok && !cam_.getModelName().empty())
   {
-    AppLog::printf("  Modell : %s (nr %u)\n",
-                   cam_.getModelName().c_str(), cam_.getModelNumber());
+    AppLog::printf("  Modell : %s (nr %u)\n",  cam_.getModelName().c_str(), cam_.getModelNumber());
     AppLog::printf("  FW     : %s\n", cam_.getFirmwareVersion().c_str());
     AppLog::printf("  Serial : %s\n", cam_.getSerialNumber().c_str());
     if (!lastPeerAddr_.empty())
@@ -795,14 +793,4 @@ bool Esp32CamBridge::deleteBond(int index)
   return NimBLEDevice::deleteBond(NimBLEDevice::getBondedAddress(index));
 }
 
-void Esp32CamBridge::printChannels()
-{
-  AppLog::println("\n=== GoPro BLE Channels ===");
-  if (characteristics_.empty())
-  {
-    AppLog::println("(no characteristics)");
-    return;
-  }
-  for (auto &kv : characteristics_)
-    AppLog::printf("  %s\n", kv.first.c_str());
-}
+ 

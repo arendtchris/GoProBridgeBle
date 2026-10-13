@@ -318,13 +318,7 @@ void WebTerminal::cmdClearBonds()
   println("All bonds deleted");
 }
 
-void WebTerminal::cmdChannels()
-{
-  if (!requireConnected())
-    return;
-  bridge_->printChannels();
-}
-
+ 
 void WebTerminal::cmdReconnect()
 {
   println("Reconnect (up to 10s)…");
@@ -865,7 +859,6 @@ void WebTerminal::handleUserCommand(const String &cmd)
   case TermCmd::ClearLicense: cmdClearLicense(); break;
   case TermCmd::Bonds:        cmdBonds(); break;
   case TermCmd::ClearBonds:   cmdClearBonds(); break;
-  case TermCmd::Channels:     cmdChannels(); break;
   case TermCmd::Reconnect:    cmdReconnect(); break;
   case TermCmd::Bonded:       cmdBonded(rest); break;
   case TermCmd::Scan:         cmdScan(); break;

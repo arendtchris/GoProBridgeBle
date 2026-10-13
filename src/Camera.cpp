@@ -441,11 +441,11 @@ void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
     switch (settingId)
     {
     case GoProProtocol::Setting::RESOLUTION:
-       
-        videoResolution_ = value[0];
+
+      videoResolution_ = value[0];
       break;
     case GoProProtocol::Setting::FPS:
-         framesPerSecond_ = value[0];
+      framesPerSecond_ = value[0];
       break;
     case GoProProtocol::Setting::VIDEO_LENS:
       videoLens_ = value[0];
@@ -453,7 +453,7 @@ void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
     case GoProProtocol::Setting::HYPERSMOOTH:
       hypersmooth_ = value[0];
       break;
- 
+
     default:
       SerialDebug.printf("  Unsupported setting ID: 0x%02X (len=%u)\n", settingId, valueLen);
       break;
@@ -527,7 +527,7 @@ void Camera::onQueryStatusValuesResponse(uint8_t *data, size_t length)
       if (valueLen >= 1 && valueLen <= 4)
       {
 
-            Serial.printf("[CURRENT_PRESET_ID] valueLen=%u\n", valueLen);
+        Serial.printf("[CURRENT_PRESET_ID] valueLen=%u\n", valueLen);
 
         uint32_t v = 0;
         for (uint8_t j = 0; j < valueLen; ++j)
@@ -614,9 +614,7 @@ void Camera::onQueryResponse(uint8_t *data, size_t length)
   const uint8_t queryId = data[0];
   const uint8_t status = data[1];
 
-  SerialDebug.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n",
-                     queryId, status,
-                     status == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
+  SerialDebug.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n", queryId, status, status == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
 
   if (status != GoProProtocol::Value::SUCCESS)
   {
