@@ -1,5 +1,6 @@
 #include "msp.h"
 #include "SerialDebug.h"
+#include "AppLog.h"
 
 // Setzt den Parser beim Erzeugen auf den Zustand zum Suchen nach einem Frame.
 MspParser::MspParser() { reset(); }
@@ -123,7 +124,6 @@ void MSP::begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t bau
     userModeRangeOverride_[i] = false;
   }
   loadSettings();
-  SerialDebug.printf("[MSP] UART started – RX=%d TX=%d %lu baud\n", rxPin, txPin, baud);
 }
 
 // Liest verfügbare UART-Bytes, aktualisiert Caches und ruft den Frame-Callback auf.
@@ -382,16 +382,8 @@ bool MSP::isStatusFrame(const MspFrame& f) const {
 
 // Liest das ARM-Flag aus einem gültigen MSP_STATUS-Frame.
 bool MSP::isArmed(const MspFrame& f) const {
-  if (!isStatusFrame(f)) return false;
-
-  uint32_t flags = f.payload[6];
-  if (f.size >= 10) {
-    flags = (uint32_t)f.payload[6]
-          | ((uint32_t)f.payload[7] << 8)
-          | ((uint32_t)f.payload[8] << 16)
-          | ((uint32_t)f.payload[9] << 24);
-  }
-  return (flags & 0x01) != 0;
+  if (!isStatusFrame(f)) return false;   
+  return (f.payload[6] & 0x01) != 0;
 }
 
 // Prüft, ob der Frame gültige RC-Kanalwerte enthält.
@@ -516,8 +508,7 @@ void MSP::cacheRc(const MspFrame& f) {
 
   for (uint8_t i = 0; i < count; i++) {
     const uint16_t off = (uint16_t)i * 2;
-    rcValues_[i] = (uint16_t)f.payload[off]
-                 | ((uint16_t)f.payload[off + 1] << 8);
+    rcValues_[i] = (uint16_t)f.payload[off] | ((uint16_t)f.payload[off + 1] << 8);
   }
 
   rcChannelCount_ = count;
@@ -608,11 +599,11 @@ void MSP::sendSettingCapabilitiesReport(uint8_t settingId, const uint8_t* values
 // Gibt USER-Bereiche, Quelle und jeweils aktuellen RC-Aktivierungszustand aus.
 void MSP::printUserModeRanges() const
 {
-  SerialDebug.printf("--- USER mode range mapping ---\n");
+   AppLog::printf("--- USER mode range mapping ---\n");
 
   for (uint8_t i = 0; i < USER_MODE_COUNT; i++) {
     if (!userModeRangeValid_[i]) {
-      SerialDebug.printf("USER%u: not available\n", i + 1);
+       AppLog::printf("USER%u: not available\n", i + 1);
       continue;
     }
 
@@ -623,7 +614,7 @@ void MSP::printUserModeRanges() const
     const uint16_t endUs = 900U + (uint16_t)r.endStep * 25U;
     const char* source = userModeRangeOverride_[i] ? "TERMINAL" : "BETAFIGHT";
 
-    SerialDebug.printf(
+     AppLog::printf(
       "USER%u: AUX%u  %u..%u us  step=%u..%u  current=%s%u  source=%s  %s\n",
       i + 1,
       r.auxChannel + 1,
