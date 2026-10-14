@@ -233,16 +233,15 @@ bool Esp32CamBridge::finishConnect()
     Serial.println("Timeout: onConnect");
     return false;
   }
-  Serial.println("*** Connected ***");
-  Serial.println("Starting security...");
   client_->secureConnection();
+
+  Serial.println("*** Connected ***");
 
   if (!waitForFlag(encrypted_, 8000))
     Serial.println("!!! Timeout: encryption not reached");
-  else
-    Serial.println("*** Security OK ***");
 
   delay(200);
+
   client_->getServices(true);
 
   NimBLERemoteService *service = nullptr;
@@ -293,7 +292,6 @@ bool Esp32CamBridge::finishConnect()
       characteristics_[uuidToStr(c->getUUID())] = c;
   }
 
-  Serial.printf("FEA6: %u characteristics loaded\n", (unsigned)characteristics_.size());
 
   if (!setupNotifications())
   {
@@ -617,7 +615,7 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
   {
     return false;
   }else{
-    AppLog::printf("  currentPresetId [%u] presetId=%u\n",  currentPresetId, presetId);
+    SerialDebug.printf("  currentPresetId [%u] presetId=%u\n",  currentPresetId, presetId);
   }
 
   const size_t n = cam_.buildLoadPreset(presetId, cmdBuf_);
@@ -626,7 +624,7 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
     return false;
   }
 
-  AppLog::printf("Load preset [%u] id=%lu\n",  index, static_cast<unsigned long>(presetId));
+  SerialDebug.printf("Load preset [%u] id=%lu\n",  index, static_cast<unsigned long>(presetId));
   return sendCommand(cmdBuf_, n);
 }
 
@@ -659,7 +657,6 @@ bool Esp32CamBridge::queryHardwareInfo()
   size_t n = cam_.buildQueryHardwareInfo(cmdBuf_);
   if (!n)
     return false;
-  AppLog::println("=== Query Hardware Info (0x3C) ===");
   bool ok = sendCommand(cmdBuf_, n);
   if (ok && !cam_.getModelName().empty())
   {

@@ -527,7 +527,7 @@ void Camera::onQueryStatusValuesResponse(uint8_t *data, size_t length)
       if (valueLen >= 1 && valueLen <= 4)
       {
 
-        Serial.printf("[CURRENT_PRESET_ID] valueLen=%u\n", valueLen);
+        SerialDebug.printf("[CURRENT_PRESET_ID] valueLen=%u\n", valueLen);
 
         uint32_t v = 0;
         for (uint8_t j = 0; j < valueLen; ++j)
