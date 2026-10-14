@@ -135,7 +135,6 @@ void MSP::loadSettings()
     {
       setUserModeRange(i, {aux, start, end});
       userModeRangeOverride_[i] = true;
-      SerialDebug.printf("[MSP] USER%u override loaded: AUX%u step=%u..%u\n", i + 1, aux + 1, start, end);
     }
   }
 }
@@ -186,24 +185,7 @@ void MSP::update()
   }
 }
 
-// Sammelt rohe Eingabebytes und gibt jeweils 16 davon als Hex-Zeile aus.
-void MSP::debugRaw(uint8_t b)
-{
-  static char line[80];
-  static uint8_t pos = 0;
-
-  if (pos == 0)
-    strcpy(line, "<< ");
-  sprintf(line + 3 + pos * 3, "%02X ", b);
-  pos++;
-
-  if (pos >= 16)
-  {
-    SerialDebug.printf("%s\n", line);
-    pos = 0;
-  }
-}
-
+ 
 // Serialisiert und sendet einen MSP-v1-Frame mit Richtung und XOR-Prüfsumme.
 void MSP::messageV1(uint8_t cmd, const uint8_t *payload, uint8_t size, char direction)
 {
@@ -337,9 +319,9 @@ void MSP::sendCustomOsdAll(const char *texts[CUSTOM_MSG_MAX_NUM])
 // Gibt Frame-Metadaten und bekannte Status-, RC- oder DisplayPort-Payloads aus.
 void MSP::printFrame(const MspFrame &f)
 {
+ 
 
-  SerialDebug.printf("[MSP %s] dir=%c  cmd=0x%04X (%u)  size=%u  %s\n", f.isV2 ? "v2" : "v1", f.direction, f.cmd, f.cmd, f.size, f.valid ? "OK" : "CRC-FAIL");
-
+  SerialDebug.printf("[MSP %s] dir=%c   %s: (0x%04X %u)  size=%u  %s\n", f.isV2 ? "v2" : "v1", f.direction, mspCmdToString(f.cmd), f.cmd, f.cmd, f.size, f.valid ? "OK" : "CRC-FAIL");
   if (!f.valid)
   {
     SerialDebug.printf("invalid frame\n");
@@ -353,10 +335,12 @@ void MSP::printFrame(const MspFrame &f)
   {
     uint32_t armed = f.payload[6];
     SerialDebug.printf("STATUS: %s\n", (armed & 0x01) ? "ARMED" : "DISARMED");
+       SerialDebug.printHex(f.payload, f.size);
     break;
   }
   case MSP_RC:
   {
+    return;
     uint8_t channels = f.size / 2;
     SerialDebug.printf("  → RC (%u channels):\n", channels);
     for (uint8_t i = 0; i < channels; i++)
@@ -455,7 +439,8 @@ void MSP::printFrame(const MspFrame &f)
   }
   default:
   {
-    SerialDebug.printHex(f.payload, f.size);
+    if(f.size > 0)
+      SerialDebug.printHex(f.payload, f.size);
     break;
   }
   }
@@ -731,5 +716,118 @@ void MSP::printUserModeRanges() const
         haveCurrent ? current : 0,
         source,
         isUserModeActive(i) ? "ON" : "OFF");
+  }
+}
+
+
+// In msp.cpp:
+const char* MSP::mspCmdToString(uint16_t cmd)
+{
+  switch (cmd) {
+    // MSP V1
+    case MSP_API_VERSION:                return "MSP_API_VERSION";
+    case MSP_FC_VARIANT:                 return "MSP_FC_VARIANT";
+    case MSP_FC_VERSION:                 return "MSP_FC_VERSION";
+    case MSP_BOARD_INFO:                 return "MSP_BOARD_INFO";
+    case MSP_BUILD_INFO:                 return "MSP_BUILD_INFO";
+    case MSP_NAME:                       return "MSP_NAME";
+    case MSP_BATTERY_CONFIG:             return "MSP_BATTERY_CONFIG";
+    case MSP_MODE_RANGES:                return "MSP_MODE_RANGES";
+    case MSP_FEATURE_CONFIG:             return "MSP_FEATURE_CONFIG";
+    case MSP_BOARD_ALIGNMENT_CONFIG:     return "MSP_BOARD_ALIGNMENT_CONFIG";
+    case MSP_CURRENT_METER_CONFIG:       return "MSP_CURRENT_METER_CONFIG";
+    case MSP_MIXER_CONFIG:               return "MSP_MIXER_CONFIG";
+    case MSP_RX_CONFIG:                  return "MSP_RX_CONFIG";
+    case MSP_LED_COLORS:                 return "MSP_LED_COLORS";
+    case MSP_LED_STRIP_CONFIG:           return "MSP_LED_STRIP_CONFIG";
+    case MSP_RSSI_CONFIG:                return "MSP_RSSI_CONFIG";
+    case MSP_ADJUSTMENT_RANGES:          return "MSP_ADJUSTMENT_RANGES";
+    case MSP_CF_SERIAL_CONFIG:           return "MSP_CF_SERIAL_CONFIG";
+    case MSP_VOLTAGE_METER_CONFIG:       return "MSP_VOLTAGE_METER_CONFIG";
+    case MSP_SONAR_ALTITUDE:             return "MSP_SONAR_ALTITUDE";
+    case MSP_PID_CONTROLLER:             return "MSP_PID_CONTROLLER";
+    case MSP_ARMING_CONFIG:              return "MSP_ARMING_CONFIG";
+    case MSP_RX_MAP:                     return "MSP_RX_MAP";
+    case MSP_DATAFLASH_SUMMARY:          return "MSP_DATAFLASH_SUMMARY";
+    case MSP_DATAFLASH_READ:             return "MSP_DATAFLASH_READ";
+    case MSP_FAILSAFE_CONFIG:            return "MSP_FAILSAFE_CONFIG";
+    case MSP_RXFAIL_CONFIG:              return "MSP_RXFAIL_CONFIG";
+    case MSP_SDCARD_SUMMARY:             return "MSP_SDCARD_SUMMARY";
+    case MSP_BLACKBOX_CONFIG:            return "MSP_BLACKBOX_CONFIG";
+    case MSP_TRANSPONDER_CONFIG:         return "MSP_TRANSPONDER_CONFIG";
+    case MSP_OSD_CONFIG:                 return "MSP_OSD_CONFIG";
+    case MSP_OSD_CHAR_READ:              return "MSP_OSD_CHAR_READ";
+    case MSP_VTX_CONFIG:                 return "MSP_VTX_CONFIG";
+    case MSP_ADVANCED_CONFIG:            return "MSP_ADVANCED_CONFIG";
+    case MSP_FILTER_CONFIG:              return "MSP_FILTER_CONFIG";
+    case MSP_PID_ADVANCED:               return "MSP_PID_ADVANCED";
+    case MSP_SENSOR_CONFIG:              return "MSP_SENSOR_CONFIG";
+    case MSP_CAMERA_CONTROL:             return "MSP_CAMERA_CONTROL";
+    case MSP_STATUS:                     return "MSP_STATUS";
+    case MSP_RAW_IMU:                    return "MSP_RAW_IMU";
+    case MSP_SERVO:                      return "MSP_SERVO";
+    case MSP_MOTOR:                      return "MSP_MOTOR";
+    case MSP_RC:                         return "MSP_RC";
+    case MSP_RAW_GPS:                    return "MSP_RAW_GPS";
+    case MSP_COMP_GPS:                   return "MSP_COMP_GPS";
+    case MSP_ATTITUDE:                   return "MSP_ATTITUDE";
+    case MSP_ALTITUDE:                   return "MSP_ALTITUDE";
+    case MSP_ANALOG:                     return "MSP_ANALOG";
+    case MSP_RC_TUNING:                  return "MSP_RC_TUNING";
+    case MSP_PID:                        return "MSP_PID";
+    case MSP_BOXNAMES:                   return "MSP_BOXNAMES";
+    case MSP_PIDNAMES:                   return "MSP_PIDNAMES";
+    case MSP_WP:                         return "MSP_WP";
+    case MSP_BOXIDS:                     return "MSP_BOXIDS";
+    case MSP_SERVO_CONFIGURATIONS:       return "MSP_SERVO_CONFIGURATIONS";
+    case MSP_NAV_STATUS:                 return "MSP_NAV_STATUS";
+    case MSP_NAV_CONFIG:                 return "MSP_NAV_CONFIG";
+    case MSP_MOTOR_3D_CONFIG:            return "MSP_MOTOR_3D_CONFIG";
+    case MSP_RC_DEADBAND:                return "MSP_RC_DEADBAND";
+    case MSP_SENSOR_ALIGNMENT:           return "MSP_SENSOR_ALIGNMENT";
+    case MSP_LED_STRIP_MODECOLOR:        return "MSP_LED_STRIP_MODECOLOR";
+    case MSP_VOLTAGE_METERS:             return "MSP_VOLTAGE_METERS";
+    case MSP_CURRENT_METERS:             return "MSP_CURRENT_METERS";
+    case MSP_BATTERY_STATE:              return "MSP_BATTERY_STATE";
+    case MSP_MOTOR_CONFIG:               return "MSP_MOTOR_CONFIG";
+    case MSP_GPS_CONFIG:                 return "MSP_GPS_CONFIG";
+    case MSP_COMPASS_CONFIG:             return "MSP_COMPASS_CONFIG";
+    case MSP_ESC_SENSOR_DATA:            return "MSP_ESC_SENSOR_DATA";
+    case MSP_GPS_RESCUE:                 return "MSP_GPS_RESCUE";
+    case MSP_GPS_RESCUE_PIDS:            return "MSP_GPS_RESCUE_PIDS";
+    case MSP_VTXTABLE_BAND:              return "MSP_VTXTABLE_BAND";
+    case MSP_VTXTABLE_POWERLEVEL:        return "MSP_VTXTABLE_POWERLEVEL";
+    case MSP_MOTOR_TELEMETRY:            return "MSP_MOTOR_TELEMETRY";
+    case MSP_SIMPLIFIED_TUNING:          return "MSP_SIMPLIFIED_TUNING";
+    case MSP_CALCULATE_SIMPLIFIED_PID:   return "MSP_CALCULATE_SIMPLIFIED_PID";
+    case MSP_CALCULATE_SIMPLIFIED_GYRO:  return "MSP_CALCULATE_SIMPLIFIED_GYRO";
+    case MSP_CALCULATE_SIMPLIFIED_DTERM: return "MSP_CALCULATE_SIMPLIFIED_DTERM";
+    case MSP_VALIDATE_SIMPLIFIED_TUNING: return "MSP_VALIDATE_SIMPLIFIED_TUNING";
+    case MSP_STATUS_EX:                  return "MSP_STATUS_EX";
+    case MSP_UID:                        return "MSP_UID";
+    case MSP_GPSSVINFO:                  return "MSP_GPSSVINFO";
+    case MSP_GPSSTATISTICS:              return "MSP_GPSSTATISTICS";
+    case MSP_ATTITUDE_QUATERNION:        return "MSP_ATTITUDE_QUATERNION";
+    case MSP_OSD_VIDEO_CONFIG:           return "MSP_OSD_VIDEO_CONFIG";
+    case MSP_DISPLAYPORT:                return "MSP_DISPLAYPORT";
+    case MSP_BEEPER_CONFIG:              return "MSP_BEEPER_CONFIG";
+    case MSP_TX_INFO:                    return "MSP_TX_INFO";
+    case MSP_OSD_CANVAS:                 return "MSP_OSD_CANVAS";
+    case MSP_MULTIPLE_MSP:               return "MSP_MULTIPLE_MSP";
+    case MSP_MODE_RANGES_EXTRA:          return "MSP_MODE_RANGES_EXTRA";
+    case MSP_ACC_TRIM:                   return "MSP_ACC_TRIM";
+    case MSP_SERVO_MIX_RULES:            return "MSP_SERVO_MIX_RULES";
+    case MSP_RTC:                        return "MSP_RTC";
+    case MSP_DEBUGMSG:                   return "MSP_DEBUGMSG";
+    case MSP_DEBUG:                      return "MSP_DEBUG";
+
+    // MSP V2
+    case MSP2_SET_TEXT:                  return "MSP2_SET_TEXT";
+    case MSP2_GP_SET_SETTING:            return "MSP2_GP_SET_SETTING";
+    case MSP2_GP_SET_RESULT:             return "MSP2_GP_SET_RESULT";
+    case MSP2_GP_GET_SETTINGS:           return "MSP2_GP_GET_SETTINGS";
+    case MSP2_GP_SETTINGS_REPORT:        return "MSP2_GP_SETTINGS_REPORT";
+
+    default:                             return "MSP_UNKNOWN";
   }
 }

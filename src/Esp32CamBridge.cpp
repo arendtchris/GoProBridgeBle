@@ -615,7 +615,6 @@ bool Esp32CamBridge::loadPreset(uint8_t index)
   const uint32_t currentPresetId = cam_.getCurrentPresetId();
   if (presetId == currentPresetId)
   {
-    SerialDebug.printf("Load preset: preset ID %lu is already current\n", static_cast<unsigned long>(presetId));
     return false;
   }else{
     AppLog::printf("  currentPresetId [%u] presetId=%u\n",  currentPresetId, presetId);

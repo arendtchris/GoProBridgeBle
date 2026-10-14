@@ -278,8 +278,6 @@ private:
 
   // Lädt persistierte USER-Bereichsüberschreibungen in den Laufzeitzustand.
   void loadSettings();
-  // Sammelt eingehende Bytes für eine rohe serielle Debug-Zeile.
-  void debugRaw(uint8_t b);
   // Gibt einen MSP-Frame und erkannte Status-/RC-/DisplayPort-Daten aus.
   void printFrame(const MspFrame& f);
   // Aktualisiert die Prüfsumme eines MSP-v2-Frames.
@@ -288,4 +286,9 @@ private:
   void parseModeRanges(const MspFrame& f);
   // Kopiert gültige RC-Kanalwerte in den internen Cache.
   void cacheRc(const MspFrame& f);
+
+
+// In msp.h deklarieren:
+static const char* mspCmdToString(uint16_t cmd);
+
 };
