@@ -24,21 +24,21 @@ uint8_t MspParser::crc8_dvb_s2(uint8_t crc, uint8_t a)
 }
 
 // Nimmt ein Byte entgegen und gibt true zurück, sobald ein vollständiger Frame vorliegt.
-bool MspParser::feed(uint8_t b, MspFrame &out)
+bool MspParser::feed(uint8_t inputbyte, MspFrame &out)
 {
   switch (state)
   {
   case IDLE:
-    if (b == '$')
+    if (inputbyte == '$')
       state = HEADER_START;
     break;
   case HEADER_START:
-    if (b == 'M')
+    if (inputbyte == 'M')
     {
       frame.isV2 = false;
       state = HEADER_M;
     }
-    else if (b == 'X')
+    else if (inputbyte == 'X')
     {
       frame.isV2 = true;
       state = HEADER_M;
@@ -47,9 +47,9 @@ bool MspParser::feed(uint8_t b, MspFrame &out)
       state = IDLE;
     break;
   case HEADER_M:
-    if (b == '<' || b == '>')
+    if (inputbyte == '<' || inputbyte == '>')
     {
-      frame.direction = b;
+      frame.direction = inputbyte;
       state = HEADER_DIR;
     }
     else
@@ -58,44 +58,44 @@ bool MspParser::feed(uint8_t b, MspFrame &out)
   case HEADER_DIR:
     if (!frame.isV2)
     {
-      frame.size = b;
-      checksum = b;
+      frame.size = inputbyte;
+      checksum = inputbyte;
       state = HEADER_SIZE;
     }
     else
     {
-      checksum = crc8_dvb_s2(0, b);
+      checksum = crc8_dvb_s2(0, inputbyte);
       state = HEADER_CMD;
     }
     break;
   case HEADER_SIZE:
-    frame.cmd = b;
-    checksum ^= b;
+    frame.cmd = inputbyte;
+    checksum ^= inputbyte;
     idx = 0;
     state = (frame.size > 0) ? PAYLOAD : CHECKSUM;
     break;
   case HEADER_CMD:
-    frame.cmd = b;
-    checksum = crc8_dvb_s2(checksum, b);
+    frame.cmd = inputbyte;
+    checksum = crc8_dvb_s2(checksum, inputbyte);
     state = HEADER_CMD_H;
     break;
   case HEADER_CMD_H:
-    frame.cmd |= (uint16_t)b << 8;
-    checksum = crc8_dvb_s2(checksum, b);
+    frame.cmd |= (uint16_t)inputbyte << 8;
+    checksum = crc8_dvb_s2(checksum, inputbyte);
     idx = 0;
     state = HEADER_SIZE_H;
     break;
   case HEADER_SIZE_H:
     if (idx == 0)
     {
-      frame.size = b;
-      checksum = crc8_dvb_s2(checksum, b);
+      frame.size = inputbyte;
+      checksum = crc8_dvb_s2(checksum, inputbyte);
       idx = 1;
     }
     else
     {
-      frame.size |= (uint16_t)b << 8;
-      checksum = crc8_dvb_s2(checksum, b);
+      frame.size |= (uint16_t)inputbyte << 8;
+      checksum = crc8_dvb_s2(checksum, inputbyte);
       idx = 0;
       state = (frame.size > 0) ? PAYLOAD : CHECKSUM;
     }
@@ -104,16 +104,16 @@ bool MspParser::feed(uint8_t b, MspFrame &out)
     if (idx < frame.size)
     {
       if (idx < sizeof(frame.payload))
-        frame.payload[idx] = b;
+        frame.payload[idx] = inputbyte;
       idx++;
-      checksum = frame.isV2 ? crc8_dvb_s2(checksum, b) : (uint8_t)(checksum ^ b);
+      checksum = frame.isV2 ? crc8_dvb_s2(checksum, inputbyte) : (uint8_t)(checksum ^ inputbyte);
     }
     if (idx >= frame.size)
       state = CHECKSUM;
     break;
   case CHECKSUM:
-    frame.checksum = b;
-    frame.valid = (b == checksum);
+    frame.checksum = inputbyte;
+    frame.valid = (inputbyte == checksum);
     state = IDLE;
     out = frame;
     return true;
