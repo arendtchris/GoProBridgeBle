@@ -549,6 +549,45 @@ bool Esp32CamBridge::setupNotifications()
   return n > 0;
 }
 
+
+/*bool Esp32CamBridge::setupNotifications()
+{
+  static const char* const kNotifyUuids[] = {
+    GoProBle::CMD_RSP,       // b5f9…0073 – Command Response
+    GoProBle::SETTINGS_RSP,  // b5f9…0075 – Settings Response
+    GoProBle::QUERY_RSP,     // b5f9…0077 – Query Response
+  };
+
+  int n = 0;
+  for (const char* uuid : kNotifyUuids)
+  {
+    auto it = characteristics_.find(uuid);
+    if (it == characteristics_.end() || !it->second)
+    {
+      Serial.printf("Notify char missing: %s\n", uuid);
+      continue;
+    }
+
+    NimBLERemoteCharacteristic* c = it->second;
+    if (!c->canNotify())
+    {
+      Serial.printf("Notify not supported: %s\n", uuid);
+      continue;
+    }
+
+    if (c->subscribe(true, bridgeNotifyCallback, true))
+      n++;
+    else
+      Serial.printf("Subscribe failed: %s\n", uuid);
+  }
+
+  Serial.printf("Notifications: %d/%u subscribed\n",
+                n, (unsigned)(sizeof(kNotifyUuids) / sizeof(kNotifyUuids[0])));
+
+  // Alle drei Response-Chars brauchen wir für Command/Settings/Query
+  return n == (int)(sizeof(kNotifyUuids) / sizeof(kNotifyUuids[0]));
+} */
+
 bool Esp32CamBridge::writeChar(const char *uuid, const uint8_t *data, size_t len, bool response)
 {
   if (!connected_ || !data || len == 0)
