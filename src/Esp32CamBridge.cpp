@@ -531,17 +531,21 @@ void Esp32CamBridge::update()
 
 bool Esp32CamBridge::setupNotifications()
 {
-  int n = 0;
+ 
   for (auto &kv : characteristics_)
   {
-    NimBLERemoteCharacteristic *c = kv.second;
-    if (c && c->canNotify())
+    NimBLERemoteCharacteristic *characteristic = kv.second;
+    if (characteristic && characteristic->canNotify())
     {
-      if (c->subscribe(true, bridgeNotifyCallback, true))
-        n++;
+      if (characteristic->subscribe(true, bridgeNotifyCallback, true)){
+        
+        Serial.printf("Subscribe to: %s\n", characteristic->getUUID().toString().c_str());
+     
+      }
+    
     }
   }
-  Serial.printf("Notifications: %d subscribed\n", n);
+  
   return n > 0;
 }
 
