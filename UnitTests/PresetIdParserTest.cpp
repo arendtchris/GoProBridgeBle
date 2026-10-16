@@ -7,6 +7,7 @@
 #include "../src/ProtoBuff.h"
 #include "testmsg4.h"
 
+// Setzt die Beispielpakete zu einer vollständigen testmsg4-Nachricht zusammen.
 static bool assembleTestmsg4(uint8_t* out, size_t outCapacity, size_t& outLength)
 {
   MsgAssembler assembler;
@@ -54,6 +55,7 @@ static bool assembleTestmsg4(uint8_t* out, size_t outCapacity, size_t& outLength
 }
 
 /** Slim decoder: groups + id/mode/titleId (settings not stored). */
+// Prüft Preset-Gruppen, Preset-Metadaten und deren flache Darstellung.
 static bool testProtoBuffDecode(const uint8_t* message, size_t messageLength)
 {
   ProtoBuff::PresetStatus status;
@@ -155,6 +157,7 @@ static bool testProtoBuffDecode(const uint8_t* message, size_t messageLength)
   return true;
 }
 
+// Prüft den schlanken ID-Parser anhand der erwarteten Preset-Anzahl und IDs.
 static bool testPresetIdParserSmoke(const uint8_t* message, size_t messageLength)
 {
   PresetIdParser parser;
@@ -182,6 +185,7 @@ static bool testPresetIdParserSmoke(const uint8_t* message, size_t messageLength
   return true;
 }
 
+// Führt Paketaufbau und beide Decoder-Prüfungen aus und liefert den Testerfolg.
 int main()
 {
   uint8_t assembled[MsgAssembler::kMax + 1] = {};

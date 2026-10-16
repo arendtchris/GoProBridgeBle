@@ -56,9 +56,10 @@ public:
     uint8_t groupCount = 0;
     PresetGroup groups[MAX_PRESET_GROUPS];
 
+    // Setzt Gruppenzahl und gespeicherte Gruppendaten zurück.
     void clear();
 
-    /** Flatten groups → out[0..outCount). Returns number written. */
+    /** Wandelt Gruppen in eine flache Liste um und liefert die Zahl der Einträge. */
     uint8_t flatten(FlatPreset* out, uint8_t outMax) const;
   };
 
@@ -75,11 +76,16 @@ public:
     Action action;
   };
 
+  // Sucht die bekannte Protobuf-Aktion anhand von Feature- und Aktions-ID.
   static const Message* findMessage(uint8_t featureId, uint8_t actionId);
+  // Prüft, ob die Metadaten eine unterstützte Protobuf-Nachricht beschreiben.
   static bool isProtoMessage(const Message& msg);
+  // Prüft anhand des Nachrichten-Headers, ob die Daten eine Protobuf-Nachricht sind.
   static bool isProtoMessage(const uint8_t* data, size_t length);
+  // Ordnet Feature- und Aktions-ID einer unterstützten Aktion zu.
   static Action getAction(uint8_t featureId, uint8_t actionId);
 
+  // Dekodiert eine NotifyPresetStatus-Nachricht in die kompakte Gruppenstruktur.
   static bool decodePresetStatus(const uint8_t* data, size_t length,
                                  PresetStatus& out);
 
@@ -88,6 +94,7 @@ public:
    * titleId 94 = USER_DEFINED_CUSTOM_NAME → use customName if non-empty.
    * Unknown IDs → "P&lt;n&gt;" into buf (bufLen >= 8).
    */
+  // Liefert ein bekanntes Kurzlabel oder schreibt für unbekannte IDs ein Fallback.
   static const char* titleLabel(int32_t titleId,
                                 const char* customName,
                                 char* buf,

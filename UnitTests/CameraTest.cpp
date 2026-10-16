@@ -14,6 +14,7 @@
 
 using CameraHandler = void (Camera::*)(uint8_t*, size_t);
 
+// Setzt alle Pakete einer Testnachricht zusammen und übergibt den Frame an den Kamera-Handler.
 static bool runMessageTest(const TestMessage& test, Camera& camera, CameraHandler handler)
 {
     std::printf("\n========================================\n");
@@ -59,6 +60,7 @@ static bool runMessageTest(const TestMessage& test, Camera& camera, CameraHandle
     return true;
 }
 
+// Prüft Zusammensetzung und Verarbeitung einer erfolgreichen Befehlsantwort.
 static bool testCommandResponse(Camera& camera)
 {
     const bool passed = runMessageTest(testmsg1, camera, &Camera::onCommandResponse);
@@ -73,6 +75,7 @@ static bool testCommandResponse(Camera& camera)
     return true;
 }
 
+// Prüft mehrere zusammengesetzte Status- und Einstellungsabfrageantworten.
 static bool testQueryResponses(Camera& camera)
 {
     const TestMessage* tests[] = {
@@ -91,6 +94,7 @@ static bool testQueryResponses(Camera& camera)
     return true;
 }
 
+// Prüft, ob eine Protobuf-Antwort Preset-Daten in der Kamera hinterlegt.
 static bool testProtobufResponse(Camera& camera)
 {
     camera.clearPresets();
@@ -108,6 +112,7 @@ static bool testProtobufResponse(Camera& camera)
     return true;
 }
 
+// Prüft Empfang, ID und Status einer Kamera-Einstellungsantwort.
 static bool testSettingResponse(Camera& camera)
 {
     static const uint8_t settingPacket[] = {
@@ -146,6 +151,7 @@ static bool testSettingResponse(Camera& camera)
     return true;
 }
 
+// Führt alle Kamera-Antworttests aus und liefert bei einem Fehlschlag einen Fehlercode.
 int main()
 {
     std::printf("========================================\n");

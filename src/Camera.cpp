@@ -12,36 +12,66 @@ const char *Camera::videoResolutionLabel() const
 {
   switch (videoResolution_)
   {
-  case 1: return "4K";
-  case 4: return "2.7K";
-  case 6: return "2.7K 4:3";
-  case 7: return "1440";
-  case 9: return "1080";
-  case 12: return "720";
-  case 18: return "4K 4:3";
-  case 21: return "5.6K";
-  case 24: return "5K";
-  case 25: return "5K 4:3";
-  case 26: return "5.3K 8:7";
-  case 27: return "5.3K 4:3";
-  case 28: return "4K 8:7";
-  case 31: return "8K";
-  case 35: return "5.3K 21:9";
-  case 36: return "4K 21:9";
-  case 37: return "4K 1:1";
-  case 38: return "900";
-  case 39: return "4K SPH";
-  case 40: return "8K 4:3";
-  case 44: return "1440 4:3";
-  case 100: return "5.3K";
-  case 107: return "5.3K 8:7 V2";
-  case 108: return "4K 8:7 V2";
-  case 109: return "4K 9:16 V2";
-  case 110: return "1080 9:16 V2";
-  case 111: return "2.7K 4:3 V2";
-  case 112: return "4K 4:3 V2";
-  case 113: return "5.3K 4:3 V2";
-  default: return "?";
+  case 1:
+    return "4K";
+  case 4:
+    return "2.7K";
+  case 6:
+    return "2.7K 4:3";
+  case 7:
+    return "1440";
+  case 9:
+    return "1080";
+  case 12:
+    return "720";
+  case 18:
+    return "4K 4:3";
+  case 21:
+    return "5.6K";
+  case 24:
+    return "5K";
+  case 25:
+    return "5K 4:3";
+  case 26:
+    return "5.3K 8:7";
+  case 27:
+    return "5.3K 4:3";
+  case 28:
+    return "4K 8:7";
+  case 31:
+    return "8K";
+  case 35:
+    return "5.3K 21:9";
+  case 36:
+    return "4K 21:9";
+  case 37:
+    return "4K 1:1";
+  case 38:
+    return "900";
+  case 39:
+    return "4K SPH";
+  case 40:
+    return "8K 4:3";
+  case 44:
+    return "1440 4:3";
+  case 100:
+    return "5.3K";
+  case 107:
+    return "5.3K 8:7 V2";
+  case 108:
+    return "4K 8:7 V2";
+  case 109:
+    return "4K 9:16 V2";
+  case 110:
+    return "1080 9:16 V2";
+  case 111:
+    return "2.7K 4:3 V2";
+  case 112:
+    return "4K 4:3 V2";
+  case 113:
+    return "5.3K 4:3 V2";
+  default:
+    return "?";
   }
 }
 
@@ -49,23 +79,40 @@ const char *Camera::framesPerSecondLabel() const
 {
   switch (framesPerSecond_)
   {
-  case 0: return "240";
-  case 1: return "120";
-  case 2: return "100";
-  case 3: return "90";
-  case 5: return "60";
-  case 6: return "50";
-  case 8: return "30";
-  case 9: return "25";
-  case 10: return "24";
-  case 13: return "200";
-  case 15: return "400";
-  case 16: return "360";
-  case 17: return "300";
-  case 18: return "480";
-  case 19: return "960";
-  case 20: return "800";
-  default: return "?";
+  case 0:
+    return "240";
+  case 1:
+    return "120";
+  case 2:
+    return "100";
+  case 3:
+    return "90";
+  case 5:
+    return "60";
+  case 6:
+    return "50";
+  case 8:
+    return "30";
+  case 9:
+    return "25";
+  case 10:
+    return "24";
+  case 13:
+    return "200";
+  case 15:
+    return "400";
+  case 16:
+    return "360";
+  case 17:
+    return "300";
+  case 18:
+    return "480";
+  case 19:
+    return "960";
+  case 20:
+    return "800";
+  default:
+    return "?";
   }
 }
 
@@ -73,7 +120,8 @@ const char *Camera::framesPerSecondLabel() const
 
 size_t Camera::buildShutter(bool on, uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x03;
   out[1] = GoProProtocol::Command::SHUTTER;
   out[2] = 0x01;
@@ -83,11 +131,12 @@ size_t Camera::buildShutter(bool on, uint8_t *out) const
 
 size_t Camera::buildQueryStatus(uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x09;
   out[1] = GoProProtocol::Command::GET_STATUS_VALUES;
   out[2] = GoProProtocol::Status::BATTERY_PERCENT;
-  out[3] = 0x02;
+  out[3] = GoProProtocol::Status::BATTERY_BARS;
   out[4] = GoProProtocol::Status::ENCODING_ACTIVE;
   out[5] = GoProProtocol::Status::ENCODING_DURATION;
   out[6] = GoProProtocol::Status::SYSTEM_BUSY;
@@ -99,33 +148,40 @@ size_t Camera::buildQueryStatus(uint8_t *out) const
 
 size_t Camera::buildRegisterStatusUpdates(uint8_t *out) const
 {
-  if (!out) return 0;
-  out[0] = 0x09;
+  if (!out)
+    return 0;
+  out[0] = 0x0A;
   out[1] = GoProProtocol::Command::REGISTER_STATUS_UPDATES;
   out[2] = GoProProtocol::Status::BATTERY_PERCENT;
-  out[3] = 0x02;
+  out[3] = GoProProtocol::Status::BATTERY_BARS;
   out[4] = GoProProtocol::Status::ENCODING_ACTIVE;
   out[5] = GoProProtocol::Status::ENCODING_DURATION;
   out[6] = GoProProtocol::Status::SYSTEM_BUSY;
   out[7] = GoProProtocol::Status::SD_REMAINING;
   out[8] = GoProProtocol::Status::SD_CAPACITY;
   out[9] = GoProProtocol::Status::REMAINING_VIDEO_TIME_2;
-  return 10;
+  out[10] = GoProProtocol::Status::CURRENT_PRESET_ID;
+
+  return 11;
 }
 
 size_t Camera::buildQuerySettings(uint8_t *out) const
 {
-  if (!out) return 0;
-  out[0] = 0x03;
+  if (!out)
+    return 0;
+  out[0] = 0x05;
   out[1] = GoProProtocol::Command::GET_SETTING_VALUES;
   out[2] = GoProProtocol::Setting::RESOLUTION;
   out[3] = GoProProtocol::Setting::FPS;
-  return 4;
+  out[4] = GoProProtocol::Setting::VIDEO_LENS;
+  out[5] = GoProProtocol::Setting::HYPERSMOOTH;
+  return 6;
 }
 
 size_t Camera::buildRegisterSettingUpdates(uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x01;
   out[1] = GoProProtocol::Command::REGISTER_SETTING_UPDATES;
   return 2;
@@ -133,7 +189,8 @@ size_t Camera::buildRegisterSettingUpdates(uint8_t *out) const
 
 size_t Camera::buildQueryHardwareInfo(uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x01;
   out[1] = GoProProtocol::Command::HARDWARE_INFO;
   return 2;
@@ -141,7 +198,8 @@ size_t Camera::buildQueryHardwareInfo(uint8_t *out) const
 
 size_t Camera::buildQueryAvailablePresets(uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x06;
   out[1] = GoProProtocol::Proto::PRESET_STATUS_FEATURE;
   out[2] = GoProProtocol::Proto::GET_PRESET_STATUS;
@@ -154,7 +212,8 @@ size_t Camera::buildQueryAvailablePresets(uint8_t *out) const
 
 size_t Camera::buildQuerySingleStatus(uint8_t queryId, uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x02;
   out[1] = GoProProtocol::Command::GET_STATUS_VALUES;
   out[2] = queryId;
@@ -163,16 +222,42 @@ size_t Camera::buildQuerySingleStatus(uint8_t queryId, uint8_t *out) const
 
 size_t Camera::buildQuerySingleSetting(uint8_t queryId, uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x02;
   out[1] = GoProProtocol::Command::GET_SETTING_VALUES;
   out[2] = queryId;
   return 3;
 }
 
+size_t Camera::buildQuerySettingCapabilities(uint8_t settingId, uint8_t *out) const
+{
+  if (!out)
+    return 0;
+  out[0] = 0x02;
+  out[1] = GoProProtocol::Command::GET_SETTING_CAPABILITIES;
+  out[2] = settingId;
+  return 3;
+}
+
+const uint8_t *Camera::getSettingCapabilities(uint8_t settingId, uint8_t &count) const
+{
+  const SettingCapabilities *capabilities = &capabilities_;
+
+  if (!capabilities->valid || capabilities->settingId != settingId)
+  {
+    count = 0;
+    return nullptr;
+  }
+
+  count = capabilities->count;
+  return capabilities->values;
+}
+
 size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x06;
   out[1] = GoProProtocol::Command::LOAD_PRESET;
   out[2] = 0x04;
@@ -185,7 +270,8 @@ size_t Camera::buildLoadPreset(uint32_t presetId, uint8_t *out) const
 
 size_t Camera::buildSetSetting(uint8_t settingId, uint8_t value, uint8_t *out) const
 {
-  if (!out) return 0;
+  if (!out)
+    return 0;
   out[0] = 0x03;
   out[1] = settingId;
   out[2] = 0x01;
@@ -239,7 +325,6 @@ void Camera::applyPresetStatus(const ProtoBuff::PresetStatus &status)
 {
   clearPresets();
 
-  // Group summary (id + preset count only)
   for (uint8_t gi = 0; gi < status.groupCount && gi < MAX_PRESET_GROUPS; ++gi)
   {
     PresetGroupInfo g;
@@ -248,16 +333,14 @@ void Camera::applyPresetStatus(const ProtoBuff::PresetStatus &status)
     presetGroupList_[presetGroupCount_++] = g;
   }
 
-  // Copy into member array without a large stack temporary
-  // (BLE notify path already has limited stack).
   for (uint8_t gi = 0; gi < status.groupCount; ++gi)
   {
-    const ProtoBuff::PresetGroup& grp = status.groups[gi];
+    const ProtoBuff::PresetGroup &grp = status.groups[gi];
     for (uint8_t pi = 0; pi < grp.presetCount; ++pi)
     {
       if (presetCount_ >= MAX_PRESETS)
         break;
-      const ProtoBuff::Preset& src = grp.presets[pi];
+      const ProtoBuff::Preset &src = grp.presets[pi];
       PresetInfo info;
       info.id = src.id;
       info.groupId = grp.id;
@@ -270,23 +353,15 @@ void Camera::applyPresetStatus(const ProtoBuff::PresetStatus &status)
     }
   }
 
-  SerialDebug.printf("=== Presets: %u groups, %u presets ===\n",
-                     presetGroupCount_, presetCount_);
+  SerialDebug.printf("=== Presets: %u groups, %u presets ===\n", presetGroupCount_, presetCount_);
   for (uint8_t i = 0; i < presetCount_; ++i)
   {
     const PresetInfo *p = getPreset(i);
     if (!p)
       continue;
     char titleBuf[16];
-    const char *label = ProtoBuff::titleLabel(p->titleId, p->customName,
-                                              titleBuf, sizeof(titleBuf));
-    SerialDebug.printf("  [%u] id=%ld group=%ld mode=%ld title=%s%s\n",
-                       i,
-                       static_cast<long>(p->id),
-                       static_cast<long>(p->groupId),
-                       static_cast<long>(p->mode),
-                       label,
-                       static_cast<uint32_t>(p->id) == currentPresetId_ ? " ACTIVE" : "");
+    const char *label = ProtoBuff::titleLabel(p->titleId, p->customName, titleBuf, sizeof(titleBuf));
+    SerialDebug.printf("  [%u] id=%ld group=%ld mode=%ld title=%s%s\n", i, static_cast<long>(p->id), static_cast<long>(p->groupId), static_cast<long>(p->mode), label, static_cast<uint32_t>(p->id) == currentPresetId_ ? " ACTIVE" : "");
   }
 }
 
@@ -300,19 +375,17 @@ void Camera::onCommandResponse(uint8_t *data, size_t length)
     return;
   }
 
-  lastCmdId_ = data[0];
-  lastCmdStatus_ = data[1];
-  cmdResponseReceived_ = true;
+  cmdWait_.complete(data[0], data[1]);
 
   SerialDebug.printf("Camera::Cmd response: ID=0x%02X Status=0x%02X (%s) len=%u\n",
-                     lastCmdId_, lastCmdStatus_,
-                     lastCmdStatus_ == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR",
+                     cmdWait_.id(), cmdWait_.status(),
+                     cmdWait_.status() == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR",
                      static_cast<unsigned>(length));
 
-  if (lastCmdStatus_ != GoProProtocol::Value::SUCCESS)
+  if (cmdWait_.status() != GoProProtocol::Value::SUCCESS)
     return;
 
-  if (lastCmdId_ == GoProProtocol::Command::HARDWARE_INFO && length >= 4)
+  if (cmdWait_.id() == GoProProtocol::Command::HARDWARE_INFO && length >= 4)
   {
     TlvReader reader(data + 2, length - 2);
 
@@ -345,10 +418,10 @@ void Camera::onSettingResponse(uint8_t *data, size_t length)
 {
   if (!data || length < 2)
     return;
-  lastSettingId_ = data[0];
-  lastSettingStatus_ = data[1];
-  settingResponseReceived_ = true;
-  SerialDebug.printf("→ Setting response: ID=0x%02X Status=0x%02X (%s)\n", lastSettingId_, lastSettingStatus_, lastSettingStatus_ == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
+  settingWait_.complete(data[0], data[1]);
+  SerialDebug.printf("→ Setting response: ID=0x%02X Status=0x%02X (%s)\n",
+                     settingWait_.id(), settingWait_.status(),
+                     settingWait_.status() == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
 }
 
 void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
@@ -360,19 +433,27 @@ void Camera::onQuerySettingValuesResponse(uint8_t *data, size_t length)
   uint8_t settingId;
   uint8_t valueLen;
   const uint8_t *value;
-
   while (reader.read(settingId, value, valueLen))
   {
+    if (!value || valueLen != 1)
+      continue;
+
     switch (settingId)
     {
     case GoProProtocol::Setting::RESOLUTION:
-      if (valueLen >= 1)
-        videoResolution_ = value[0];
+
+      videoResolution_ = value[0];
       break;
     case GoProProtocol::Setting::FPS:
-      if (valueLen >= 1)
-        framesPerSecond_ = value[0];
+      framesPerSecond_ = value[0];
       break;
+    case GoProProtocol::Setting::VIDEO_LENS:
+      videoLens_ = value[0];
+      break;
+    case GoProProtocol::Setting::HYPERSMOOTH:
+      hypersmooth_ = value[0];
+      break;
+
     default:
       SerialDebug.printf("  Unsupported setting ID: 0x%02X (len=%u)\n", settingId, valueLen);
       break;
@@ -442,8 +523,12 @@ void Camera::onQueryStatusValuesResponse(uint8_t *data, size_t length)
         systemBusy_ = (value[0] != 0);
       break;
     case GoProProtocol::Status::CURRENT_PRESET_ID:
+
       if (valueLen >= 1 && valueLen <= 4)
       {
+
+        SerialDebug.printf("[CURRENT_PRESET_ID] valueLen=%u\n", valueLen);
+
         uint32_t v = 0;
         for (uint8_t j = 0; j < valueLen; ++j)
           v = (v << 8) | value[j];
@@ -465,13 +550,41 @@ void Camera::onQuerySettingCapabilitiesResponse(uint8_t *data, size_t length)
   uint8_t settingId;
   uint8_t valueLen;
   const uint8_t *value;
+  capabilities_.count = 0;
+  capabilities_.valid = false;
 
   while (reader.read(settingId, value, valueLen))
   {
-    SerialDebug.printf("Setting id: %02X\n", settingId);
-    for (uint8_t j = 0; j < valueLen; ++j)
-      SerialDebug.printf("%02X ", value[j]);
-    SerialDebug.printf("\n");
+    if (!value || valueLen == 0 || valueLen > 1)
+    {
+      SerialDebug.printf("Value length greater than 1, skipping (settingId=%u, valueLen=%u)\n",
+                         settingId, valueLen);
+      continue;
+    }
+
+    if (capabilities_.count == 0)
+    {
+      capabilities_.settingId = settingId;
+    }
+    else if (capabilities_.settingId != settingId)
+    {
+      continue;
+    }
+
+    if (capabilities_.count < MAX_SETTING_CAPABILITIES)
+    {
+      SerialDebug.printf("Value  (settingId = %u, value = %u, valueLen=%u)\n",
+                         settingId, *value, valueLen);
+      capabilities_.values[capabilities_.count] = *value;
+      capabilities_.count++;
+      capabilities_.valid = true;
+    }
+    else
+    {
+      SerialDebug.printf("Exceeded max setting capabilities\n");
+      capabilities_.valid = true;
+      return;
+    }
   }
 }
 
@@ -501,12 +614,13 @@ void Camera::onQueryResponse(uint8_t *data, size_t length)
   const uint8_t queryId = data[0];
   const uint8_t status = data[1];
 
-  SerialDebug.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n",
-                     queryId, status,
-                     status == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
+  SerialDebug.printf("Query ID: 0x%02X  Status: 0x%02X (%s)\n", queryId, status, status == GoProProtocol::Value::SUCCESS ? "SUCCESS" : "ERROR");
 
   if (status != GoProProtocol::Value::SUCCESS)
+  {
+    queryWait_.complete(queryId, status);
     return;
+  }
 
   switch (queryId)
   {
@@ -535,10 +649,13 @@ void Camera::onQueryResponse(uint8_t *data, size_t length)
     SerialDebug.printf("Unsupported query ID: 0x%02X\n", queryId);
     break;
   }
+
+  queryWait_.complete(queryId, status);
 }
 
 // ---- Custom OSD messages (uppercase, CAMLINK-style) ----
 
+// Wandelt ASCII-Kleinbuchstaben im OSD-Puffer in Großbuchstaben um.
 static void osdToUpper(char *s)
 {
   for (; s && *s; ++s)

@@ -9,6 +9,7 @@ static constexpr ProtoBuff::Message kMessages[] = {
 };
 static constexpr size_t kMessageCount = sizeof(kMessages) / sizeof(kMessages[0]);
 
+// Liest einen Protobuf-Varint und rückt `pos` bis hinter den Wert vor.
 bool readVarint(const uint8_t* data, size_t length, size_t& pos, uint64_t& value)
 {
   value = 0;
@@ -24,6 +25,7 @@ bool readVarint(const uint8_t* data, size_t length, size_t& pos, uint64_t& value
   return false;
 }
 
+// Überspringt ein Feld anhand seines Protobuf-Wire-Typs mit Längenkontrolle.
 bool skipField(const uint8_t* data, size_t length, size_t& pos, uint8_t wireType)
 {
   switch (wireType)
@@ -56,6 +58,7 @@ bool skipField(const uint8_t* data, size_t length, size_t& pos, uint8_t wireType
   }
 }
 
+// Dekodiert Feldnummer und Wire-Typ aus dem nächsten Protobuf-Schlüssel.
 bool readField(const uint8_t* data, size_t length, size_t& pos,
                uint32_t& fieldNumber, uint8_t& wireType)
 {
@@ -67,6 +70,7 @@ bool readField(const uint8_t* data, size_t length, size_t& pos,
   return fieldNumber != 0;
 }
 
+// Liest ein längenkodiertes Feld und liefert Zeiger sowie Nutzdatenlänge.
 bool readLengthDelimited(const uint8_t* data, size_t length, size_t& pos,
                          const uint8_t*& outPtr, size_t& outLen)
 {
@@ -79,6 +83,7 @@ bool readLengthDelimited(const uint8_t* data, size_t length, size_t& pos,
   return true;
 }
 
+// Kopiert einen Namen begrenzt in den Zielpuffer und terminiert ihn mit NUL.
 void copyName(char* dest, size_t destMax, const uint8_t* src, size_t srcLen)
 {
   if (!dest || destMax == 0)
@@ -91,6 +96,7 @@ void copyName(char* dest, size_t destMax, const uint8_t* src, size_t srcLen)
   dest[n] = '\0';
 }
 
+// Dekodiert die gespeicherten Metadaten eines Presets und überspringt übrige Felder.
 bool parsePreset(const uint8_t* data, size_t length, ProtoBuff::Preset& out)
 {
   size_t pos = 0;
@@ -153,6 +159,7 @@ bool parsePreset(const uint8_t* data, size_t length, ProtoBuff::Preset& out)
   return true;
 }
 
+// Dekodiert eine Preset-Gruppe und übernimmt höchstens die unterstützte Preset-Anzahl.
 bool parseGroup(const uint8_t* data, size_t length, ProtoBuff::PresetGroup& out)
 {
   size_t pos = 0;

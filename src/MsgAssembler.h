@@ -19,6 +19,7 @@ public:
   // Keep enough room for larger Open GoPro protobuf/query messages as well.
   static const size_t kMax = 2048;
 
+  // Verwirft einen laufenden Aufbau und setzt den Assembler in den Ruhezustand.
   void reset();
 
   /**

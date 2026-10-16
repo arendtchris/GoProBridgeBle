@@ -13,6 +13,7 @@
  */
 class License {
 public:
+  // Bindet die Lizenzprüfung an die persistente Einstellungsablage.
   explicit License(AppSettings& settings);
 
   /** Salt ändern (Default im .cpp). */
@@ -36,9 +37,12 @@ public:
   /** Gespeicherten Hash löschen; Factory-Whitelist bleibt gültig. */
   void clear();
 
+  // Erzeugt die Gerätekennung aus der WLAN-MAC-Adresse.
   String deviceId() const;
+  // Berechnet den erwarteten Aktivierungshash aus Gerätekennung und Salt.
   String expectedHash() const;
 
+  // Gibt Gerätekennung und aktuellen Aktivierungsstatus über Serial aus.
   void printStatus() const;
 
 private:
@@ -46,6 +50,8 @@ private:
   const char* salt_ = "E1CB281809F6DA7FFE806FF164D7B1F2";
   bool active_ = false;
 
+  // Wandelt den SHA-256-Hash des Eingabetextes in 64 Hex-Zeichen um.
   static String sha256Hex(const String& input);
+  // Vergleicht den gespeicherten Hash mit dem für dieses Gerät erwarteten Hash.
   bool isStoredLicensed() const;
 };

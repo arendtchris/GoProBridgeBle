@@ -13,6 +13,7 @@ Esp32CamBridge *Esp32CamBridge::instance_ = nullptr;
 // ---- Client callbacks ----
 class BridgeClientCallbacks : public NimBLEClientCallbacks
 {
+  // Markiert den Verbindungsaufbau für die wartende Bridge.
   void onConnect(NimBLEClient * /*c*/) override
   {
     if (Esp32CamBridge::instance_)
@@ -21,6 +22,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
       Serial.println(">>> onConnect");
     }
   }
+  // Setzt Verbindungsdaten und Characteristic-Cache nach dem Trennen zurück.
   void onDisconnect(NimBLEClient * /*c*/, int reason) override
   {
     if (!Esp32CamBridge::instance_)
@@ -33,6 +35,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
     b->msgAssembler_.reset();
     Serial.printf(">>> onDisconnect reason=%d\n", reason);
   }
+  // Übernimmt Verschlüsselungs- und Bond-Status nach der Authentifizierung.
   void onAuthenticationComplete(NimBLEConnInfo &info) override
   {
     if (!Esp32CamBridge::instance_)
@@ -46,6 +49,7 @@ class BridgeClientCallbacks : public NimBLEClientCallbacks
 
 class BridgeScanCallbacks : public NimBLEScanCallbacks
 {
+  // Merkt sich ein angekündigtes Gerät, das den GoPro-BLE-Dienst anbietet.
   void onResult(const NimBLEAdvertisedDevice *advertisedDevice) override
   {
     if (!advertisedDevice)
@@ -57,14 +61,12 @@ class BridgeScanCallbacks : public NimBLEScanCallbacks
   }
 };
 
+// Setzt BLE-Notifications zusammen und leitet vollständige Antworten an Camera weiter.
 void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *data, size_t length, bool /*isNotify*/)
 {
   Esp32CamBridge *b = Esp32CamBridge::instance_;
   if (!b || !characteristic || !data)
     return;
-
-  //SerialDebug.printf("[BLE NOTIFY] %s\n", characteristic->getUUID().toString().c_str());
-  //SerialDebug.printHex(data, length);
 
   // static: BLE host task stack is small; msg is ~2KB
   static uint8_t msg[MsgAssembler::kMax + 1];
@@ -137,14 +139,7 @@ bool Esp32CamBridge::waitForFlag(volatile bool &flag, uint32_t timeoutMs)
 
 bool Esp32CamBridge::waitForCommandResponse(uint32_t timeoutMs)
 {
-  uint32_t t0 = millis();
-  while (!cam_.cmdResponseReceived())
-  {
-    if (millis() - t0 > timeoutMs)
-      return false;
-    delay(10);
-  }
-  return cam_.lastCmdStatus() == 0x00;
+  return cam_.cmdWait().wait(timeoutMs);
 }
 
 // ---- NVS peer names ----
@@ -235,16 +230,15 @@ bool Esp32CamBridge::finishConnect()
     Serial.println("Timeout: onConnect");
     return false;
   }
-  Serial.println("*** Connected ***");
-  Serial.println("Starting security...");
   client_->secureConnection();
+
+  Serial.println("*** Connected ***");
 
   if (!waitForFlag(encrypted_, 8000))
     Serial.println("!!! Timeout: encryption not reached");
-  else
-    Serial.println("*** Security OK ***");
 
   delay(200);
+
   client_->getServices(true);
 
   NimBLERemoteService *service = nullptr;
@@ -295,7 +289,6 @@ bool Esp32CamBridge::finishConnect()
       characteristics_[uuidToStr(c->getUUID())] = c;
   }
 
-  Serial.printf("FEA6: %u characteristics loaded\n", (unsigned)characteristics_.size());
 
   if (!setupNotifications())
   {
@@ -538,19 +531,62 @@ void Esp32CamBridge::update()
 
 bool Esp32CamBridge::setupNotifications()
 {
-  int n = 0;
+ 
   for (auto &kv : characteristics_)
   {
-    NimBLERemoteCharacteristic *c = kv.second;
-    if (c && c->canNotify())
+    NimBLERemoteCharacteristic *characteristic = kv.second;
+    if (characteristic && characteristic->canNotify())
     {
-      if (c->subscribe(true, bridgeNotifyCallback, true))
-        n++;
+      if (characteristic->subscribe(true, bridgeNotifyCallback, true)){
+        
+        Serial.printf("Subscribe to: %s\n", characteristic->getUUID().toString().c_str());
+     
+      }
+    
     }
   }
-  Serial.printf("Notifications: %d subscribed\n", n);
+  
   return n > 0;
 }
+
+
+/*bool Esp32CamBridge::setupNotifications()
+{
+  static const char* const kNotifyUuids[] = {
+    GoProBle::CMD_RSP,       // b5f9…0073 – Command Response
+    GoProBle::SETTINGS_RSP,  // b5f9…0075 – Settings Response
+    GoProBle::QUERY_RSP,     // b5f9…0077 – Query Response
+  };
+
+  int n = 0;
+  for (const char* uuid : kNotifyUuids)
+  {
+    auto it = characteristics_.find(uuid);
+    if (it == characteristics_.end() || !it->second)
+    {
+      Serial.printf("Notify char missing: %s\n", uuid);
+      continue;
+    }
+
+    NimBLERemoteCharacteristic* c = it->second;
+    if (!c->canNotify())
+    {
+      Serial.printf("Notify not supported: %s\n", uuid);
+      continue;
+    }
+
+    if (c->subscribe(true, bridgeNotifyCallback, true))
+      n++;
+    else
+      Serial.printf("Subscribe failed: %s\n", uuid);
+  }
+
+  Serial.printf("Notifications: %d/%u subscribed\n",
+                n, (unsigned)(sizeof(kNotifyUuids) / sizeof(kNotifyUuids[0])));
+
+  // Alle drei Response-Chars brauchen wir für Command/Settings/Query
+  return n == (int)(sizeof(kNotifyUuids) / sizeof(kNotifyUuids[0]));
+} */
 
 bool Esp32CamBridge::writeChar(const char *uuid, const uint8_t *data, size_t len, bool response)
 {
@@ -572,10 +608,11 @@ bool Esp32CamBridge::sendCommand(const uint8_t *data, size_t len)
     Serial.println("sendCommand: not connected");
     return false;
   }
-  cam_.clearCmdResponse();
+  const uint8_t cmdId = (len >= 2) ? data[1] : 0;
+  cam_.cmdWait().begin(cmdId);
   if (!writeChar(GoProBle::CMD_REQ, data, len, false))
     return false;
-  return waitForCommandResponse(3000);
+  return cam_.cmdWait().wait(3000);
 }
 
 bool Esp32CamBridge::sendSession5KeepAlive()
@@ -597,6 +634,38 @@ bool Esp32CamBridge::shutter(bool on)
   bool ok = sendCommand(cmdBuf_, n);
   Serial.println(ok ? ">>> Shutter SUCCESS" : ">>> Shutter FAILED");
   return ok;
+}
+
+bool Esp32CamBridge::loadPreset(uint8_t index)
+{
+  if (!connected_)
+  {
+    return false;
+  }
+
+  if (index >= cam_.getPresetCount())
+  {
+     SerialDebug.printf("Load preset: invalid index %u (have %u)\n", index, cam_.getPresetCount());
+    return false;
+  }
+
+  const uint32_t presetId = cam_.getPresetId(index);
+  const uint32_t currentPresetId = cam_.getCurrentPresetId();
+  if (presetId == currentPresetId)
+  {
+    return false;
+  }else{
+    SerialDebug.printf("  currentPresetId [%u] presetId=%u\n",  currentPresetId, presetId);
+  }
+
+  const size_t n = cam_.buildLoadPreset(presetId, cmdBuf_);
+  if (!n)
+  {
+    return false;
+  }
+
+  SerialDebug.printf("Load preset [%u] id=%lu\n",  index, static_cast<unsigned long>(presetId));
+  return sendCommand(cmdBuf_, n);
 }
 
 bool Esp32CamBridge::queryStatus()
@@ -628,12 +697,10 @@ bool Esp32CamBridge::queryHardwareInfo()
   size_t n = cam_.buildQueryHardwareInfo(cmdBuf_);
   if (!n)
     return false;
-  AppLog::println("=== Query Hardware Info (0x3C) ===");
   bool ok = sendCommand(cmdBuf_, n);
   if (ok && !cam_.getModelName().empty())
   {
-    AppLog::printf("  Modell : %s (nr %u)\n",
-                   cam_.getModelName().c_str(), cam_.getModelNumber());
+    AppLog::printf("  Modell : %s (nr %u)\n",  cam_.getModelName().c_str(), cam_.getModelNumber());
     AppLog::printf("  FW     : %s\n", cam_.getFirmwareVersion().c_str());
     AppLog::printf("  Serial : %s\n", cam_.getSerialNumber().c_str());
     if (!lastPeerAddr_.empty())
@@ -677,8 +744,16 @@ bool Esp32CamBridge::querySingleSetting(uint8_t queryId)
   return n && writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
 }
 
-bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen,
-                                uint8_t *statusOut, uint32_t timeoutMs)
+bool Esp32CamBridge::querySettingCapabilities(uint8_t settingId)
+{
+  size_t n = cam_.buildQuerySettingCapabilities(settingId, cmdBuf_);
+  if (!n)
+    return false;
+  cam_.queryWait().begin(GoProProtocol::Command::GET_SETTING_CAPABILITIES);
+  return writeChar(GoProBle::QUERY_REQ, cmdBuf_, n, true);
+}
+
+bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t valueLen, uint8_t *statusOut, uint32_t timeoutMs)
 {
   if (statusOut)
     *statusOut = 2;
@@ -697,27 +772,22 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
       *statusOut = 3;
     return false;
   }
-  cam_.clearSettingResponse();
+  cam_.settingWait().begin(settingId);
   if (!writeChar(GoProBle::SETTINGS, cmdBuf_, n, false))
   {
     if (statusOut)
       *statusOut = 1;
     return false;
   }
-  uint32_t t0 = millis();
-  while (!cam_.settingResponseReceived())
+  if (!cam_.settingWait().wait(timeoutMs))
   {
-    if (millis() - t0 > timeoutMs)
-    {
-      if (statusOut)
-        *statusOut = 4;
-      return false;
-    }
-    delay(10);
+    if (statusOut)
+      *statusOut = cam_.settingWait().done() ? 1 : 4;
+    return false;
   }
   if (statusOut)
-    *statusOut = (cam_.lastSettingStatus() == 0x00) ? 0 : 1;
-  return cam_.lastSettingStatus() == 0x00;
+    *statusOut = 0;
+  return true;
 }
 
 bool Esp32CamBridge::applyUserModeShutter(bool active)
@@ -759,14 +829,4 @@ bool Esp32CamBridge::deleteBond(int index)
   return NimBLEDevice::deleteBond(NimBLEDevice::getBondedAddress(index));
 }
 
-void Esp32CamBridge::printChannels()
-{
-  AppLog::println("\n=== GoPro BLE Channels ===");
-  if (characteristics_.empty())
-  {
-    AppLog::println("(no characteristics)");
-    return;
-  }
-  for (auto &kv : characteristics_)
-    AppLog::printf("  %s\n", kv.first.c_str());
-}
+ 

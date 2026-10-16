@@ -117,6 +117,8 @@
 #define MSP2_GP_SET_RESULT              0x4002
 #define MSP2_GP_GET_SETTINGS            0x4003
 #define MSP2_GP_SETTINGS_REPORT         0x4004
+#define MSP2_GP_GET_SETTING_CAPABILITIES 0x4005
+#define MSP2_GP_SETTING_CAPABILITIES_REPORT 0x4006
 
 #define MSP2TEXT_CUSTOM_MSG_0           0x07
 #define CUSTOM_MSG_MAX_NUM              0x04
@@ -134,34 +136,52 @@ struct MspFrame {
 
 class MspParser {
 public:
+  // Setzt den Parser in den Zustand zum Suchen nach einem neuen MSP-Frame.
   MspParser();
+  // Verwirft den unvollständigen Frame und setzt alle Parserfelder zurück.
   void reset();
+  // Übergibt ein Byte; true bedeutet, dass ein vollständiger Frame in `out` liegt.
   bool feed(uint8_t b, MspFrame& out);
 
 private:
+  // Aktualisiert die MSP-v2-Prüfsumme nach DVB-S2.
   enum State {
     IDLE, HEADER_START, HEADER_M, HEADER_DIR,
     HEADER_SIZE, HEADER_SIZE_H, HEADER_CMD, HEADER_CMD_H,
     PAYLOAD, CHECKSUM
   };
+  // Bindet die MSP-Instanz an Einstellungen und den optionalen Debug-Modus.
   State state;
   uint16_t idx;
+  // Initialisiert den UART und setzt Parser-, RC- und USER-Modus-Zustand zurück.
   MspFrame frame;
+  // Liest UART-Daten, parst Frames und aktualisiert interne Caches.
   uint8_t checksum;
+  // Sendet eine MSP-v1-Anfrage mit optionalem Payload.
   static uint8_t crc8_dvb_s2(uint8_t crc, uint8_t a);
+  // Sendet eine MSP-v1-Antwort mit optionalem Payload.
 };
 
+  // Sendet eine MSP-v2-Anfrage mit optionalem Payload.
 class MSP {
+  // Sendet eine MSP-v2-Antwort mit optionalem Payload.
 public:
   explicit MSP(AppSettings& settings, bool debug = false);
+  // Sendet einen DisplayPort-Text an eine bestimmte Zeile und Spalte.
 
+  // Sendet den DisplayPort-Befehl zum Zeichnen des vorbereiteten Bildschirms.
   void begin(HardwareSerial& serial, int8_t rxPin, int8_t txPin, uint32_t baud = MSP_BAUD);
   void update();
+  // Aktualisiert eine einzelne benutzerdefinierte OSD-Zeile per MSP-v2.
   void requestV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
+  // Aktualisiert alle nichtleeren benutzerdefinierten OSD-Zeilen.
   void responseV1(uint8_t cmd, const uint8_t* payload = nullptr, uint8_t size = 0);
   
+  // Meldet ein GoPro-Setting-Ergebnis einschließlich optionalem Rückgabewert.
   void requestV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
+  // Meldet den aktuellen Wert einer GoPro-Einstellung an den Flight Controller.
   void responseV2(uint16_t cmd, const uint8_t* payload = nullptr, uint16_t size = 0);
+  // Meldet die unterstützten Werte einer GoPro-Einstellung.
 
   void sendDisplayPortWrite(uint8_t row, uint8_t col, uint8_t attribute, const char* text);
   void sendDisplayPortDraw();
@@ -170,7 +190,8 @@ public:
   void sendCustomOsdAll(const char* texts[CUSTOM_MSG_MAX_NUM]);
 
   void sendSetResult(uint8_t settingId, uint8_t status, const uint8_t* value = nullptr, uint8_t valueLen = 0);
-  void sendSettingsReport(uint8_t resolution, uint8_t fps);
+  void sendSettingsReport(uint8_t settingId, uint8_t settingValue);
+  void sendSettingCapabilitiesReport(uint8_t settingId, const uint8_t* values, uint8_t count);
 
   static constexpr uint8_t MODE_USER1 = 0x28;
   static constexpr uint8_t MODE_USER2 = 0x29;
@@ -185,36 +206,53 @@ public:
     uint8_t endStep    = 0;
   };
 
-  bool isStatusFrame(const MspFrame& f) const;
+  // Liest den ARM-Status aus einem gültigen MSP_STATUS-Frame.
   bool isArmed(const MspFrame& f) const;
+  // Prüft, ob ein gültiger RC-Frame mit mindestens einem Kanal vorliegt.
   bool isRcFrame(const MspFrame& f) const;
 
   /** Feed RC frame from external parser (KISS passthrough). */
+  // Übernimmt einen extern geparsten RC-Frame in den internen Kanal-Cache.
   void applyRcFrame(const MspFrame& f);
 
+  // Fragt MSP_MODE_RANGES an, sofern noch keine gültige Antwort vorliegt.
   void requestModeRanges();
   /** True after a valid MSP_MODE_RANGES response was received. */
+  // Meldet, ob eine gültige Antwort auf MSP_MODE_RANGES eingetroffen ist.
   bool modeRangesReceived() const { return modeRangesReceived_; }
+  // Liefert den gespeicherten Bereich oder einen leeren Bereich bei ungültigem Index.
   const ModeRange& userModeRange(uint8_t userIndex) const;
 
+  // Prüft, ob ein gültiger USER-Bereich aus einer Terminal-Überschreibung stammt.
   bool isUserModeRangeOverride(uint8_t userIndex) const {
     return userIndex < USER_MODE_COUNT && userModeRangeValid_[userIndex]
         && userModeRangeOverride_[userIndex];
   }
 
+  // Gibt alle verfügbaren USER-Bereiche samt Quelle und aktuellem RC-Zustand aus.
   void printUserModeRanges() const;
 
+  // Setzt einen flüchtigen USER-Bereich, sofern Kanal und Schritte gültig sind.
   void setUserModeRange(uint8_t userIndex, const ModeRange& range);
+  // Setzt und persistiert eine Terminal-Überschreibung des USER-Bereichs.
   void setUserModeOverride(uint8_t userIndex, const ModeRange& range);
+  // Entfernt die Überschreibung und fordert den FC-Bereich erneut an.
   void clearUserModeOverride(uint8_t userIndex);
   
+  // Prüft, ob der aktuelle RC-Wert im Bereich des angegebenen USER-Modus liegt.
   bool isUserModeActive(uint8_t userIndex) const;
-  bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
-  bool rcChannel(const MspFrame& f, uint16_t& value) const;
+  
+  uint8_t getActivePresetSlot();
 
+
+  // Liest einen AUX-Kanal aus dem zuletzt gecachten RC-Frame.
+  bool auxChannel(uint8_t auxIndex, uint16_t& value) const;
+ 
+  // Liefert den zuletzt vom Parser ausgegebenen Frame.
   const MspFrame& lastFrame() const { return last; }
 
   using FrameCallback = void (*)(const MspFrame&);
+  // Registriert den Callback für jeden vollständig geparsten Frame.
   void onFrame(FrameCallback cb) { frameCb = cb; }
 
 private:
@@ -233,13 +271,24 @@ private:
   uint8_t rcChannelCount_ = 0;
   bool rcValuesValid_ = false;
 
+  // Serialisiert und sendet einen MSP-v1-Frame mit angegebener Richtung.
   void messageV1(uint8_t cmd, const uint8_t* payload, uint8_t size, char direction);
+  // Serialisiert und sendet einen MSP-v2-Frame mit angegebener Richtung.
   void messageV2(uint16_t cmd, const uint8_t* payload, uint16_t size, char direction);
 
+  // Lädt persistierte USER-Bereichsüberschreibungen in den Laufzeitzustand.
   void loadSettings();
-  void debugRaw(uint8_t b);
+  // Gibt einen MSP-Frame und erkannte Status-/RC-/DisplayPort-Daten aus.
   void printFrame(const MspFrame& f);
+  // Aktualisiert die Prüfsumme eines MSP-v2-Frames.
   static uint8_t crc8(uint8_t crc, uint8_t a);
+  // Übernimmt USER-Bereiche aus einer gültigen MSP_MODE_RANGES-Antwort.
   void parseModeRanges(const MspFrame& f);
+  // Kopiert gültige RC-Kanalwerte in den internen Cache.
   void cacheRc(const MspFrame& f);
+
+
+// In msp.h deklarieren:
+static const char* mspCmdToString(uint16_t cmd);
+
 };

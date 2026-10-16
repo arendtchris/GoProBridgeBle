@@ -56,6 +56,7 @@ struct ClassNameSpan {
     size_t length;
 };
 
+// Extrahiert den Klassen- oder Funktionsnamen aus der Compiler-Signatur.
 ClassNameSpan getClassName(const char* function)
 {
     if (!function)
@@ -108,6 +109,7 @@ ClassNameSpan getClassName(const char* function)
     return {classBegin, static_cast<size_t>(methodScope - classBegin)};
 }
 
+// Gibt Klassenname und Quellzeile als Präfix für eine Debug-Ausgabe aus.
 void printSourcePrefix(const char* function, int line)
 {
     const ClassNameSpan className = getClassName(function);
