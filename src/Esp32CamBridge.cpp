@@ -57,6 +57,10 @@ class BridgeScanCallbacks : public NimBLEScanCallbacks
     if (advertisedDevice->isAdvertisingService(NimBLEUUID(GoProBle::SERVICE)))
     {
       Esp32CamBridge::instance_->device_ = const_cast<NimBLEAdvertisedDevice *>(advertisedDevice);
+      NimBLEScan* scan = NimBLEDevice::getScan();
+      if(scan->isScanning()){
+          scan->stop();
+      }
     }
   }
 };
@@ -202,19 +206,7 @@ bool Esp32CamBridge::scan(uint32_t timeoutMs)
   scan->setActiveScan(true);
   scan->setInterval(45);
   scan->setWindow(15);
-  scan->start(timeoutMs, false);
-
-  uint32_t t0 = millis();
-  while (!device_ && millis() - t0 < timeoutMs + 500)
-    delay(50);
-  scan->stop();
-
-  if (!device_)
-  {
-    AppLog::println("No GoPro found.");
-    return false;
-  }
-  AppLog::printf("Found: %s\n", device_->getAddress().toString().c_str());
+  scan->start(timeoutMs, false);  
   return true;
 }
 
