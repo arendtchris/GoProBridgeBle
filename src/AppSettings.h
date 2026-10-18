@@ -3,6 +3,9 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include "config.h"
+#include <nvs.h>
+#include <nvs_flash.h>
+ 
 
 /**
  * AppSettings – abgesicherte / persistente Werte in NVS (Preferences)
@@ -50,6 +53,9 @@ public:
   void setLicenseHash(const String& hash);
   // Löscht den gespeicherten Lizenz-Hash.
   void clearLicenseHash();
+
+/** Alle Keys im NVS-Namespace "goprobridge" loggen (ohne Instanz). */
+static void printAll();
 
 private:
   static constexpr const char* NS = "goprobridge";

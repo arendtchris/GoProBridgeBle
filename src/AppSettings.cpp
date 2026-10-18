@@ -169,3 +169,67 @@ void AppSettings::clearLicenseHash() {
     close();
   }
 }
+
+
+void AppSettings::printAll()
+{
+  Serial.println(F("--- NVS namespace \"goprobridge\" ---"));
+
+  nvs_iterator_t it = nullptr;
+  esp_err_t err = nvs_entry_find(NVS_DEFAULT_PART_NAME, NS, NVS_TYPE_ANY, &it);
+
+  if (err != ESP_OK || it == nullptr) {
+    Serial.println(F("  (empty or not available)"));
+    Serial.println(F("--------------------------------"));
+    return;
+  }
+
+  while (err == ESP_OK) {
+    nvs_entry_info_t info;
+    nvs_entry_info(it, &info);
+
+    Preferences p;
+    if (!p.begin(NS, true)) {
+      Serial.printf("  %s: (open failed)\n", info.key);
+      err = nvs_entry_next(&it);
+      continue;
+    }
+
+    switch (info.type) {
+      case NVS_TYPE_U8:
+        Serial.printf("  %s = %u (u8)\n", info.key, (unsigned)p.getUChar(info.key));
+        break;
+      case NVS_TYPE_U16:
+        Serial.printf("  %s = %u (u16)\n", info.key, (unsigned)p.getUShort(info.key));
+        break;
+      case NVS_TYPE_U32:
+        Serial.printf("  %s = %lu (u32)\n", info.key, (unsigned long)p.getUInt(info.key));
+        break;
+      case NVS_TYPE_I32:
+        Serial.printf("  %s = %ld (i32)\n", info.key, (long)p.getInt(info.key));
+        break;
+      case NVS_TYPE_STR: {
+        String s = p.getString(info.key, "");
+        Serial.printf("  %s = \"%s\" (str)\n", info.key, s.c_str());
+        break;
+      }
+      case NVS_TYPE_BLOB: {
+        uint8_t buf[64];
+        size_t n = p.getBytes(info.key, buf, sizeof(buf));
+        Serial.printf("  %s = [", info.key);
+        for (size_t i = 0; i < n; i++)
+          Serial.printf("%02X%s", buf[i], i + 1 < n ? " " : "");
+        Serial.printf("] (blob %u bytes)\n", (unsigned)n);
+        break;
+      }
+      default:
+        Serial.printf("  %s = (type %u)\n", info.key, (unsigned)info.type);
+        break;
+    }
+    p.end();
+    err = nvs_entry_next(&it);
+  }
+
+  nvs_release_iterator(it);
+  Serial.println(F("--------------------------------"));
+}

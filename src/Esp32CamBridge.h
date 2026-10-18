@@ -86,7 +86,10 @@ public:
 
   // Gibt gespeicherte BLE-Bonds im Terminal aus.
   void printBonds();
- 
+  
+  /** BLE-/Bridge-Status auf Serial ausgeben. */
+  void printStatus() const;
+
   // Löscht alle gespeicherten BLE-Bonds.
   bool deleteAllBonds();
   // Löscht den Bond am angegebenen Index.
@@ -102,10 +105,6 @@ public:
 private:
   static constexpr size_t CMD_BUFFER_SIZE = 32;
 
-  // Lädt zwischengespeicherte Peer-Namen aus dem persistenten Speicher.
-  void loadNameStore();
-  // Speichert die bekannten Peer-Namen persistent.
-  void saveNameStore();
   // Wartet begrenzt auf ein von einem BLE-Callback gesetztes Flag.
   bool waitForFlag(volatile bool& flag, uint32_t timeoutMs);
   // Wartet auf die Antwort des zuletzt gesendeten BLE-Kommandos.
@@ -123,6 +122,8 @@ private:
 
   // Formatiert eine NimBLE-UUID für Vergleiche und Protokollausgaben.
   static std::string uuidToStr(const NimBLEUUID& uuid);
+
+  static String peerKey(const String& addr);
 
   Camera cam_;
   MsgAssembler msgAssembler_;
@@ -151,12 +152,13 @@ private:
   std::map<std::string, std::string> peerNames_;
   std::string lastPeerName_;
   std::string lastPeerAddr_;
+  String peerAddr_;
+  static std::string peerKey(const std::string& addr);
 
   friend class BridgeClientCallbacks;
   friend class BridgeScanCallbacks;
   // Verarbeitet eingehende BLE-Notifications und leitet sie an die Kamera weiter.
-  friend void bridgeNotifyCallback(NimBLERemoteCharacteristic* c,
-                                   uint8_t* data, size_t len, bool isNotify);
+  friend void bridgeNotifyCallback(NimBLERemoteCharacteristic* c, uint8_t* data, size_t len, bool isNotify);
 
   static Esp32CamBridge* instance_;
 };

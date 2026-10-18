@@ -310,6 +310,7 @@ void WebTerminal::cmdClearLicense()
 void WebTerminal::cmdBonds()
 {
   bridge_->printBonds();
+  AppSettings::printAll();
 }
 
 void WebTerminal::cmdClearBonds()
@@ -336,25 +337,16 @@ void WebTerminal::cmdBonded(const String &rest)
 {
   if (rest.length() == 0)
   {
-    println("Connect bonded (all indices)…");
-    bridge_->disconnect();
-    delay(300);
-    if (bridge_->connectBondedTryAll())
-      printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-             bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-             bridge_->isEncrypted() ? "yes" : "no");
-    else
-      println("Bond connect failed – bonds / scan?");
     return;
   }
 
   const int idx = rest.toInt();
   if (idx < 0 || idx >= bridge_->getNumBonds())
   {
-    printf("Index 0…%d expected (see bonds)\n",
-           bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
+    printf("Index 0…%d expected (see bonds)\n", bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
     return;
   }
+
   printf("Connect bonded [%d]…\n", idx);
   bridge_->disconnect();
   delay(300);
@@ -382,13 +374,7 @@ void WebTerminal::cmdScan()
 
 void WebTerminal::cmdStatus()
 {
-  printf("Link: %s  Enc: %s\n",
-         bridge_->isConnected() ? "yes" : "no",
-         bridge_->isEncrypted() ? "yes" : "no");
-  if (bridge_->isConnected())
-    printf("Bat %u%%  Rec %s\n",
-           bridge_->camera().getBatteryPercent(),
-           bridge_->camera().isEncoding() ? "ON" : "OFF");
+  bridge_->printStatus();
 }
 
 void WebTerminal::cmdHw()

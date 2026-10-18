@@ -1,0 +1,33 @@
+
+bool Esp32CamBridge::setupNotifications()
+{
+
+  client_->getServices(true);
+  delay(200);
+  NimBLERemoteService *service = client_->getService(goproUUID_);
+  delay(200);
+  if (!service)
+  {
+    SerialDebug.printf("connect::service::notfound");
+    return false;
+  }
+
+  auto chars = service->getCharacteristics(true);
+
+  for (auto *characteristic : chars)
+  {
+    if (characteristic && characteristic->canNotify())
+    {
+      if (characteristic->subscribe(true, bridgeNotifyCallback, true))
+      {
+        SerialDebug.printf("connect::subscribed::%s\n", characteristic->getUUID().toString().c_str());
+      }
+      else
+      {
+        SerialDebug.printf("connect::subscribe::failed::%s\n", characteristic->getUUID().toString().c_str());
+      }
+    }
+  }
+
+  return true;
+}

@@ -16,7 +16,7 @@
 #include "esp_system.h"
 #include "src/SerialDebug.h"
 
-bool appDebug = false;
+bool appDebug = true;
 
 // Always available; AuSerial only begun in KISS mode.
 HardwareSerial FcSerial(1);
@@ -215,9 +215,7 @@ void startBridge()
 
   delay(50);
   bridge.begin();
-  delay(50);
-  if (!bridge.connectAuto(5000))
-    Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
+
 }
 
 // Initialisiert Serial, NVS, Lizenz und die Haupt-Bridge beim Gerätestart.
