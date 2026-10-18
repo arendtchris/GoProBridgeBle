@@ -34,8 +34,7 @@ public:
   bool connect();
   // Verbindet sich mit dem Bond am angegebenen Index.
   bool connectBonded(int index = 0);
-  // Probiert gespeicherte Bonds der Reihe nach bis zur ersten Verbindung.
-  bool connectBondedTryAll();
+ 
   // Liefert die Anzahl gespeicherter BLE-Bonds.
   int  getNumBonds() const;
   // Versucht erst gespeicherte Bonds und startet bei Bedarf einen Scan.
@@ -152,7 +151,8 @@ private:
   std::map<std::string, std::string> peerNames_;
   std::string lastPeerName_;
   std::string lastPeerAddr_;
-  String peerAddr_;
+  std::string  bondedAddr_ = "c2:5f:f4:3e:f4:a8";
+
   static std::string peerKey(const std::string& addr);
 
   friend class BridgeClientCallbacks;

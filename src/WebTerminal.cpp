@@ -348,13 +348,8 @@ void WebTerminal::cmdBonded(const String &rest)
   }
 
   printf("Connect bonded [%d]…\n", idx);
-  bridge_->disconnect();
-  delay(300);
-  if (bridge_->connectBonded(idx))
-    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-           bridge_->isEncrypted() ? "yes" : "no");
-  else
+
+  if (!bridge_->connectBonded(idx))
     println("Bond connect failed");
 }
 
