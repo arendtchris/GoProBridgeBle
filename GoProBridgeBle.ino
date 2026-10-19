@@ -215,6 +215,8 @@ void startBridge()
 
   delay(50);
   bridge.begin();
+
+  delay(50);
   bridge.scan(8000);
 
 }

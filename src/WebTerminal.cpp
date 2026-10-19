@@ -325,12 +325,7 @@ void WebTerminal::cmdReconnect()
   println("Reconnect (up to 10s)…");
   bridge_->disconnect();
   delay(300);
-  if (bridge_->connectAuto(8000))
-    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-           bridge_->isEncrypted() ? "yes" : "no");
-  else
-    println("Connect failed – scan / pairing?");
+   
 }
 
 void WebTerminal::cmdBonded(const String &rest)

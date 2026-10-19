@@ -37,8 +37,7 @@ public:
  
   // Liefert die Anzahl gespeicherter BLE-Bonds.
   int  getNumBonds() const;
-  // Versucht erst gespeicherte Bonds und startet bei Bedarf einen Scan.
-  bool connectAuto(uint32_t scanTimeoutMs = 5000);
+
   // Trennt BLE und setzt den Verbindungszustand zurück.
   void disconnect();
   // Führt periodische Verbindungs- und Statusarbeiten aus.

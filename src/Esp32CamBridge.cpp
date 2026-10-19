@@ -352,52 +352,6 @@ int Esp32CamBridge::getNumBonds() const
   return NimBLEDevice::getNumBonds();
 }
 
-bool Esp32CamBridge::connectAuto(uint32_t scanTimeoutMs)
-{
-  int nBonds = NimBLEDevice::getNumBonds();
-  Serial.printf("=== Bonded devices (%d) ===\n", nBonds);
-  for (int i = 0; i < nBonds; i++)
-  {
-    auto a = NimBLEDevice::getBondedAddress(i);
-    std::string as = std::string(a.toString().c_str());
-    Serial.printf("  [%d] %s \"%s\"\n", i, as.c_str(), getPeerName(as).c_str());
-  }
-
-  device_ = nullptr;
-  NimBLEScan *sc = NimBLEDevice::getScan();
-  sc->setScanCallbacks(new BridgeScanCallbacks(), false);
-  sc->setActiveScan(true);
-  sc->start(scanTimeoutMs > 3000 ? 2500 : scanTimeoutMs, false);
-  uint32_t t0 = millis();
-  while (!device_ && millis() - t0 < 2800)
-    delay(30);
-  sc->stop();
-
-  if (device_)
-  {
-    std::string found = std::string(device_->getAddress().toString().c_str());
-    for (int i = 0; i < nBonds; i++)
-    {
-      if (found == std::string(NimBLEDevice::getBondedAddress(i).toString().c_str()))
-      {
-        Serial.println("[Bridge] Scan match with bond – connect");
-        return connect();
-      }
-    }
-    Serial.println("[Bridge] Scan device not bonded – connect anyway");
-    return connect();
-  }
-
-  for (int i = 0; i < nBonds; i++)
-  {
-    if (connectBonded(i))
-      return true;
-  }
-  if (scan(scanTimeoutMs) && connect())
-    return true;
-  return false;
-}
-
 void Esp32CamBridge::disconnect()
 {
   wantConnected_ = false;
