@@ -350,16 +350,10 @@ void WebTerminal::cmdBonded(const String &rest)
 
 void WebTerminal::cmdScan()
 {
-  println("Scan 8s (FEA6 or name GoPro)…");
+  
   if (!bridge_->scan(8000))
     return;
-  println("Found, connecting…");
-  if (bridge_->connect())
-    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-           bridge_->isEncrypted() ? "yes" : "no");
-  else
-    println("Connect/GATT failed – try scan again");
+  
 }
 
 void WebTerminal::cmdStatus()

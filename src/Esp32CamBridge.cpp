@@ -669,17 +669,17 @@ void Esp32CamBridge::printStatus() const
   const bool clientExists = (client_ != nullptr);
   const bool clientConn = clientExists && client_->isConnected();
 
-  Serial.printf("  connected_     : %s\n", connected_ ? "yes" : "no");
-  Serial.printf("  client->conn   : %s\n", clientConn ? "yes" : "no");
-  Serial.printf("  encrypted_     : %s\n", encrypted_ ? "yes" : "no");
-  Serial.printf("  bonded_        : %s\n", bonded_ ? "yes" : "no");
-  Serial.printf("  wantConnected_ : %s\n", wantConnected_ ? "yes" : "no");
-  Serial.printf("  scanning       : %s\n", scanning ? "yes" : "no");
-  Serial.printf("  client object  : %s\n", clientExists ? "yes" : "no");
-  Serial.printf("  scan device_   : %s\n", device_ ? "set" : "null");
-  Serial.printf("  characteristics: %u\n", (unsigned)characteristics_.size());
-  Serial.printf("  presetsQueried : %s\n", presetsQueried_ ? "yes" : "no");
-  Serial.printf("  bonds (NVS)    : %d\n", NimBLEDevice::getNumBonds());
+  AppLog::printf("  connected_     : %s\n", connected_ ? "yes" : "no");
+  AppLog::printf("  client->conn   : %s\n", clientConn ? "yes" : "no");
+  AppLog::printf("  encrypted_     : %s\n", encrypted_ ? "yes" : "no");
+  AppLog::printf("  bonded_        : %s\n", bonded_ ? "yes" : "no");
+  AppLog::printf("  wantConnected_ : %s\n", wantConnected_ ? "yes" : "no");
+  AppLog::printf("  scanning       : %s\n", scanning ? "yes" : "no");
+  AppLog::printf("  client object  : %s\n", clientExists ? "yes" : "no");
+  AppLog::printf("  scan device_   : %s\n", device_ ? "set" : "null");
+  AppLog::printf("  characteristics: %u\n", (unsigned)characteristics_.size());
+  AppLog::printf("  presetsQueried : %s\n", presetsQueried_ ? "yes" : "no");
+  AppLog::printf("  bonds (NVS)    : %d\n", NimBLEDevice::getNumBonds());
 
   if (!lastPeerAddr_.empty() || !lastPeerName_.empty())
   {
