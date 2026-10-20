@@ -368,6 +368,16 @@ void Esp32CamBridge::update()
   if (device_)
   {
     connect();
+    return;
+  }
+  if (!client_)
+  {
+
+    if (!NimBLEDevice::getScan()->isScanning())
+    {
+      delay(200);
+      scan(12000);
+    }
   }
 }
 

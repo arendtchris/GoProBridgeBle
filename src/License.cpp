@@ -3,10 +3,7 @@
 #include <cstring>
 #include "esp_mac.h"
 
-// Factory-Whitelist (eFuse-MAC)
 static const uint64_t kLicensedDevices[] = {};
-
-License::License(AppSettings& settings) : settings_(settings) {}
 
 void License::setSalt(const char* salt) {
   if (salt && salt[0]) salt_ = salt;
@@ -14,14 +11,12 @@ void License::setSalt(const char* salt) {
 
 String License::deviceId() const {
   uint8_t mac[6] = {0};
-
   esp_read_mac(mac, ESP_MAC_WIFI_STA);
-
   char buf[40];
-  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-0x%02X%02X%02X%02X%02X%02X", mac[5], mac[4], mac[3], mac[2], mac[1], mac[0]);
+  snprintf(buf, sizeof(buf), "CAMBRIDGE-ESP32-0x%02X%02X%02X%02X%02X%02X",
+           mac[5], mac[4], mac[3], mac[2], mac[1], mac[0]);
   return String(buf);
 }
-
 
 String License::sha256Hex(const String& input) {
   uint8_t hash[32];
@@ -46,10 +41,8 @@ String License::expectedHash() const {
   return sha256Hex(deviceId() + String(salt_));
 }
 
- 
-
 bool License::isStoredLicensed() const {
-  String stored = settings_.getLicenseHash();
+  String stored = AppSettings::getLicenseHash();
   if (stored.length() == 0) return false;
   return stored.equalsIgnoreCase(expectedHash());
 }
@@ -78,16 +71,15 @@ bool License::activate(const String& serverHash) {
     return false;
   }
 
-  settings_.setLicenseHash(localHash);
+  AppSettings::setLicenseHash(localHash);
   active_ = true;
   Serial.println(F("LICENSE ACTIVE (saved)"));
   return true;
 }
 
 void License::clear() {
-  settings_.clearLicenseHash();
+  AppSettings::clearLicenseHash();
   active_ = false;
- 
   Serial.println("License hash cleared");
 }
 

@@ -122,8 +122,8 @@ bool MspParser::feed(uint8_t inputbyte, MspFrame &out)
 }
 
 // Bindet den MSP-Zugriff an Einstellungen und übernimmt den Debug-Startzustand.
-MSP::MSP(AppSettings &settings, bool debug)
-    : settings_(settings), port(nullptr), debugEnabled(debug), frameCb(nullptr) {}
+MSP::MSP(bool debug)
+    : port(nullptr), debugEnabled(debug), frameCb(nullptr) {}
 
 // Lädt persistierte USER-Modus-Bereiche in den flüchtigen Laufzeitzustand.
 void MSP::loadSettings()
@@ -131,7 +131,7 @@ void MSP::loadSettings()
   for (uint8_t i = 0; i < USER_MODE_COUNT; i++)
   {
     uint8_t aux = 0, start = 0, end = 0;
-    if (settings_.getUserModeOverride(i, aux, start, end))
+    if (AppSettings::getUserModeOverride(i, aux, start, end))
     {
       setUserModeRange(i, {aux, start, end});
       userModeRangeOverride_[i] = true;
@@ -508,7 +508,7 @@ void MSP::setUserModeOverride(uint8_t userIndex, const ModeRange &range)
 
   setUserModeRange(userIndex, range);
   userModeRangeOverride_[userIndex] = true;
-  settings_.setUserModeOverride(userIndex, range.auxChannel, range.startStep, range.endStep);
+  AppSettings::setUserModeOverride(userIndex, range.auxChannel, range.startStep, range.endStep);
 }
 
 // Entfernt eine USER-Bereichsüberschreibung und fordert FC-Werte erneut an.
@@ -517,7 +517,7 @@ void MSP::clearUserModeOverride(uint8_t userIndex)
   if (userIndex >= USER_MODE_COUNT)
     return;
 
-  settings_.clearUserModeOverride(userIndex);
+  AppSettings::clearUserModeOverride(userIndex);
   userModeRangeOverride_[userIndex] = false;
   userModeRangeValid_[userIndex] = false;
   userModeRanges_[userIndex] = {};
@@ -636,7 +636,7 @@ uint8_t MSP::getActivePresetSlot()
   for (uint8_t i = 1; i < MSP::USER_MODE_COUNT; i++)
   {
     const bool active = isUserModeActive(i);
-    const uint8_t slot = settings_.getUserPresetSlot(i);
+    const uint8_t slot = AppSettings::getUserPresetSlot(i);
 
     if (active && slot != AppSettings::PRESET_SLOT_DISABLED)
     {
