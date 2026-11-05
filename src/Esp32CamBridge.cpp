@@ -221,6 +221,17 @@ bool Esp32CamBridge::finishConnect()
   delay(50);
   registerSettingUpdates();
   delay(50);
+  cam_.queryWait().begin(GoProProtocol::Command::GET_SETTING_VALUES);
+  if (!querySettings())
+  {
+    cam_.queryWait().clearDone();
+    AppLog::println("Initial settings query failed: BLE TX failed");
+  }
+  else if (!cam_.queryWait().wait(3000))
+  {
+    AppLog::println("Initial settings query failed: BLE timeout / error");
+  }
+  delay(50);
   if (queryAvailablePresets())
     presetsQueried_ = true;
   delay(50);
