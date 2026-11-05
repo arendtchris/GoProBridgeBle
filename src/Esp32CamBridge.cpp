@@ -626,6 +626,18 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
   }
   if (statusOut)
     *statusOut = 0;
+
+  cam_.queryWait().begin(GoProProtocol::Command::GET_SETTING_VALUES);
+  if (!querySettings())
+  {
+    cam_.queryWait().clearDone();
+    AppLog::println("Settings refresh after update failed: BLE TX failed");
+  }
+  else if (!cam_.queryWait().wait(3000))
+  {
+    AppLog::println("Settings refresh after update failed: BLE timeout / error");
+  }
+
   return true;
 }
 
