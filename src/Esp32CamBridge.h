@@ -161,3 +161,30 @@ private:
 
   static Esp32CamBridge* instance_;
 };
+
+static const char* bleDisconnectReasonToStr(int reason)
+{
+  // NimBLE: HCI-Fehler oft als 0x200 + hci_code
+  const int hci = (reason >= 0x200 && reason < 0x300) ? (reason - 0x200) : reason;
+
+  switch (hci) {
+    case 0x05: return "Authentication Failure";
+    case 0x08: return "Connection Timeout";
+    case 0x13: return "Remote User Terminated";
+    case 0x16: return "Local Host Terminated";
+    case 0x1A: return "Unsupported Remote Feature";
+    case 0x3B: return "Unacceptable Connection Parameters";
+    case 0x3D: return "Connection Failed to be Established";
+    case 0x3E: return "Connection Failed to be Established";
+    default:   break;
+  }
+
+  switch (reason) {
+    case 0x00: return "Success / Unknown";
+    case 520:  return "Connection Timeout";           // 0x208
+    case 531:  return "Remote User Terminated";       // 0x213
+    case 534:  return "Local Host Terminated";        // 0x216
+    case 543:  return "Unacceptable Connection Parameters"; // 0x21F
+    default:   return "Unknown";
+  }
+}
