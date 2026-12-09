@@ -10,8 +10,8 @@
 // ---------------------------------------------------------------------------
 // FC link mode values (stored in NVS key "fc_link", default = BETAFLIGHT)
 // ---------------------------------------------------------------------------
-#define FC_LINK_BETAFLIGHT         0   // MSP peer, Custom OSD
-#define FC_LINK_KISS_PASSTHROUGH   1   // FC ↔ Air Unit + DisplayPort inject
+#define FC_LINK_BETAFLIGHT         1   // MSP peer, Custom OSD
+#define FC_LINK_KISS_PASSTHROUGH   0   // FC ↔ Air Unit + DisplayPort inject
 
 // ---------------------------------------------------------------------------
 // MSP UART
