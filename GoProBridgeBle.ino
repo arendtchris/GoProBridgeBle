@@ -3,6 +3,7 @@
  * ESP32: GoPro BLE + FC MSP (Betaflight peer OR KISS passthrough) + WebTerminal
  *
  * FC link mode is a runtime soft-switch (NVS + terminal "fc").
+ * Branch: feature/optimize-ble-connection-workflow (AppSettings static)
  */
 
 #include <Arduino.h>
@@ -24,9 +25,8 @@ HardwareSerial AuSerial(0);
 
 Esp32CamBridge bridge;
 WebTerminal web;
-AppSettings settings;
-License license(settings);
-MSP msp(settings, appDebug);
+License license;
+MSP msp(appDebug);
 MspPassthrough passthrough;
 
 static bool userPresetActive[MSP::USER_MODE_COUNT] = {};
@@ -34,18 +34,15 @@ static bool mspLinkStarted_ = false;
 
 void startBridge();
 
-// Meldet, ob der gespeicherte FC-Link-Modus den KISS-Passthrough verwendet.
 static bool useKiss()
 {
-  return settings.isKissPassthrough();
+  return AppSettings::isKissPassthrough();
 }
 
-// Verarbeitet MSP-Status, RC-Modi und GoPro-Kommandos aus empfangenen Frames.
 void onMspFrame(const MspFrame &f)
 {
   if (!f.valid)
     return;
-  // stop on arm even if cam not connected
   if (f.cmd == MSP_STATUS)
   {
     if (msp.isArmed(f))
@@ -55,7 +52,6 @@ void onMspFrame(const MspFrame &f)
     return;
   }
 
-  // section only valid for connected cam
   if (!bridge.isConnected())
   {
     return;
@@ -64,7 +60,6 @@ void onMspFrame(const MspFrame &f)
   {
 
   case MSP_RC:
-    // KISS passthrough: RC not fed through msp.update() — inject cache.
     if (useKiss())
       msp.applyRcFrame(f);
 
@@ -74,7 +69,6 @@ void onMspFrame(const MspFrame &f)
 
     return;
 
-  // ---- GoPro CMS via MSP2 (Betaflight peer) ----
   case MSP2_GP_SET_SETTING:
   {
     const uint8_t settingId = f.payload[0];
@@ -82,7 +76,6 @@ void onMspFrame(const MspFrame &f)
     Serial.printf("[MSP] SET  settingId=0x%02X value=0x%02X\n", settingId, value);
     uint8_t statusOut = 2;
     const bool ok = bridge.setSetting(settingId, f.payload + 1, 1, &statusOut, 3000);
-    // statusOut: 0=ok, 1=error, 2=not connected, 3=bad args, 4=timeout
     msp.sendSetResult(settingId, ok ? 0 : statusOut, &value, 1);
     return;
   }
@@ -118,7 +111,6 @@ void onMspFrame(const MspFrame &f)
     const uint8_t settingId = f.payload[0];
     Serial.printf("[MSP] CAPS settingId=0x%02X\n", settingId);
 
-    // Fire BLE query (begin is inside querySettingCapabilities) and wait.
     if (!bridge.querySettingCapabilities(settingId))
     {
       Serial.println("[MSP] CAPS: BLE TX failed");
@@ -146,7 +138,6 @@ void onMspFrame(const MspFrame &f)
   }
 }
 
-// Sendet Kamera-OSD-Zeilen oder einen Offline-Hinweis über DisplayPort.
 void injectOsd()
 {
   char l0[32], l1[32], l2[32], l3[32];
@@ -168,7 +159,6 @@ void injectOsd()
   }
 }
 
-// Aktualisiert die vier benutzerdefinierten OSD-Zeilen des Betaflight-Peers.
 void updateOsdFromCamera()
 {
   char l0[32], l1[32], l2[32], l3[32];
@@ -190,7 +180,6 @@ void updateOsdFromCamera()
   }
 }
 
-// Startet Web-Terminal, ausgewählten MSP-Link und die GoPro-BLE-Verbindung.
 void startBridge()
 {
   SerialDebug.setDebug(appDebug);
@@ -215,18 +204,18 @@ void startBridge()
 
   delay(50);
   bridge.begin();
+
   delay(50);
-  if (!bridge.connectAuto(5000))
-    Serial.println("!!! GoPro not connected – MSP active, BLE config via web");
+  bridge.scan(8000);
+
 }
 
-// Initialisiert Serial, NVS, Lizenz und die Haupt-Bridge beim Gerätestart.
 void setup()
 {
   Serial.begin(115200);
   delay(300);
-  settings.begin();
-  web.configure(bridge, msp, settings, license);
+  AppSettings::begin();
+  web.configure(bridge, msp, license);
   Serial.println();
   Serial.println("========================================");
   Serial.printf("  %s  GoPro + MSP Bridge\n", GO_PRO_BRIDGE);
@@ -240,7 +229,6 @@ void setup()
     Serial.println(F("Waiting for LICENSE:<hash> (or factory whitelist)…"));
 }
 
-// Bedient MSP/BLE/WebSocket und taktet RC-, Status- und OSD-Abfragen.
 void loop()
 {
 

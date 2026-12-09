@@ -165,12 +165,10 @@ static void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *, AwsEventType typ
     s_terminal->handleUserCommand(msg);
 }
 
-void WebTerminal::configure(Esp32CamBridge &bridge, MSP &msp, AppSettings &settings,
-                            License &license)
+void WebTerminal::configure(Esp32CamBridge &bridge, MSP &msp, License &license)
 {
   bridge_ = &bridge;
   msp_ = &msp;
-  settings_ = &settings;
   license_ = &license;
 
   s_terminal = this;
@@ -310,6 +308,7 @@ void WebTerminal::cmdClearLicense()
 void WebTerminal::cmdBonds()
 {
   bridge_->printBonds();
+  AppSettings::printAll();
 }
 
 void WebTerminal::cmdClearBonds()
@@ -324,71 +323,40 @@ void WebTerminal::cmdReconnect()
   println("Reconnect (up to 10s)…");
   bridge_->disconnect();
   delay(300);
-  if (bridge_->connectAuto(8000))
-    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-           bridge_->isEncrypted() ? "yes" : "no");
-  else
-    println("Connect failed – scan / pairing?");
+   
 }
 
 void WebTerminal::cmdBonded(const String &rest)
 {
   if (rest.length() == 0)
   {
-    println("Connect bonded (all indices)…");
-    bridge_->disconnect();
-    delay(300);
-    if (bridge_->connectBondedTryAll())
-      printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-             bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-             bridge_->isEncrypted() ? "yes" : "no");
-    else
-      println("Bond connect failed – bonds / scan?");
     return;
   }
 
   const int idx = rest.toInt();
   if (idx < 0 || idx >= bridge_->getNumBonds())
   {
-    printf("Index 0…%d expected (see bonds)\n",
-           bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
+    printf("Index 0…%d expected (see bonds)\n", bridge_->getNumBonds() > 0 ? bridge_->getNumBonds() - 1 : 0);
     return;
   }
+
   printf("Connect bonded [%d]…\n", idx);
-  bridge_->disconnect();
-  delay(300);
-  if (bridge_->connectBonded(idx))
-    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-           bridge_->isEncrypted() ? "yes" : "no");
-  else
+
+  if (!bridge_->connectBonded(idx))
     println("Bond connect failed");
 }
 
 void WebTerminal::cmdScan()
 {
-  println("Scan 8s (FEA6 or name GoPro)…");
+  
   if (!bridge_->scan(8000))
     return;
-  println("Found, connecting…");
-  if (bridge_->connect())
-    printf("GoPro connected  Name=\"%s\"  enc=%s\n",
-           bridge_->getLastPeerName().empty() ? "-" : bridge_->getLastPeerName().c_str(),
-           bridge_->isEncrypted() ? "yes" : "no");
-  else
-    println("Connect/GATT failed – try scan again");
+  
 }
 
 void WebTerminal::cmdStatus()
 {
-  printf("Link: %s  Enc: %s\n",
-         bridge_->isConnected() ? "yes" : "no",
-         bridge_->isEncrypted() ? "yes" : "no");
-  if (bridge_->isConnected())
-    printf("Bat %u%%  Rec %s\n",
-           bridge_->camera().getBatteryPercent(),
-           bridge_->camera().isEncoding() ? "ON" : "OFF");
+  bridge_->printStatus();
 }
 
 void WebTerminal::cmdHw()
@@ -663,7 +631,7 @@ void WebTerminal::cmdUser(const String &rest)
     println("  USER1: REC (shutter)");
     for (uint8_t u = 1; u <= 3; ++u)
     {
-      const uint8_t slot = settings_->getUserPresetSlot(u);
+      const uint8_t slot = AppSettings::getUserPresetSlot(u);
       if (slot == AppSettings::PRESET_SLOT_DISABLED)
         printf("  USER%u: disabled\n", u + 1);
       else
@@ -691,9 +659,9 @@ void WebTerminal::cmdUser(const String &rest)
       println("Usage: user clear <2|3|4>");
       return;
     }
-    settings_->clearUserPresetSlot((uint8_t)(user - 1));
+    AppSettings::clearUserPresetSlot((uint8_t)(user - 1));
     printf("USER%u reset to default slot %u\n", user,
-           settings_->getUserPresetSlot((uint8_t)(user - 1)));
+           AppSettings::getUserPresetSlot((uint8_t)(user - 1)));
     return;
   }
 
@@ -728,7 +696,7 @@ void WebTerminal::cmdUser(const String &rest)
     }
     slot = (uint8_t)s;
   }
-  settings_->setUserPresetSlot((uint8_t)(user - 1), slot);
+  AppSettings::setUserPresetSlot((uint8_t)(user - 1), slot);
   if (slot == AppSettings::PRESET_SLOT_DISABLED)
     printf("USER%u → disabled (saved)\n", user);
   else
@@ -783,12 +751,8 @@ void WebTerminal::cmdLoad(const String &rest)
 
 void WebTerminal::cmdFc(const String &rest)
 {
-  if (!settings_) {
-    println("Settings not ready");
-    return;
-  }
   if (rest.length() == 0) {
-    const uint8_t m = settings_->getFcLinkMode();
+    const uint8_t m = AppSettings::getFcLinkMode();
     printf("FC link: %s  (fc bf | fc kiss)\n",
            m == FC_LINK_KISS_PASSTHROUGH ? "KISS passthrough" : "Betaflight");
     return;
@@ -797,13 +761,13 @@ void WebTerminal::cmdFc(const String &rest)
   arg.toLowerCase();
   arg.trim();
   if (arg == "bf" || arg == "betaflight" || arg == "0") {
-    settings_->setFcLinkMode(FC_LINK_BETAFLIGHT);
+    AppSettings::setFcLinkMode(FC_LINK_BETAFLIGHT);
     println("FC link → Betaflight (MSP peer)");
     println("Reboot required (reset or power-cycle)");
     return;
   }
   if (arg == "kiss" || arg == "1") {
-    settings_->setFcLinkMode(FC_LINK_KISS_PASSTHROUGH);
+    AppSettings::setFcLinkMode(FC_LINK_KISS_PASSTHROUGH);
     println("FC link → KISS passthrough (FC↔AU + DisplayPort)");
     println("Reboot required (reset or power-cycle)");
     return;
@@ -813,7 +777,7 @@ void WebTerminal::cmdFc(const String &rest)
 
 void WebTerminal::handleUserCommand(const String &cmd)
 {
-  if (!bridge_ || !msp_ || !settings_ || !license_)
+  if (!bridge_ || !msp_ || !license_)
     return;
 
   String c = cmd;

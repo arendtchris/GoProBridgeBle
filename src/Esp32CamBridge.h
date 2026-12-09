@@ -34,12 +34,10 @@ public:
   bool connect();
   // Verbindet sich mit dem Bond am angegebenen Index.
   bool connectBonded(int index = 0);
-  // Probiert gespeicherte Bonds der Reihe nach bis zur ersten Verbindung.
-  bool connectBondedTryAll();
+ 
   // Liefert die Anzahl gespeicherter BLE-Bonds.
   int  getNumBonds() const;
-  // Versucht erst gespeicherte Bonds und startet bei Bedarf einen Scan.
-  bool connectAuto(uint32_t scanTimeoutMs = 5000);
+
   // Trennt BLE und setzt den Verbindungszustand zurück.
   void disconnect();
   // Führt periodische Verbindungs- und Statusarbeiten aus.
@@ -86,7 +84,10 @@ public:
 
   // Gibt gespeicherte BLE-Bonds im Terminal aus.
   void printBonds();
- 
+  
+  /** BLE-/Bridge-Status auf Serial ausgeben. */
+  void printStatus() const;
+
   // Löscht alle gespeicherten BLE-Bonds.
   bool deleteAllBonds();
   // Löscht den Bond am angegebenen Index.
@@ -102,10 +103,6 @@ public:
 private:
   static constexpr size_t CMD_BUFFER_SIZE = 32;
 
-  // Lädt zwischengespeicherte Peer-Namen aus dem persistenten Speicher.
-  void loadNameStore();
-  // Speichert die bekannten Peer-Namen persistent.
-  void saveNameStore();
   // Wartet begrenzt auf ein von einem BLE-Callback gesetztes Flag.
   bool waitForFlag(volatile bool& flag, uint32_t timeoutMs);
   // Wartet auf die Antwort des zuletzt gesendeten BLE-Kommandos.
@@ -123,6 +120,8 @@ private:
 
   // Formatiert eine NimBLE-UUID für Vergleiche und Protokollausgaben.
   static std::string uuidToStr(const NimBLEUUID& uuid);
+
+  static String peerKey(const String& addr);
 
   Camera cam_;
   MsgAssembler msgAssembler_;
@@ -151,12 +150,41 @@ private:
   std::map<std::string, std::string> peerNames_;
   std::string lastPeerName_;
   std::string lastPeerAddr_;
+  std::string  bondedAddr_ = "c2:5f:f4:3e:f4:a8";
+
+  static std::string peerKey(const std::string& addr);
 
   friend class BridgeClientCallbacks;
   friend class BridgeScanCallbacks;
   // Verarbeitet eingehende BLE-Notifications und leitet sie an die Kamera weiter.
-  friend void bridgeNotifyCallback(NimBLERemoteCharacteristic* c,
-                                   uint8_t* data, size_t len, bool isNotify);
+  friend void bridgeNotifyCallback(NimBLERemoteCharacteristic* c, uint8_t* data, size_t len, bool isNotify);
 
   static Esp32CamBridge* instance_;
 };
+
+static const char* bleDisconnectReasonToStr(int reason)
+{
+  // NimBLE: HCI-Fehler oft als 0x200 + hci_code
+  const int hci = (reason >= 0x200 && reason < 0x300) ? (reason - 0x200) : reason;
+
+  switch (hci) {
+    case 0x05: return "Authentication Failure";
+    case 0x08: return "Connection Timeout";
+    case 0x13: return "Remote User Terminated";
+    case 0x16: return "Local Host Terminated";
+    case 0x1A: return "Unsupported Remote Feature";
+    case 0x3B: return "Unacceptable Connection Parameters";
+    case 0x3D: return "Connection Failed to be Established";
+    case 0x3E: return "Connection Failed to be Established";
+    default:   break;
+  }
+
+  switch (reason) {
+    case 0x00: return "Success / Unknown";
+    case 520:  return "Connection Timeout";           // 0x208
+    case 531:  return "Remote User Terminated";       // 0x213
+    case 534:  return "Local Host Terminated";        // 0x216
+    case 543:  return "Unacceptable Connection Parameters"; // 0x21F
+    default:   return "Unknown";
+  }
+}
