@@ -104,6 +104,22 @@ void AppSettings::clearUserPresetSlot(uint8_t userIndex) {
   p.end();
 }
 
+uint8_t AppSettings::getCameraType() {
+  Preferences p;
+  if (!p.begin(NS, true)) return CAMERA_GOPRO;
+  const uint8_t type = p.getUChar(KEY_CAMERA, CAMERA_GOPRO);
+  p.end();
+  return type == CAMERA_BLACKMAGIC ? CAMERA_BLACKMAGIC : CAMERA_GOPRO;
+}
+
+void AppSettings::setCameraType(uint8_t type) {
+  if (type != CAMERA_GOPRO && type != CAMERA_BLACKMAGIC) return;
+  Preferences p;
+  if (!p.begin(NS, false)) return;
+  p.putUChar(KEY_CAMERA, type);
+  p.end();
+}
+
 uint8_t AppSettings::getFcLinkMode() {
   Preferences p;
   if (!p.begin(NS, true)) return FC_LINK_BETAFLIGHT;

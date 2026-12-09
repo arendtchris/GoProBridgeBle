@@ -4,6 +4,7 @@
 
 #include "Esp32CamBridge.h"
 #include "AppLog.h"
+#include "AppSettings.h"
 #include "config.h"
 
 #include <Preferences.h>
@@ -116,7 +117,7 @@ void bridgeNotifyCallback(NimBLERemoteCharacteristic *characteristic, uint8_t *d
 }
 
 // ---- Construction / Setup ----
-Esp32CamBridge::Esp32CamBridge()
+Esp32CamBridge::Esp32CamBridge() : blackmagicBle_(blackmagicCamera_)
 {
   instance_ = this;
 }
@@ -138,9 +139,12 @@ bool Esp32CamBridge::begin()
 {
   NimBLEDevice::init("");
   NimBLEDevice::setSecurityAuth(BLE_SM_PAIR_AUTHREQ_BOND | BLE_SM_PAIR_AUTHREQ_MITM);
-  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
+  useBlackmagic_ = AppSettings::getCameraType() == AppSettings::CAMERA_BLACKMAGIC;
+  NimBLEDevice::setSecurityIOCap(useBlackmagic_ ? BLE_HS_IO_KEYBOARD_ONLY : BLE_HS_IO_NO_INPUT_OUTPUT);
   NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
   NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
+  if (useBlackmagic_ && !blackmagicBle_.begin())
+    return false;
   return true;
 }
 
@@ -194,6 +198,8 @@ std::string Esp32CamBridge::getPeerName(const std::string &addr) const
 // ---- Scan / Connect ----
 bool Esp32CamBridge::scan(uint32_t timeoutMs)
 {
+  if (useBlackmagic_)
+    return blackmagicBle_.scan(timeoutMs);
   SerialDebug.printf("scan\n");
   // AppLog::println("Scanning...");
   device_ = nullptr;
@@ -242,6 +248,8 @@ bool Esp32CamBridge::finishConnect()
 
 bool Esp32CamBridge::connect()
 {
+  if (useBlackmagic_)
+    return blackmagicBle_.connect();
   // check if we have a scan device and a client before attempting to connect
   if (!device_)
   {
@@ -299,6 +307,8 @@ bool Esp32CamBridge::connect()
 
 bool Esp32CamBridge::connectBonded(int index)
 {
+  if (useBlackmagic_)
+    return blackmagicBle_.connectBonded(index);
   int n = NimBLEDevice::getNumBonds();
   if (index < 0 || index >= n)
   {
@@ -365,6 +375,11 @@ int Esp32CamBridge::getNumBonds() const
 
 void Esp32CamBridge::disconnect()
 {
+  if (useBlackmagic_)
+  {
+    blackmagicBle_.disconnect();
+    return;
+  }
   wantConnected_ = false;
 
   if (client_ && client_->isConnected())
@@ -376,6 +391,11 @@ void Esp32CamBridge::disconnect()
 
 void Esp32CamBridge::update()
 {
+  if (useBlackmagic_)
+  {
+    blackmagicBle_.update();
+    return;
+  }
   if (device_)
   {
     connect();
@@ -467,6 +487,11 @@ bool Esp32CamBridge::sendSession5KeepAlive()
 
 bool Esp32CamBridge::shutter(bool on)
 {
+  if (useBlackmagic_)
+  {
+    Serial.println("[Blackmagic] REC/STOP command mapping is not configured yet.");
+    return false;
+  }
   size_t n = cam_.buildShutter(on, cmdBuf_);
   if (!n)
     return false;
@@ -643,6 +668,8 @@ bool Esp32CamBridge::setSetting(uint8_t settingId, const uint8_t *value, uint8_t
 
 bool Esp32CamBridge::applyUserModeShutter(bool active)
 {
+  if (useBlackmagic_)
+    return false;
   const int8_t state = active ? 1 : 0;
   if (state == lastUserModeShutterState_)
     return false;
@@ -694,6 +721,11 @@ std::string Esp32CamBridge::peerKey(const std::string &addr)
 
 void Esp32CamBridge::printStatus() const
 {
+  if (useBlackmagic_)
+  {
+    blackmagicBle_.printStatus();
+    return;
+  }
   Serial.println(F("--- BLE Bridge Status ---"));
 
   const bool scanning = NimBLEDevice::getScan() &&

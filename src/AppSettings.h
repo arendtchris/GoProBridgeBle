@@ -30,6 +30,12 @@ public:
   static void setUserPresetSlot(uint8_t userIndex, uint8_t presetIndex);
   static void clearUserPresetSlot(uint8_t userIndex);
 
+  // ---- Camera selection ----
+  static constexpr uint8_t CAMERA_GOPRO = 0;
+  static constexpr uint8_t CAMERA_BLACKMAGIC = 1;
+  static uint8_t getCameraType();
+  static void setCameraType(uint8_t type);
+
   // ---- FC link mode ----
   static uint8_t getFcLinkMode();
   static void setFcLinkMode(uint8_t mode);
@@ -49,4 +55,5 @@ private:
   static constexpr const char* NS = "goprobridge";
   static constexpr const char* KEY_LIC = "lic_hash";
   static constexpr const char* KEY_FC_LINK = "fc_link";
+  static constexpr const char* KEY_CAMERA = "camera";
 };

@@ -41,6 +41,7 @@ enum class TermCmd : uint8_t {
   Presets,
   Load,
   Fc,
+  Camera,
 };
 
 // Ordnet den ersten Befehlsbegriff samt unterstützten Aliasnamen einem Befehl zu.
@@ -69,6 +70,7 @@ static TermCmd parseTermCmd(const String &word)
   if (word == "presets") return TermCmd::Presets;
   if (word == "load") return TermCmd::Load;
   if (word == "fc") return TermCmd::Fc;
+  if (word == "camera") return TermCmd::Camera;
   return TermCmd::Unknown;
 }
 
@@ -292,6 +294,9 @@ void WebTerminal::cmdHelp()
   println("  fc               Show FC link mode");
   println("  fc bf            Betaflight MSP peer (reboot)");
   println("  fc kiss          KISS passthrough (reboot)");
+  println("  camera           Show selected camera");
+  println("  camera gopro     Select GoPro (reboot)");
+  println("  camera bm        Select Blackmagic (reboot)");
   println("  help             This help");
 }
 
@@ -775,6 +780,33 @@ void WebTerminal::cmdFc(const String &rest)
   println("Usage: fc | fc bf | fc kiss");
 }
 
+void WebTerminal::cmdCamera(const String &rest)
+{
+  if (!rest.length())
+  {
+    const uint8_t type = AppSettings::getCameraType();
+    println(type == AppSettings::CAMERA_BLACKMAGIC ? "Camera: Blackmagic" : "Camera: GoPro");
+    return;
+  }
+
+  String choice = rest;
+  choice.toLowerCase();
+  choice.trim();
+  if (choice == "bm" || choice == "blackmagic")
+    AppSettings::setCameraType(AppSettings::CAMERA_BLACKMAGIC);
+  else if (choice == "gopro" || choice == "go pro")
+    AppSettings::setCameraType(AppSettings::CAMERA_GOPRO);
+  else
+  {
+    println("Usage: camera | camera gopro | camera bm");
+    return;
+  }
+
+  println("Camera selection saved. Restarting…");
+  delay(250);
+  ESP.restart();
+}
+
 void WebTerminal::handleUserCommand(const String &cmd)
 {
   if (!bridge_ || !msp_ || !license_)
@@ -840,6 +872,7 @@ void WebTerminal::handleUserCommand(const String &cmd)
   case TermCmd::Presets:      cmdPresets(); break;
   case TermCmd::Load:         cmdLoad(rest); break;
   case TermCmd::Fc:           cmdFc(rest); break;
+  case TermCmd::Camera:       cmdCamera(rest); break;
   default:                    println("Unknown. Type: help"); break;
   }
 }

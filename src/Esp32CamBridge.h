@@ -5,6 +5,8 @@
 #include <string>
 
 #include "ICamera.h"
+#include "Blackmagic.h"
+#include "BlackmagicBle.h"
 #include "Camera.h"
 #include "GoProProtocol.h"
 #include "MsgAssembler.h"
@@ -45,16 +47,16 @@ public:
   void update();
 
   // Meldet, ob eine Kamera-BLE-Verbindung besteht.
-  bool isConnected() const { return connected_; }
+  bool isConnected() const { return useBlackmagic_ ? blackmagicBle_.isConnected() : connected_; }
   // Meldet, ob die BLE-Verbindung verschlüsselt ist.
-  bool isEncrypted() const { return encrypted_; }
+  bool isEncrypted() const { return useBlackmagic_ ? blackmagicBle_.isEncrypted() : encrypted_; }
 
   // Liefert den veränderbaren Kamera-Zustand und dessen Protokollfunktionen.
-  ICamera& camera() { return cam_; }
+  ICamera& camera() { return useBlackmagic_ ? static_cast<ICamera&>(blackmagicCamera_) : static_cast<ICamera&>(cam_); }
   // Protocol-specific access for GoPro commands (presets, setting IDs and waiters).
   Camera& goproCamera() { return cam_; }
   const Camera& goproCamera() const { return cam_; }
-  const ICamera& camera() const { return cam_; }
+  const ICamera& camera() const { return useBlackmagic_ ? static_cast<const ICamera&>(blackmagicCamera_) : static_cast<const ICamera&>(cam_); }
 
   // Schaltet den Kamera-Auslöser und wartet auf die BLE-Bestätigung.
   bool shutter(bool on);
@@ -127,6 +129,9 @@ private:
   static String peerKey(const String& addr);
 
   Camera cam_;
+  Blackmagic blackmagicCamera_;
+  BlackmagicBle blackmagicBle_;
+  bool useBlackmagic_ = false;
   MsgAssembler msgAssembler_;
   uint8_t cmdBuf_[CMD_BUFFER_SIZE] = {};
 

@@ -13,6 +13,7 @@ The current development branch also contains **KISS-specific MSP test/injection 
 | Feature | Description |
 |---|---|
 | **GoPro BLE** | Scan, connect, reconnect and maintain a bonded GoPro connection |
+| **Blackmagic BLE (initial)** | Separate BLE transport, secure pairing, status/timecode notifications and Camera Control packet writes |
 | **Session 5 keep-alive** | Periodic keep-alive handling for GoPro Session 5 connections |
 | **Recording control** | Start/stop GoPro recording from MSP/RC or the web terminal |
 | **RC / USER modes** | USER1 controls recording; USER2–USER4 load GoPro presets 1–3 |
@@ -256,6 +257,8 @@ The SoftAP is automatically disabled after the FC reports **ARMED**.
 ---
 
 ## Terminal commands
+
+Select the active camera with `camera`, `camera bm` or `camera gopro`. A selection change is saved and restarts the ESP32. For first-time Blackmagic pairing, keep the serial monitor open and enter the six-digit PIN shown by the camera when prompted.
 
 Serial and web terminal use the same command interface.
 
@@ -561,4 +564,14 @@ The application-facing camera state is exposed through `ICamera` (`src/ICamera.h
 - Use `Esp32CamBridge::goproCamera()` only for GoPro-specific features such as presets, GoPro setting IDs, payload builders and response waiters.
 - Blackmagic BLE UUIDs, status flags, timecode decoding and Camera Control packet construction are defined in `BlackmagicProtocol.h` and `Blackmagic.h/.cpp`.
 
-**Integration status:** this commit introduces the common interface and the Blackmagic protocol/state layer. The active BLE transport in `Esp32CamBridge` remains GoPro-specific; Blackmagic scanning, encrypted pairing, GATT notifications/writes and camera selection are not wired into the runtime yet.
+**Integration status:** the bridge now selects either the GoPro or Blackmagic BLE transport at startup. The selection is stored in NVS and can be changed from the terminal:
+
+```text
+camera
+camera bm
+camera gopro
+```
+
+Changing the camera restarts the ESP32 so the BLE security configuration and transport are initialized cleanly. The Blackmagic driver scans for the Blackmagic Camera Service, connects, performs encrypted/bonded pairing, subscribes to Camera Status, Timecode and Incoming Camera Control, and can write Camera Status or a caller-built Camera Control packet. On first pairing, enter the six-digit PIN displayed by the camera in the **serial monitor** when prompted.
+
+**Current limitations:** incoming Camera Control packets are logged but not yet decoded into all camera properties. The BMPCC 4K recording start/stop command mapping is not enabled yet; GoPro-specific settings and presets remain GoPro-only. Battery/storage values are unavailable until the camera exposes a supported status mapping.
