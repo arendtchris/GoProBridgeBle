@@ -17,6 +17,8 @@
 PYTHON ?= python
 
 BUILD_DIR := build/preset-parser-test
+BLACKMAGIC_BUILD_DIR := build/blackmagic-test
+BLACKMAGIC_TEST_EXE := $(BLACKMAGIC_BUILD_DIR)/BlackmagicTest
 PRESET_PARSER_TEST := UnitTests/PresetIdParserTest.cpp
 
 PRESET_PARSER_CPP_OBJECTS := \
@@ -48,9 +50,9 @@ else
     PRESET_PARSER_LDFLAGS := -o $(PRESET_PARSER_EXE)
 endif
 
-.PHONY: all build-preset-parser test test-preset-parser clean
+.PHONY: all build-preset-parser build-blackmagic test test-preset-parser test-blackmagic clean
 
-all: build-preset-parser
+all: build-preset-parser build-blackmagic
 build-preset-parser: $(PRESET_PARSER_EXE)
 
 $(BUILD_DIR):
@@ -96,10 +98,27 @@ $(PRESET_PARSER_EXE): $(PRESET_PARSER_CPP_OBJECTS)
 	$(CXX) $(PRESET_PARSER_CPP_OBJECTS) $(PRESET_PARSER_LDFLAGS)
 endif
 
+ 
+$(BLACKMAGIC_BUILD_DIR):
+	$(PYTHON) -c "from pathlib import Path; Path('$(BLACKMAGIC_BUILD_DIR)').mkdir(parents=True, exist_ok=True)"
+
+ifdef MSVC
+$(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h src/Camera.h | $(BLACKMAGIC_BUILD_DIR)
+	$(CXX) $(CXXFLAGS_PRESET) UnitTests\\BlackmagicTest.cpp src\\Blackmagic.cpp /link /OUT:$@
+else
+$(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h src/Camera.h | $(BLACKMAGIC_BUILD_DIR)
+	$(CXX) $(CXXFLAGS_PRESET) UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp -o $@
+endif
+
+build-blackmagic: $(BLACKMAGIC_TEST_EXE)
+
+test-blackmagic: $(BLACKMAGIC_TEST_EXE)
+	$(BLACKMAGIC_TEST_EXE)
+
 test-preset-parser: $(PRESET_PARSER_EXE)
 	$(PRESET_PARSER_EXE)
 
-test: test-preset-parser
+test: test-preset-parser test-blackmagic
 
 clean:
 	$(PYTHON) -c "import shutil; shutil.rmtree('$(BUILD_DIR)', ignore_errors=True)"

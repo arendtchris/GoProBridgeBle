@@ -81,10 +81,10 @@ bool Blackmagic::onTimecodeNotification(const uint8_t *data, size_t length)
 
   char formatted[12];
   snprintf(formatted, sizeof(formatted), "%02u:%02u:%02u:%02u",
-           ((data[0] >> 4) * 10) + (data[0] & 0x0F),
-           ((data[1] >> 4) * 10) + (data[1] & 0x0F),
-           ((data[2] >> 4) * 10) + (data[2] & 0x0F),
-           ((data[3] >> 4) * 10) + (data[3] & 0x0F));
+           static_cast<unsigned>(((data[0] >> 4) * 10) + (data[0] & 0x0F)),
+           static_cast<unsigned>(((data[1] >> 4) * 10) + (data[1] & 0x0F)),
+           static_cast<unsigned>(((data[2] >> 4) * 10) + (data[2] & 0x0F)),
+           static_cast<unsigned>(((data[3] >> 4) * 10) + (data[3] & 0x0F)));
   timecode_ = formatted;
   timecodeValid_ = true;
   return true;
