@@ -1,0 +1,4981 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <title>GoPro CamBridge – Web Installer</title>
+
+  <meta
+    name="description"
+    content="Flash GoPro CamBridge firmware to ESP32-C3 from the browser. Hardware-ID und Lizenzprüfung."
+  />
+
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --muted: #8b949e;
+
+      --accent: #238636;
+      --accent-hover: #2ea043;
+
+      --link: #58a6ff;
+
+      --info: #1f6feb;
+      --info-hover: #388bfd;
+
+      --success: #3fb950;
+      --error: #f0a0a0;
+      --warning: #d29922;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+
+      font-family:
+        ui-sans-serif,
+        system-ui,
+        -apple-system,
+        Segoe UI,
+        Roboto,
+        sans-serif;
+
+      background: var(--bg);
+      color: var(--text);
+
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 720px;
+
+      margin: 0 auto;
+
+      padding:
+        2rem
+        1.25rem
+        3rem;
+    }
+
+    h1 {
+      font-size: 1.75rem;
+
+      font-weight: 650;
+
+      margin:
+        0
+        0.35rem;
+
+      letter-spacing: -0.02em;
+    }
+
+    .tag {
+      display: inline-block;
+
+      font-size: 0.75rem;
+
+      color: var(--muted);
+
+      border:
+        1px solid
+        var(--border);
+
+      border-radius: 999px;
+
+      padding:
+        0.15rem
+        0.6rem;
+
+      margin-bottom: 1rem;
+    }
+
+
+    .support-info {
+      margin: -0.35rem 0 1.25rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #161b22;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .support-info strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    p.lead {
+      color: var(--muted);
+
+      margin:
+        0
+        0
+        1.5rem;
+    }
+
+    .card {
+      background: var(--card);
+
+      border:
+        1px solid
+        var(--border);
+
+      border-radius: 12px;
+
+      padding:
+        1.25rem
+        1.35rem;
+
+      margin-bottom: 1rem;
+    }
+
+    .card h2 {
+      font-size: 0.95rem;
+
+      margin:
+        0
+        0
+        0.75rem;
+
+      font-weight: 600;
+    }
+
+    ol,
+    ul {
+      margin: 0;
+
+      padding-left: 1.2rem;
+
+      color: var(--muted);
+    }
+
+    li {
+      margin:
+        0.35rem
+        0;
+    }
+
+    .install {
+      display: flex;
+
+      flex-wrap: wrap;
+
+      align-items: center;
+
+      gap: 1rem;
+
+      margin:
+        1.25rem
+        0
+        0.5rem;
+    }
+
+    esp-web-install-button {
+      --esp-tools-button-color: #fff;
+      --esp-tools-button-background: var(--info);
+      --esp-tools-button-border-radius: 8px;
+    }
+
+    /* Match .btn (Hardware-ID) look for the install activate button */
+    esp-web-install-button button[slot="activate"],
+    esp-web-install-button .btn {
+      appearance: none;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 1.1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--info);
+      transition: background 0.15s;
+      font-family: inherit;
+    }
+
+    esp-web-install-button button[slot="activate"]:hover,
+    esp-web-install-button .btn:hover {
+      background: var(--info-hover);
+    }
+
+    .btn {
+      appearance: none;
+
+      border: none;
+
+      border-radius: 8px;
+
+      padding:
+        0.55rem
+        1.1rem;
+
+      font-size: 0.95rem;
+
+      font-weight: 600;
+
+      cursor: pointer;
+
+      color: #fff;
+
+      background: var(--info);
+
+      transition:
+        background
+        0.15s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--info-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: transparent;
+
+      border:
+        1px solid
+        var(--border);
+
+      color: var(--text);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #21262d;
+
+      border-color: #484f58;
+    }
+
+    .hint {
+      font-size: 0.85rem;
+
+      color: var(--muted);
+    }
+
+    a {
+      color: var(--link);
+    }
+
+    code {
+      font-family:
+        ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+
+      font-size: 0.85em;
+
+      background: #0d1117;
+
+      padding:
+        0.1em
+        0.35em;
+
+      border-radius: 4px;
+    }
+
+
+
+    #paypal-button-container {
+      margin-top: 0.85rem;
+      min-height: 45px;
+    }
+
+    .buy-box {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .buy-status {
+      margin-top: 0.6rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .buy-status.ok { color: var(--success); }
+    .buy-status.error { color: var(--error); }
+
+
+    .wiring-images {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+      margin: 1rem 0 0.5rem;
+    }
+
+    @media (max-width: 700px) {
+      .wiring-images {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .wiring-images figure {
+      margin: 0;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .wiring-images img {
+      display: block;
+      width: 100%;
+      height: auto;
+      vertical-align: middle;
+    }
+
+    .wiring-images figcaption {
+      padding: 0.45rem 0.65rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+
+    .wiring-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.75rem;
+      font-size: 0.9rem;
+    }
+
+    .wiring-table th,
+    .wiring-table td {
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.75rem;
+      text-align: left;
+    }
+
+    .wiring-table th {
+      background: #0d1117;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .wiring-table td {
+      color: var(--text);
+    }
+
+    .wiring-table tr:nth-child(even) td {
+      background: rgba(13, 17, 23, 0.45);
+    }
+
+    .wiring-table .dir {
+      text-align: center;
+      color: var(--info);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .wiring-table code {
+      font-size: 0.9em;
+    }
+
+
+    footer {
+      margin-top: 2rem;
+
+      font-size: 0.8rem;
+
+      color: var(--muted);
+    }
+
+    .legal h3 {
+      margin: 1.1rem 0 0.45rem;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    .legal h3:first-child {
+      margin-top: 0;
+    }
+
+    .legal p {
+      margin: 0 0 0.65rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .unsupported {
+      display: none;
+
+      margin-top: 0.75rem;
+
+      padding:
+        0.75rem
+        1rem;
+
+      border-radius: 8px;
+
+      background: #3d1f1f;
+
+      border:
+        1px solid
+        #6e2c2c;
+
+      color: var(--error);
+
+      font-size: 0.9rem;
+    }
+
+    .hw-result {
+      display: none;
+
+      margin-top: 1rem;
+
+      padding:
+        0.9rem
+        1rem;
+
+      border-radius: 8px;
+
+      background: #0d1117;
+
+      border:
+        1px solid
+        var(--border);
+
+      font-family:
+        ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+
+      font-size: 0.85rem;
+    }
+
+    .hw-result.visible {
+      display: block;
+    }
+
+    .hw-result .row {
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap:
+        0.35rem
+        1rem;
+
+      margin:
+        0.25rem
+        0;
+    }
+
+    .hw-result .label {
+      color: var(--muted);
+
+      min-width: 7.5rem;
+    }
+
+    .hw-result .value {
+      color: var(--text);
+
+      word-break: break-all;
+    }
+
+    .hw-result .mac {
+      color: var(--success);
+
+      font-weight: 600;
+
+      letter-spacing: 0.02em;
+    }
+
+    .license-hash {
+      font-size: 0.78rem;
+
+      word-break: break-all;
+    }
+
+    .license-active {
+      color: var(--success);
+
+      font-weight: 700;
+    }
+
+    .license-inactive {
+      color: var(--error);
+
+      font-weight: 700;
+    }
+
+    .license-pending {
+      color: var(--warning);
+
+      font-weight: 600;
+    }
+
+    .hw-status {
+      margin-top: 0.75rem;
+
+      font-size: 0.85rem;
+
+      color: var(--muted);
+
+      min-height: 1.25em;
+    }
+
+    .hw-status.error {
+      color: var(--error);
+    }
+
+    .hw-status.ok {
+      color: var(--success);
+    }
+
+    .actions {
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap: 0.6rem;
+
+      margin-top: 1rem;
+    }
+
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.35rem;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .lang-switch button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 0.25rem 0.65rem;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .lang-switch button.active {
+      background: var(--info);
+      color: #fff;
+    }
+
+    .lang-switch button:not(.active):hover {
+      color: var(--text);
+      background: #21262d;
+    }
+
+
+    .serial-monitor {
+      background: #0d1117;
+
+      border:
+        1px solid
+        var(--border);
+
+      border-radius: 8px;
+
+      padding: 0.9rem;
+
+      height: 300px;
+
+      overflow-y: auto;
+
+      white-space: pre-wrap;
+
+      word-break: break-word;
+
+      font-family:
+        ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        Monaco,
+        Consolas,
+        monospace;
+
+      font-size: 0.8rem;
+
+      line-height: 1.45;
+
+      color: var(--text);
+    }
+
+    .serial-header {
+      display: flex;
+
+      align-items: center;
+
+      justify-content: space-between;
+
+      gap: 1rem;
+
+      margin-bottom: 0.75rem;
+    }
+
+    .serial-status {
+      font-size: 0.8rem;
+
+      color: var(--muted);
+    }
+
+    .serial-status.connected {
+      color: var(--success);
+    }
+
+    .serial-status.error {
+      color: var(--error);
+    }
+
+    .serial-header {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .serial-header h2 {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .serial-chevron {
+      display: inline-block;
+      width: 0.65rem;
+      transition: transform 0.15s ease;
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1;
+    }
+
+    .serial-card.collapsed .serial-chevron {
+      transform: rotate(-90deg);
+    }
+
+    .serial-card.collapsed .serial-body {
+      display: none;
+    }
+
+    .serial-card:not(.collapsed) .serial-body {
+      display: block;
+    }
+
+    .license-box {
+      margin-top: 1rem;
+
+      padding:
+        0.9rem
+        1rem;
+
+      border:
+        1px solid
+        var(--border);
+
+      border-radius: 8px;
+
+      background: #0d1117;
+    }
+
+    .license-box .row {
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap:
+        0.35rem
+        1rem;
+
+      margin:
+        0.3rem
+        0;
+    }
+
+    .license-box .label {
+      color: var(--muted);
+
+      min-width: 7.5rem;
+    }
+
+    .license-box .value {
+      word-break: break-all;
+    }
+
+    .license-send {
+      margin-top: 1rem;
+
+      padding:
+        0.75rem
+        1rem;
+
+      border-radius: 8px;
+
+      background: #111820;
+
+      border:
+        1px solid
+        var(--border);
+
+      font-family:
+        ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+
+      font-size: 0.8rem;
+    }
+  </style>
+
+  <script
+    type="module"
+    src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module">
+  </script>
+</head>
+
+<body>
+
+  <div class="wrap">
+
+    <div class="top-bar">
+      <span class="tag">ESP32-C3 · ESP32-C6</span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" id="langDe" data-lang="de" class="active">DE</button>
+        <button type="button" id="langEn" data-lang="en">EN</button>
+      </div>
+    </div>
+
+    <h1>GoPro CamBridge</h1>
+
+    <p class="lead" data-i18n="lead">
+      Firmware aus dem Browser flashen (Chrome / Edge).
+      GoPro-Status ins Betaflight-OSD über MSP.
+    </p>
+
+    <p class="support-info" data-i18n-html="support_info">
+      <strong>Support:</strong> GoPro Hero 9 und neuer · Boards: ESP32-C3, ESP32-C6
+    </p>
+
+
+    <!-- ===================================================== -->
+    <!-- INSTALL -->
+    <!-- ===================================================== -->
+
+    <div class="card">
+
+      <h2 data-i18n="install_title">Install</h2>
+
+      <ol>
+        <li data-i18n="install_li1">Daten-USB-Kabel verwenden, Serial Monitor / andere Tools am Port schließen.</li>
+        <li data-i18n="install_li2">ESP32 direkt am PC anschließen (nicht nur über den Flight Controller).</li>
+        <li data-i18n-html="install_li3"><strong>Connect</strong> klicken, Port wählen, Dialog folgen.</li>
+        <li data-i18n="install_li4">Erster Flash kann Bonds und NVS-Einstellungen löschen.</li>
+      </ol>
+
+      <div class="install">
+
+        <esp-web-install-button id="espInstallBtn" manifest="./manifest.json">
+
+          <button slot="activate" class="btn" data-i18n="install_btn">
+            Connect &amp; install
+          </button>
+
+          <span
+            slot="unsupported"
+            class="unsupported"
+            style="display:block"
+            data-i18n="install_unsupported">
+
+            Web Serial ist in diesem Browser nicht verfügbar.
+            Desktop Chrome oder Edge über HTTPS nutzen.
+
+          </span>
+
+          <span
+            slot="not-allowed"
+            class="unsupported"
+            style="display:block"
+            data-i18n="install_not_allowed">
+
+            Keine Berechtigung –
+            Seite muss über HTTPS oder localhost laufen.
+
+          </span>
+
+        </esp-web-install-button>
+
+      </div>
+
+      <p class="hint" data-i18n-html="install_boot_hint">
+
+        Boot-Modus nötig?
+        <code>BOOT</code> halten,
+        <code>RESET</code> drücken,
+        <code>BOOT</code> loslassen,
+        dann erneut Connect.
+
+      </p>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- HARDWARE ID -->
+    <!-- ===================================================== -->
+
+    <div class="card">
+
+      <h2 data-i18n="hw_title">Hardware-Nummer auslesen</h2>
+
+      <p
+        class="hint"
+        style="margin:0 0 0.75rem"
+        data-i18n="hw_hint">
+
+        Liest Chip-Typ und MAC-Adresse
+        (eindeutige Hardware-ID)
+        über den ROM-Bootloader.
+        Gerät wird kurz zurückgesetzt.
+
+      </p>
+
+      <ol>
+
+        <li data-i18n="hw_li1">
+          Gleiches Daten-USB-Kabel, Port freigeben (kein Install/Serial Monitor parallel).
+        </li>
+
+        <li data-i18n-html="hw_li2">
+          Bei Bedarf Boot-Modus: <code>BOOT</code> halten → <code>RESET</code> → <code>BOOT</code> loslassen.
+        </li>
+
+        <li data-i18n-html="hw_li3">
+          <strong>Hardware-ID lesen</strong> klicken und den ESP-Port wählen.
+        </li>
+
+      </ol>
+
+
+      <div class="actions">
+
+        <button
+          type="button"
+          class="btn"
+          id="hwReadBtn"
+          data-i18n="hw_read_btn">
+
+          Hardware-ID lesen
+
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-secondary"
+          id="hwCopyBtn"
+          disabled
+          data-i18n="hw_copy_btn">
+
+          Device ID kopieren
+
+        </button>
+
+      </div>
+
+
+      <p
+        class="hw-status"
+        id="hwStatus">
+      </p>
+
+
+      <!-- Hardware result -->
+
+      <div
+        class="hw-result"
+        id="hwResult"
+        aria-live="polite">
+
+        <div class="row">
+          <span class="label" data-i18n="label_chip">Chip</span>
+          <span
+            class="value"
+            id="hwChip">
+            —
+          </span>
+        </div>
+
+        <div class="row">
+          <span class="label" data-i18n="label_mac">MAC</span>
+          <span
+            class="value"
+            id="hwMac">
+            —
+          </span>
+        </div>
+
+        <div class="row">
+          <span class="label" data-i18n="label_efuse">getEfuseMac()</span>
+          <span
+            class="value"
+            id="hwEfuse">
+            —
+          </span>
+        </div>
+
+        <div class="row">
+          <span class="label" data-i18n="label_features">Features</span>
+          <span
+            class="value"
+            id="hwFeatures">
+            —
+          </span>
+        </div>
+
+        <div class="row">
+          <span class="label" data-i18n="label_device_id">Device ID</span>
+          <span
+            class="value mac"
+            id="hwDeviceId">
+            —
+          </span>
+        </div>
+
+        <div class="row">
+          <span class="label" data-i18n="label_firmware">Firmware</span>
+          <span
+            class="value"
+            id="hwFirmware">
+            —
+          </span>
+        </div>
+
+      </div>
+
+
+      <p
+        class="hint"
+        id="hwUnsupported"
+        style="
+          display:none;
+          margin-top:0.75rem;
+          color:#f0a0a0;
+        "
+        data-i18n="hw_unsupported">
+
+        Web Serial nicht verfügbar.
+        Desktop Chrome / Edge über HTTPS
+        oder localhost verwenden.
+
+      </p>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- LICENSE -->
+    <!-- ===================================================== -->
+
+    <div class="card">
+
+      <h2 data-i18n="lic_title">CamBridge Lizenz</h2>
+
+      <p class="hint" data-i18n="lic_hint">
+
+        Die Hardware-ID wird an den CamBridge
+        Lizenzserver übertragen.
+        Bei einer gültigen Lizenz wird der
+        Server-Hash anschließend direkt
+        über USB Serial an den ESP32 gesendet.
+
+      </p>
+
+
+      <div class="license-box">
+
+        <div class="row">
+
+          <span class="label" data-i18n="lic_status_label">
+            Lizenzstatus
+          </span>
+
+          <span
+            class="value license-pending"
+            id="hwLicense">
+
+            —
+
+          </span>
+
+        </div>
+
+
+        <div class="row">
+
+          <span class="label" data-i18n="lic_request_label">
+            Request ID
+          </span>
+
+          <span
+            class="value"
+            id="hwRequestId">
+
+            —
+
+          </span>
+
+        </div>
+
+
+        <div class="row">
+
+          <span class="label" data-i18n="lic_hash_label">
+            Server Hash
+          </span>
+
+          <span
+            class="value license-hash"
+            id="hwLicenseHash">
+
+            —
+
+          </span>
+
+        </div>
+
+
+        <div class="row">
+
+          <span class="label" data-i18n="lic_server_label">
+            Server
+          </span>
+
+          <span
+            class="value">
+
+            Cloudflare Worker
+
+          </span>
+
+        </div>
+
+      </div>
+
+      <div class="buy-box">
+        <h3 style="margin:0 0 0.5rem;font-size:1rem" data-i18n="buy_title">
+          Lizenz kaufen
+        </h3>
+        <p class="hint" style="margin:0" data-i18n="buy_hint">
+          Zuerst Hardware-ID lesen, dann mit PayPal bezahlen.
+          Die Device ID wird der Zahlung zugeordnet und die Lizenz automatisch freigeschaltet.
+        </p>
+        <p class="hint" id="buyDeviceLine" style="margin:0.5rem 0 0">
+          Device ID: <code id="buyDeviceId">—</code>
+        </p>
+        <div id="paypal-button-container"></div>
+        <p class="buy-status" id="buyStatus"></p>
+      </div>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- SERIAL MONITOR (collapsible) -->
+    <!-- ===================================================== -->
+
+    <div class="card serial-card collapsed" id="serialCard">
+
+      <div
+        class="serial-header"
+        id="serialToggle"
+        role="button"
+        tabindex="0"
+        aria-expanded="false"
+        aria-controls="serialBody">
+
+        <h2 style="margin:0">
+          <span class="serial-chevron" aria-hidden="true">▼</span>
+          <span data-i18n="serial_title">ESP32 Serial Monitor</span>
+        </h2>
+
+        <span
+          class="serial-status"
+          id="serialStatus"
+          data-i18n="serial_disconnected">
+
+          Nicht verbunden
+
+        </span>
+
+      </div>
+
+      <div class="serial-body" id="serialBody">
+
+        <p class="hint" data-i18n="serial_hint">
+
+          Der Serial Monitor wird nach dem
+          Auslesen der Hardware-ID automatisch
+          mit 115200 Baud geöffnet.
+
+        </p>
+
+        <div
+          class="serial-monitor"
+          id="serialOutput"
+          aria-live="polite">
+        </div>
+
+        <div class="actions">
+
+          <button
+            type="button"
+            class="btn btn-secondary"
+            id="serialClearBtn"
+            data-i18n="serial_clear">
+
+            Clear
+
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-secondary"
+            id="serialCloseBtn"
+            data-i18n="serial_close">
+
+            Serial schließen
+
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- AFTER FLASH -->
+    <!-- ===================================================== -->
+
+    <div class="card">
+
+      <h2 data-i18n="after_title">Nach dem Flashen</h2>
+
+      <ul>
+        <li data-i18n-html="after_li1">Wi-Fi SoftAP: SSID <code>GoProBridge</code> · Passwort <code>gopro1234</code></li>
+        <li data-i18n-html="after_li2">Portal: <code>http://192.168.4.1</code></li>
+        <li data-i18n="after_li3">FC UART: MSP @ 115200, TX/RX gekreuzt, gemeinsames GND</li>
+        <li data-i18n="after_li4">OSD: Custom Message 1–4 in Betaflight aktivieren</li>
+      </ul>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- WIRING -->
+    <!-- ===================================================== -->
+
+    <div class="card">
+
+      <h2 data-i18n="wiring_title">Verdrahtung</h2>
+
+      <p class="hint" data-i18n="wiring_hint" style="margin:0 0 0.5rem">
+        ESP32-C3 Super Mini ↔ Flight Controller (MSP @ 115200).
+        TX/RX kreuzen, GND gemeinsam.
+      </p>
+
+      <table class="wiring-table">
+        <thead>
+          <tr>
+            <th data-i18n="wiring_col_esp">Super Mini</th>
+            <th data-i18n="wiring_col_dir">Richtung</th>
+            <th data-i18n="wiring_col_fc">Flight Controller</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>GPIO21 (TX)</code></td>
+            <td class="dir">→</td>
+            <td data-i18n="wiring_row_rx">RX (UART)</td>
+          </tr>
+          <tr>
+            <td><code>GPIO20 (RX)</code></td>
+            <td class="dir">←</td>
+            <td data-i18n="wiring_row_tx">TX (UART)</td>
+          </tr>
+          <tr>
+            <td><code>GND</code></td>
+            <td class="dir">—</td>
+            <td><code>GND</code></td>
+          </tr>
+          <tr>
+            <td><code>5V</code></td>
+            <td class="dir">—</td>
+            <td><code>5V</code></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="wiring-images">
+        <figure>
+          <img
+            src="./esp32c3-pinout.jpg"
+            alt="ESP32-C3 Super Mini Board"
+            loading="lazy"
+            width="640"
+            height="480">
+          <figcaption data-i18n="wiring_img_board">
+            ESP32-C3 Super Mini – Board
+          </figcaption>
+        </figure>
+        <figure>
+          <img
+            src="./wiring-msp.svg"
+            alt="ESP32-C3 Super Mini Pinout"
+            loading="lazy"
+            width="640"
+            height="480">
+          <figcaption data-i18n="wiring_img_pinout">
+            ESP32-C3 Super Mini – fc connection Pinout
+          </figcaption>
+        </figure>
+      </div>
+
+      <p class="hint" data-i18n="wiring_bf" style="margin-top:0.85rem;margin-bottom:0">
+        Betaflight: Ports → UART wählen → MSP aktivieren · Baud 115200.
+      </p>
+
+    </div>
+
+
+    <!-- ===================================================== -->
+    <!-- LEGAL / DISCLAIMER -->
+    <!-- ===================================================== -->
+
+    <div class="card legal">
+
+      <h2 data-i18n="legal_title">Hinweise, Haftung und Datenschutz</h2>
+
+      <h3 data-i18n="legal_disc_h">Haftungsausschluss</h3>
+
+      <p data-i18n="legal_disc_p1">
+        Die Nutzung der Firmware, des Web-Installers und der zugehörigen Hardware erfolgt auf eigene Verantwortung. Für Schäden, Datenverlust, Ausfälle oder Folgeschäden, die durch die Nutzung, Installation, Konfiguration oder den Betrieb entstehen, wird – soweit gesetzlich zulässig – keine Haftung übernommen.
+      </p>
+
+      <p data-i18n="legal_disc_p2">
+        Es wird keine Garantie dafür übernommen, dass die Software fehlerfrei, jederzeit verfügbar oder mit jeder Hardware-, Firmware- oder Softwarekombination kompatibel ist. Gesetzliche Ansprüche, insbesondere bei Vorsatz, grober Fahrlässigkeit, Verletzung von Leben, Körper oder Gesundheit sowie zwingende gesetzliche Haftung, bleiben unberührt.
+      </p>
+
+      <p data-i18n="legal_disc_p3">
+        GoPro und Betaflight sind Marken ihrer jeweiligen Inhaber. CamBridge ist ein unabhängiges Projekt und steht, soweit nicht ausdrücklich angegeben, nicht in Verbindung mit GoPro oder Betaflight.
+      </p>
+
+      <h3 data-i18n="legal_priv_h">Datenschutz</h3>
+
+      <p data-i18n="legal_priv_p1">
+        Diese Website verwendet keine Cookies, keine Analyse-Tools und keine Werbe-Tracker. Die Spracheinstellung kann im Browser (localStorage) gespeichert werden.
+      </p>
+
+      <p data-i18n="legal_priv_p2">
+        Für den Web-Installer werden externe Bibliotheken (u. a. von unpkg) geladen. Dabei können technische Verbindungsdaten wie IP-Adresse und User-Agent an den jeweiligen Dienst übertragen werden.
+      </p>
+
+      <p data-i18n="legal_priv_p3">
+        Bei Hardware-ID, Lizenzprüfung und Flash-Logging werden benötigte Angaben (z. B. Device ID, IP-Adresse, User-Agent, Firmware-/Hardwareinformationen, Zeitstempel) an den CamBridge-Lizenzserver (Cloudflare Worker) übertragen und dort verarbeitet.
+      </p>
+
+      <p data-i18n="legal_priv_p4">
+        PayPal wird erst geladen, wenn du den Kauf ausdrücklich startest. Die Zahlungsabwicklung und zugehörige Datenverarbeitung erfolgen durch PayPal nach deren eigenen Bedingungen.
+      </p>
+
+      <p data-i18n="legal_priv_p5">
+        Diese Hinweise ersetzen keine individuelle rechtliche Prüfung. Impressum, vollständige Datenschutzerklärung und Verbraucherinformationen sollten vor gewerblichem Verkauf rechtlich geprüft und ergänzt werden.
+      </p>
+
+      <h3 data-i18n="legal_imp_h">Anbieter / Impressum</h3>
+
+      <p data-i18n="legal_imp_p">
+        Bitte hier die gesetzlich erforderlichen Anbieterangaben (Name, ladungsfähige Anschrift und ggf. weitere Pflichtangaben) ergänzen.
+      </p>
+
+      <p>
+        <span data-i18n="legal_contact_label">Kontakt</span>:
+        <a href="mailto:chrisfpvmuc@gmail.com">chrisfpvmuc@gmail.com</a>
+      </p>
+
+      <footer style="margin-top:1rem">
+        <span data-i18n="legal_footer">Not affiliated with GoPro or Betaflight</span>
+      </footer>
+
+    </div>
+
+
+  </div>
+
+
+  <!-- ======================================================= -->
+  <!-- JAVASCRIPT -->
+  <!-- ======================================================= -->
+
+  <script type="module">
+
+    /*
+     * =========================================================
+     * I18N (DE / EN)
+     * =========================================================
+     */
+
+    const I18N = {
+      de: {
+        lead: "Firmware aus dem Browser flashen (Chrome / Edge). GoPro-Status ins Betaflight-OSD über MSP.",
+        support_info: "<strong>Support:</strong> GoPro Hero 9 und neuer · Boards: ESP32-C3, ESP32-C6",
+        install_title: "Install",
+        install_li1: "Daten-USB-Kabel verwenden, Serial Monitor / andere Tools am Port schließen.",
+        install_li2: "ESP32 direkt am PC anschließen (nicht nur über den Flight Controller).",
+        install_li3: "<strong>Connect</strong> klicken, Port wählen, Dialog folgen.",
+        install_li4: "Erster Flash kann Bonds und NVS-Einstellungen löschen.",
+        install_btn: "Connect & install",
+        install_unsupported: "Web Serial ist in diesem Browser nicht verfügbar. Desktop Chrome oder Edge über HTTPS nutzen.",
+        install_not_allowed: "Keine Berechtigung – Seite muss über HTTPS oder localhost laufen.",
+        install_boot_hint: "Boot-Modus nötig? <code>BOOT</code> halten, <code>RESET</code> drücken, <code>BOOT</code> loslassen, dann erneut Connect.",
+        hw_title: "Hardware-Nummer auslesen",
+        hw_hint: "Liest Chip-Typ und MAC-Adresse (eindeutige Hardware-ID) über den ROM-Bootloader. Gerät wird kurz zurückgesetzt.",
+        hw_li1: "Gleiches Daten-USB-Kabel, Port freigeben (kein Install/Serial Monitor parallel).",
+        hw_li2: "Bei Bedarf Boot-Modus: <code>BOOT</code> halten → <code>RESET</code> → <code>BOOT</code> loslassen.",
+        hw_li3: "<strong>Hardware-ID lesen</strong> klicken und den ESP-Port wählen.",
+        hw_read_btn: "Hardware-ID lesen",
+        hw_copy_btn: "Device ID kopieren",
+        hw_unsupported: "Web Serial nicht verfügbar. Desktop Chrome / Edge über HTTPS oder localhost verwenden.",
+        label_chip: "Chip",
+        label_mac: "MAC",
+        label_efuse: "getEfuseMac()",
+        label_features: "Features",
+        label_device_id: "Device ID",
+        label_firmware: "Firmware",
+        lic_title: "CamBridge Lizenz",
+        lic_hint: "Die Hardware-ID wird an den CamBridge Lizenzserver übertragen. Bei einer gültigen Lizenz wird der Server-Hash anschließend direkt über USB Serial an den ESP32 gesendet.",
+        lic_status_label: "Lizenzstatus",
+        lic_request_label: "Request ID",
+        lic_hash_label: "Server Hash",
+        lic_server_label: "Server",
+        buy_title: "Lizenz kaufen",
+        buy_hint: "Zuerst Hardware-ID lesen, dann mit PayPal bezahlen. Die Device ID wird der Zahlung zugeordnet und die Lizenz automatisch freigeschaltet.",
+        buy_need_id: "Bitte zuerst Hardware-ID lesen.",
+        buy_loading: "PayPal wird geladen …",
+        buy_ok: "Zahlung OK – Lizenz aktiviert. Bitte erneut Hardware-ID lesen / aktivieren.",
+        buy_fail: "Zahlung fehlgeschlagen.",
+        buy_already: "Dieses Gerät ist bereits lizenziert.",
+        buy_not_cfg: "PayPal ist noch nicht konfiguriert.",
+        serial_title: "ESP32 Serial Monitor",
+        serial_disconnected: "Nicht verbunden",
+        serial_connected: "USB Serial verbunden · 115200",
+        serial_hint: "Der Serial Monitor wird nach dem Auslesen der Hardware-ID automatisch mit 115200 Baud geöffnet.",
+        serial_clear: "Clear",
+        serial_close: "Serial schließen",
+        serial_closed_msg: "\n--- Serial geschlossen ---\n",
+        after_title: "Nach dem Flashen",
+        after_li1: "Wi-Fi SoftAP: SSID <code>GoProBridge</code> · Passwort <code>gopro1234</code>",
+        after_li2: "Portal: <code>http://192.168.4.1</code>",
+        after_li3: "FC UART: MSP @ 115200, TX/RX gekreuzt, gemeinsames GND",
+        after_li4: "OSD: Custom Message 1–4 in Betaflight aktivieren",
+        wiring_title: "Verdrahtung",
+        wiring_hint: "ESP32-C3 Super Mini ↔ Flight Controller (MSP @ 115200). TX/RX kreuzen, GND gemeinsam.",
+        wiring_col_esp: "Super Mini",
+        wiring_col_dir: "Richtung",
+        wiring_col_fc: "Flight Controller",
+        wiring_row_rx: "RX (UART)",
+        wiring_row_tx: "TX (UART)",
+        wiring_opt: "optional",
+        wiring_row_5v: "5V (ESP vom FC versorgen)",
+        wiring_bf: "Betaflight: Ports → UART wählen → MSP aktivieren · Baud 115200.",
+        wiring_img_board: "ESP32-C3 Super Mini – Board",
+        wiring_img_pinout: "ESP32-C3 Super Mini fc connection diagram",
+        st_pick_port: "Port wählen …",
+        st_https: "Seite muss über HTTPS oder localhost laufen (nicht file://).",
+        st_no_serial: "Web Serial nicht verfügbar.",
+        st_connect_bl: "Verbinde mit Bootloader (Reset) …",
+        st_chip_mac: "Chip: {chip} — lese MAC …",
+        st_hw_ok: "Hardware-ID gelesen.",
+        st_mac_efuse_fail: "MAC gelesen, Efuse-Format konnte nicht gebildet werden.",
+        st_mac_fail: "Chip erkannt, MAC konnte nicht gelesen werden.",
+        st_check_lic: "Hardware-ID gelesen — prüfe Lizenz …",
+        st_open_serial: "Öffne ESP32 Serial Monitor …",
+        st_send_json: "Lizenz bestätigt — sende JSON an ESP …",
+        st_json_sent: "Lizenz-JSON an ESP gesendet.",
+        st_json_fail: "Lizenz konnte nicht über Serial gesendet werden.",
+        st_done: "Fertig.",
+        st_copy_ok: "Device ID in Zwischenablage kopiert.",
+        st_copy_fail: "Kopieren fehlgeschlagen – Wert manuell markieren.",
+        st_err_boot: " Boot-Modus: BOOT halten → RESET → BOOT loslassen, dann erneut.",
+        st_err_timeout: " Verbindung fehlgeschlagen — Boot-Modus + Daten-USB-Kabel prüfen.",
+        st_err_port: " Port belegt? Serial Monitor / Install schließen.",
+        st_err_prefix: "Fehler: ",
+        lic_checking: "Prüfe Lizenz …",
+        lic_active: "✓ AKTIVIERT",
+        lic_inactive: "✗ NICHT LIZENZIERT",
+        lic_server_err: "⚠ SERVERFEHLER",
+        flash_title: "Flash",
+        flash_init: "Initializing…",
+        flash_prep: "Preparing…",
+        flash_erase: "Erasing…",
+        flash_write: "Writing…",
+        flash_write_pct: "Writing {pct}%",
+        flash_done: "Finished",
+        flash_err: "Error: {detail}",
+                legal_title: "Hinweise, Haftung und Datenschutz",
+        legal_disc_h: "Haftungsausschluss",
+        legal_disc_p1: "Die Nutzung der Firmware, des Web-Installers und der zugehörigen Hardware erfolgt auf eigene Verantwortung. Für Schäden, Datenverlust, Ausfälle oder Folgeschäden, die durch die Nutzung, Installation, Konfiguration oder den Betrieb entstehen, wird – soweit gesetzlich zulässig – keine Haftung übernommen.",
+        legal_disc_p2: "Es wird keine Garantie dafür übernommen, dass die Software fehlerfrei, jederzeit verfügbar oder mit jeder Hardware-, Firmware- oder Softwarekombination kompatibel ist. Gesetzliche Ansprüche, insbesondere bei Vorsatz, grober Fahrlässigkeit, Verletzung von Leben, Körper oder Gesundheit sowie zwingende gesetzliche Haftung, bleiben unberührt.",
+        legal_disc_p3: "GoPro und Betaflight sind Marken ihrer jeweiligen Inhaber. CamBridge ist ein unabhängiges Projekt und steht, soweit nicht ausdrücklich angegeben, nicht in Verbindung mit GoPro oder Betaflight.",
+        legal_priv_h: "Datenschutz",
+        legal_priv_p1: "Diese Website verwendet keine Cookies, keine Analyse-Tools und keine Werbe-Tracker. Die Spracheinstellung kann im Browser (localStorage) gespeichert werden.",
+        legal_priv_p2: "Für den Web-Installer werden externe Bibliotheken (u. a. von unpkg) geladen. Dabei können technische Verbindungsdaten wie IP-Adresse und User-Agent an den jeweiligen Dienst übertragen werden.",
+        legal_priv_p3: "Bei Hardware-ID, Lizenzprüfung und Flash-Logging werden benötigte Angaben (z. B. Device ID, IP-Adresse, User-Agent, Firmware-/Hardwareinformationen, Zeitstempel) an den CamBridge-Lizenzserver (Cloudflare Worker) übertragen und dort verarbeitet.",
+        legal_priv_p4: "PayPal wird erst geladen, wenn du den Kauf ausdrücklich startest. Die Zahlungsabwicklung und zugehörige Datenverarbeitung erfolgen durch PayPal nach deren eigenen Bedingungen.",
+        legal_priv_p5: "Diese Hinweise ersetzen keine individuelle rechtliche Prüfung. Impressum, vollständige Datenschutzerklärung und Verbraucherinformationen sollten vor gewerblichem Verkauf rechtlich geprüft und ergänzt werden.",
+        legal_imp_h: "Anbieter / Impressum",
+        legal_imp_p: "Bitte hier die gesetzlich erforderlichen Anbieterangaben (Name, ladungsfähige Anschrift und ggf. weitere Pflichtangaben) ergänzen.",
+        legal_contact_label: "Kontakt",
+        legal_footer: "Nicht verbunden mit GoPro oder Betaflight",
+title: "GoPro CamBridge – Web Installer"
+      },
+      en: {
+        lead: "Flash firmware from the browser (Chrome / Edge). Puts GoPro status into Betaflight OSD over MSP.",
+        support_info: "<strong>Support:</strong> GoPro Hero 9 and newer · Boards: ESP32-C3, ESP32-C6",
+        install_title: "Install",
+        install_li1: "Use a data USB cable and close Serial Monitor / other tools using the port.",
+        install_li2: "Connect the ESP32 directly to the PC (not only via the flight controller).",
+        install_li3: "Click <strong>Connect</strong>, pick the serial port, follow the dialog.",
+        install_li4: "First flash may erase bonds and NVS settings.",
+        install_btn: "Connect & install",
+        install_unsupported: "Web Serial is not available in this browser. Use desktop Chrome or Edge over HTTPS.",
+        install_not_allowed: "Permission denied – page must be served over HTTPS or localhost.",
+        install_boot_hint: "Need boot mode? Hold <code>BOOT</code>, press <code>RESET</code>, release <code>BOOT</code>, then Connect again.",
+        hw_title: "Read hardware ID",
+        hw_hint: "Reads chip type and MAC address (unique hardware ID) via the ROM bootloader. The device is reset briefly.",
+        hw_li1: "Same data USB cable, free the port (no Install/Serial Monitor in parallel).",
+        hw_li2: "If needed, boot mode: hold <code>BOOT</code> → <code>RESET</code> → release <code>BOOT</code>.",
+        hw_li3: "Click <strong>Read hardware ID</strong> and select the ESP port.",
+        hw_read_btn: "Read hardware ID",
+        hw_copy_btn: "Copy Device ID",
+        hw_unsupported: "Web Serial not available. Use desktop Chrome / Edge over HTTPS or localhost.",
+        label_chip: "Chip",
+        label_mac: "MAC",
+        label_efuse: "getEfuseMac()",
+        label_features: "Features",
+        label_device_id: "Device ID",
+        label_firmware: "Firmware",
+        lic_title: "CamBridge license",
+        lic_hint: "The hardware ID is sent to the CamBridge license server. If licensed, the server hash is then sent to the ESP32 over USB Serial.",
+        lic_status_label: "License status",
+        lic_request_label: "Request ID",
+        lic_hash_label: "Server hash",
+        lic_server_label: "Server",
+        buy_title: "Buy license",
+        buy_hint: "Read the hardware ID first, then pay with PayPal. The device ID is attached to the payment and the license is activated automatically.",
+        buy_need_id: "Please read the hardware ID first.",
+        buy_loading: "Loading PayPal…",
+        buy_ok: "Payment OK – license activated. Read hardware ID again to activate on device.",
+        buy_fail: "Payment failed.",
+        buy_already: "This device is already licensed.",
+        buy_not_cfg: "PayPal is not configured yet.",
+
+        serial_title: "ESP32 Serial Monitor",
+        serial_disconnected: "Disconnected",
+        serial_connected: "USB Serial connected · 115200",
+        serial_hint: "The serial monitor opens automatically at 115200 baud after reading the hardware ID.",
+        serial_clear: "Clear",
+        serial_close: "Close serial",
+        serial_closed_msg: "\n--- Serial closed ---\n",
+        after_title: "After flashing",
+        after_li1: "Wi-Fi SoftAP: SSID <code>GoProBridge</code> · password <code>gopro1234</code>",
+        after_li2: "Portal: <code>http://192.168.4.1</code>",
+        after_li3: "FC UART: MSP @ 115200, TX/RX crossed, common GND",
+        after_li4: "OSD: enable Custom Message 1–4 in Betaflight",
+        wiring_title: "Wiring",
+        wiring_hint: "ESP32-C3 Super Mini ↔ Flight Controller (MSP @ 115200). Cross TX/RX, share GND.",
+        wiring_col_esp: "Super Mini",
+        wiring_col_dir: "Direction",
+        wiring_col_fc: "Flight Controller",
+        wiring_row_rx: "RX (UART)",
+        wiring_row_tx: "TX (UART)",
+        wiring_opt: "optional",
+        wiring_row_5v: "5V (power ESP from FC)",
+        wiring_bf: "Betaflight: Ports → select UART → enable MSP · baud 115200.",
+        wiring_img_board: "ESP32-C3 Super Mini – Board",
+        wiring_img_pinout: "ESP32-C3 Super Mini fc connection diagram",
+        st_pick_port: "Select port…",
+        st_https: "Page must run over HTTPS or localhost (not file://).",
+        st_no_serial: "Web Serial not available.",
+        st_connect_bl: "Connecting to bootloader (reset)…",
+        st_chip_mac: "Chip: {chip} — reading MAC…",
+        st_hw_ok: "Hardware ID read.",
+        st_mac_efuse_fail: "MAC read, but efuse format could not be built.",
+        st_mac_fail: "Chip detected, MAC could not be read.",
+        st_check_lic: "Hardware ID read — checking license…",
+        st_open_serial: "Opening ESP32 serial monitor…",
+        st_send_json: "License confirmed — sending JSON to ESP…",
+        st_json_sent: "License JSON sent to ESP.",
+        st_json_fail: "Could not send license over serial.",
+        st_done: "Done.",
+        st_copy_ok: "Device ID copied to clipboard.",
+        st_copy_fail: "Copy failed – select the value manually.",
+        st_err_boot: " Boot mode: hold BOOT → RESET → release BOOT, then retry.",
+        st_err_timeout: " Connection failed — check boot mode + data USB cable.",
+        st_err_port: " Port in use? Close Serial Monitor / Install.",
+        st_err_prefix: "Error: ",
+        lic_checking: "Checking license…",
+        lic_active: "✓ ACTIVE",
+        lic_inactive: "✗ NOT LICENSED",
+        lic_server_err: "⚠ SERVER ERROR",
+        flash_title: "Flash",
+        flash_init: "Initializing…",
+        flash_prep: "Preparing…",
+        flash_erase: "Erasing…",
+        flash_write: "Writing…",
+        flash_write_pct: "Writing {pct}%",
+        flash_done: "Finished",
+        flash_err: "Error: {detail}",
+                legal_title: "Notices, liability and privacy",
+        legal_disc_h: "Disclaimer",
+        legal_disc_p1: "Use of the firmware, web installer and related hardware is at your own risk. To the extent permitted by law, no liability is accepted for damage, data loss, outages or consequential damage arising from use, installation, configuration or operation.",
+        legal_disc_p2: "No warranty is given that the software is error-free, always available, or compatible with every hardware, firmware or software combination. Mandatory legal rights — including in cases of intent, gross negligence, or injury to life, body or health — remain unaffected.",
+        legal_disc_p3: "GoPro and Betaflight are trademarks of their respective owners. CamBridge is an independent project and, unless expressly stated, is not affiliated with GoPro or Betaflight.",
+        legal_priv_h: "Privacy",
+        legal_priv_p1: "This website does not use cookies, analytics tools or advertising trackers. Language preference may be stored in the browser (localStorage).",
+        legal_priv_p2: "The web installer loads external libraries (e.g. from unpkg). Technical connection data such as IP address and user agent may be transmitted to those services.",
+        legal_priv_p3: "When reading the hardware ID, checking a license or logging flashes, required data (e.g. device ID, IP address, user agent, firmware/hardware info, timestamps) is sent to the CamBridge license server (Cloudflare Worker) for processing.",
+        legal_priv_p4: "PayPal is only loaded after you explicitly start a purchase. Payment processing and related data processing are handled by PayPal under their own terms.",
+        legal_priv_p5: "These notes are not a substitute for individual legal advice. Before commercial sale, imprint, a full privacy policy and consumer information should be reviewed and completed as required by law.",
+        legal_imp_h: "Provider / legal notice",
+        legal_imp_p: "Please complete the legally required provider details (name, serviceable address and any other mandatory information).",
+        legal_contact_label: "Contact",
+        legal_footer: "Not affiliated with GoPro or Betaflight",
+title: "GoPro CamBridge – Web Installer"
+      }
+    };
+
+    let currentLang =
+      localStorage.getItem("cambridge_lang") ||
+      (
+        (navigator.language || "").toLowerCase().startsWith("de")
+          ? "de"
+          : "en"
+      );
+
+    if (
+      currentLang !== "de" &&
+      currentLang !== "en"
+    )
+    {
+      currentLang = "en";
+    }
+
+    function t(key, vars)
+    {
+      const table =
+        I18N[currentLang] ||
+        I18N.en;
+
+      let s =
+        table[key] ??
+        I18N.en[key] ??
+        key;
+
+      if (vars)
+      {
+        for (const [k, v] of Object.entries(vars))
+        {
+          s = s.replace(
+            new RegExp(
+              "\\{" + k + "\\}",
+              "g"
+            ),
+            String(v)
+          );
+        }
+      }
+
+      return s;
+    }
+
+    function applyLanguage(lang)
+    {
+      currentLang =
+        lang === "de"
+          ? "de"
+          : "en";
+
+      localStorage.setItem(
+        "cambridge_lang",
+        currentLang
+      );
+
+      document.documentElement.lang =
+        currentLang;
+
+      document.title =
+        t("title");
+
+      document
+        .querySelectorAll("[data-i18n]")
+        .forEach(
+          (el) =>
+          {
+            const key =
+              el.getAttribute(
+                "data-i18n"
+              );
+
+            if (!key)
+              return;
+
+            // keep live serial status if connected
+            if (
+              el.id === "serialStatus" &&
+              el.classList.contains(
+                "connected"
+              )
+            )
+            {
+              el.textContent =
+                t("serial_connected");
+              return;
+            }
+
+            el.textContent =
+              t(key);
+          }
+        );
+
+      document
+        .querySelectorAll("[data-i18n-html]")
+        .forEach(
+          (el) =>
+          {
+            const key =
+              el.getAttribute(
+                "data-i18n-html"
+              );
+
+            if (!key)
+              return;
+
+            el.innerHTML =
+              t(key);
+          }
+        );
+
+      const btnDe =
+        document.getElementById(
+          "langDe"
+        );
+
+      const btnEn =
+        document.getElementById(
+          "langEn"
+        );
+
+      if (btnDe)
+        btnDe.classList.toggle(
+          "active",
+          currentLang === "de"
+        );
+
+      if (btnEn)
+        btnEn.classList.toggle(
+          "active",
+          currentLang === "en"
+        );
+    }
+
+    document
+      .getElementById(
+        "langDe"
+      )
+      ?.addEventListener(
+        "click",
+        () =>
+          applyLanguage(
+            "de"
+          )
+      );
+
+    document
+      .getElementById(
+        "langEn"
+      )
+      ?.addEventListener(
+        "click",
+        () =>
+          applyLanguage(
+            "en"
+          )
+      );
+
+    applyLanguage(
+      currentLang
+    );
+
+
+    /*
+     * =========================================================
+     * ESPTOOL
+     * =========================================================
+     */
+
+    import {
+      ESPLoader,
+      Transport
+    }
+    from
+      "https://unpkg.com/esptool-js@0.5.6/bundle.js";
+
+
+    /*
+     * =========================================================
+     * CONFIGURATION
+     * =========================================================
+     */
+
+    const LICENSE_SERVER =
+      "https://gopro-license-server.goprobridge.workers.dev/api/license/check";
+
+    const FLASH_LOG_SERVER =
+      "https://gopro-license-server.goprobridge.workers.dev/api/flash/log";
+
+    const PAYPAL_CONFIG_URL =
+      "https://gopro-license-server.goprobridge.workers.dev/api/paypal/config";
+
+    const PAYPAL_CREATE_URL =
+      "https://gopro-license-server.goprobridge.workers.dev/api/paypal/create-order";
+
+    const PAYPAL_CAPTURE_URL =
+      "https://gopro-license-server.goprobridge.workers.dev/api/paypal/capture-order";
+
+    const FIRMWARE_VERSION =
+      "1.0.0";
+
+    const SERIAL_BAUDRATE =
+      115200;
+
+
+    /*
+     * =========================================================
+     * DOM ELEMENTS
+     * =========================================================
+     */
+
+    const btn =
+      document.getElementById(
+        "hwReadBtn"
+      );
+
+    const copyBtn =
+      document.getElementById(
+        "hwCopyBtn"
+      );
+
+    const statusEl =
+      document.getElementById(
+        "hwStatus"
+      );
+
+    const resultEl =
+      document.getElementById(
+        "hwResult"
+      );
+
+    const chipEl =
+      document.getElementById(
+        "hwChip"
+      );
+
+    const macEl =
+      document.getElementById(
+        "hwMac"
+      );
+
+    const efuseEl =
+      document.getElementById(
+        "hwEfuse"
+      );
+
+    const featuresEl =
+      document.getElementById(
+        "hwFeatures"
+      );
+
+    const deviceIdEl =
+      document.getElementById(
+        "hwDeviceId"
+      );
+
+    const firmwareEl =
+      document.getElementById(
+        "hwFirmware"
+      );
+
+    const unsupportedEl =
+      document.getElementById(
+        "hwUnsupported"
+      );
+
+    const licenseEl =
+      document.getElementById(
+        "hwLicense"
+      );
+
+    const requestIdEl =
+      document.getElementById(
+        "hwRequestId"
+      );
+
+    const licenseHashEl =
+      document.getElementById(
+        "hwLicenseHash"
+      );
+
+    const serialOutputEl =
+      document.getElementById(
+        "serialOutput"
+      );
+
+    const serialStatusEl =
+      document.getElementById(
+        "serialStatus"
+      );
+
+    const serialClearBtn =
+      document.getElementById(
+        "serialClearBtn"
+      );
+
+    const serialCloseBtn =
+      document.getElementById(
+        "serialCloseBtn"
+      );
+
+    const serialCard =
+      document.getElementById(
+        "serialCard"
+      );
+
+    const serialToggle =
+      document.getElementById(
+        "serialToggle"
+      );
+
+    function setSerialExpanded(open)
+    {
+      if (!serialCard || !serialToggle)
+        return;
+
+      if (open)
+      {
+        serialCard.classList.remove(
+          "collapsed"
+        );
+        serialToggle.setAttribute(
+          "aria-expanded",
+          "true"
+        );
+      }
+      else
+      {
+        serialCard.classList.add(
+          "collapsed"
+        );
+        serialToggle.setAttribute(
+          "aria-expanded",
+          "false"
+        );
+      }
+    }
+
+    function toggleSerialPanel()
+    {
+      const open =
+        serialCard.classList.contains(
+          "collapsed"
+        );
+      setSerialExpanded(open);
+    }
+
+
+    /*
+     * =========================================================
+     * STATE
+     * =========================================================
+     */
+
+    let lastMac =
+      "";
+
+    let lastEfuse =
+      "";
+
+    let lastDeviceId =
+      "";
+
+
+    let serialPort =
+      null;
+
+    let serialReader =
+      null;
+
+    let serialKeepReading =
+      false;
+
+
+    /*
+     * =========================================================
+     * SERIAL LOG
+     * =========================================================
+     */
+
+    function serialLog(text)
+    {
+      serialOutputEl.textContent += text;
+
+      serialOutputEl.scrollTop =
+        serialOutputEl.scrollHeight;
+
+      // Auto-expand when there is output
+      setSerialExpanded(true);
+    }
+
+
+    /*
+     * =========================================================
+     * SERIAL STATUS
+     * =========================================================
+     */
+
+    function setSerialStatus(
+      text,
+      state = ""
+    )
+    {
+      serialStatusEl.textContent =
+        text;
+
+      serialStatusEl.className =
+        "serial-status" +
+        (
+          state
+            ? " " + state
+            : ""
+        );
+    }
+
+
+    /*
+     * =========================================================
+     * GENERAL STATUS
+     * =========================================================
+     */
+
+    function setStatus(
+      text,
+      kind = ""
+    )
+    {
+      statusEl.textContent =
+        text;
+
+      statusEl.className =
+        "hw-status" +
+        (
+          kind
+            ? " " + kind
+            : ""
+        );
+    }
+
+
+    /*
+     * =========================================================
+     * MAC → ESP.getEfuseMac()
+     * =========================================================
+     */
+
+    function macToEfuseMac(
+      macStr
+    )
+    {
+      if (!macStr)
+        return "";
+
+      const parts =
+        macStr
+          .trim()
+          .split(/[:\-\s]/)
+          .filter(Boolean);
+
+      if (parts.length < 6)
+        return "";
+
+      const bytes =
+        parts
+          .slice(0, 6)
+          .map(
+            (h) =>
+              parseInt(
+                h,
+                16
+              )
+          );
+
+      if (
+        bytes.some(
+          (b) =>
+            Number.isNaN(b)
+        )
+      )
+      {
+        return "";
+      }
+
+      let v =
+        0n;
+
+      for (
+        let i = 0;
+        i < 6;
+        i++
+      )
+      {
+        v |=
+          BigInt(
+            bytes[i] & 0xff
+          )
+          <<
+          BigInt(
+            8 * i
+          );
+      }
+
+      const high =
+        Number(
+          (v >> 32n) &
+          0xffffn
+        );
+
+      const low =
+        Number(
+          v &
+          0xffffffffn
+        );
+
+      const hex =
+        high
+          .toString(16)
+          .toUpperCase()
+          .padStart(
+            4,
+            "0"
+          )
+        +
+        low
+          .toString(16)
+          .toUpperCase()
+          .padStart(
+            8,
+            "0"
+          );
+
+      return (
+        "0x" +
+        hex
+      );
+    }
+
+
+    /*
+     * =========================================================
+     * DEVICE ID
+     * =========================================================
+     *
+     * Format:
+     *   CAMBRIDGE-ESP32-<ESP.getEfuseMac()>
+     *
+     * Example:
+     *   CAMBRIDGE-ESP32-0x7850D0AD4F7C
+     */
+
+    function createDeviceId(
+      description,
+      efuseHex
+    )
+    {
+      if (!efuseHex)
+      {
+        return "";
+      }
+
+      let mac =
+        String(efuseHex)
+          .trim()
+          .toUpperCase();
+
+      // ensure 0x prefix (Arduino-style hex)
+      if (!mac.startsWith("0X"))
+      {
+        mac = "0x" + mac.replace(/^0X/i, "");
+      }
+      else
+      {
+        mac = "0x" + mac.slice(2);
+      }
+
+      return "CAMBRIDGE-ESP32-" + mac;
+    }
+
+
+    /*
+     * =========================================================
+     * SAFE ESPTOOL DISCONNECT
+     * =========================================================
+     */
+
+    async function safeDisconnect(
+      transport
+    )
+    {
+      if (!transport)
+        return;
+
+      try
+      {
+        await transport.disconnect();
+      }
+      catch (_) {}
+
+      try
+      {
+        if (
+          typeof transport.waitForUnlock ===
+          "function"
+        )
+        {
+          await transport.waitForUnlock(
+            1500
+          );
+        }
+      }
+      catch (_) {}
+    }
+
+
+    /*
+     * =========================================================
+     * OPEN NORMAL SERIAL
+     * =========================================================
+     */
+
+    function sleep(ms)
+    {
+      return new Promise(
+        (resolve) =>
+          setTimeout(resolve, ms)
+      );
+    }
+
+    async function ensurePortClosed(port)
+    {
+      if (!port) return;
+
+      try
+      {
+        if (serialReader)
+        {
+          try { await serialReader.cancel(); } catch (_) {}
+          try { serialReader.releaseLock(); } catch (_) {}
+          serialReader = null;
+        }
+      }
+      catch (_) {}
+
+      try
+      {
+        if (port.readable || port.writable)
+        {
+          await port.close();
+        }
+      }
+      catch (_) {}
+    }
+
+    /**
+     * After esptool hard_reset, ESP32-C3 native USB often
+     * re-enumerates. Reuse port if possible, otherwise
+     * request again / wait for reconnect.
+     */
+    async function reopenPortAfterBootloader()
+    {
+      await ensurePortClosed(serialPort);
+      await sleep(400);
+
+      // Prefer previously granted port if still usable
+      if (serialPort)
+      {
+        for (let attempt = 0; attempt < 4; attempt++)
+        {
+          try
+          {
+            await serialPort.open({
+              baudRate: SERIAL_BAUDRATE,
+              dataBits: 8,
+              stopBits: 1,
+              parity: "none",
+              bufferSize: 8192,
+              flowControl: "none"
+            });
+            return serialPort;
+          }
+          catch (e)
+          {
+            console.warn(
+              "Port reopen attempt",
+              attempt + 1,
+              e
+            );
+            await sleep(350 + attempt * 200);
+          }
+        }
+      }
+
+      // Fall back: any already-authorized port
+      try
+      {
+        const ports =
+          await navigator.serial.getPorts();
+
+        for (const p of ports)
+        {
+          try
+          {
+            await ensurePortClosed(p);
+            await p.open({
+              baudRate: SERIAL_BAUDRATE,
+              dataBits: 8,
+              stopBits: 1,
+              parity: "none",
+              bufferSize: 8192,
+              flowControl: "none"
+            });
+            serialPort = p;
+            return p;
+          }
+          catch (_) {}
+        }
+      }
+      catch (_) {}
+
+      // Last resort: user picks port again
+      serialLog(
+        "\nUSB-Port nach Reset neu wählen …\n"
+      );
+
+      serialPort =
+        await navigator.serial.requestPort({});
+
+      await serialPort.open({
+        baudRate: SERIAL_BAUDRATE,
+        dataBits: 8,
+        stopBits: 1,
+        parity: "none",
+        bufferSize: 8192,
+        flowControl: "none"
+      });
+
+      return serialPort;
+    }
+
+    async function openNormalSerial()
+    {
+      serialKeepReading = false;
+
+      await reopenPortAfterBootloader();
+
+      if (
+        !serialPort ||
+        !serialPort.readable
+      )
+      {
+        throw new Error(
+          "Serial-Port konnte nach Bootloader nicht geöffnet werden."
+        );
+      }
+
+      // Pulse DTR so the running firmware resets and prints boot log
+      try
+      {
+        if (serialPort.setSignals)
+        {
+          await serialPort.setSignals({
+            dataTerminalReady: false
+          });
+          await sleep(50);
+          await serialPort.setSignals({
+            dataTerminalReady: true
+          });
+        }
+      }
+      catch (_) {}
+
+      setSerialStatus(
+        t("serial_connected"),
+        "connected"
+      );
+
+      serialKeepReading = true;
+
+      // fire-and-forget reader
+      readSerialLoop();
+    }
+
+
+    /*
+     * =========================================================
+     * SERIAL READER
+     * =========================================================
+     */
+
+    async function readSerialLoop()
+    {
+      if (
+        !serialPort ||
+        !serialPort.readable
+      )
+      {
+        serialLog(
+          "\n[Serial] readable stream fehlt — Port nicht offen?\n"
+        );
+        return;
+      }
+
+      // Direct reader + TextDecoder (more reliable than pipeTo after esptool)
+      const decoder = new TextDecoder();
+      serialReader =
+        serialPort.readable.getReader();
+
+      try
+      {
+        while (serialKeepReading)
+        {
+          const {
+            value,
+            done
+          } =
+            await serialReader.read();
+
+          if (done)
+            break;
+
+          if (value && value.length)
+          {
+            serialLog(
+              decoder.decode(
+                value,
+                { stream: true }
+              )
+            );
+          }
+        }
+      }
+      catch (error)
+      {
+        if (!serialKeepReading)
+          return;
+
+        console.error(
+          "Serial read error:",
+          error
+        );
+
+        serialLog(
+          "\nSerial read error: " +
+          (error && error.message
+            ? error.message
+            : String(error)) +
+          "\n"
+        );
+
+        setSerialStatus(
+          "Serial getrennt",
+          "error"
+        );
+      }
+      finally
+      {
+        try
+        {
+          serialReader.releaseLock();
+        }
+        catch (_) {}
+
+        serialReader = null;
+      }
+    }
+
+
+    /*
+     * =========================================================
+     * SEND SERIAL COMMAND
+     * =========================================================
+     */
+
+    async function sendSerial(
+      command
+    )
+    {
+      if (
+        !serialPort ||
+        !serialPort.writable
+      )
+      {
+        throw new Error(
+          "USB Serial ist nicht verbunden."
+        );
+      }
+
+      const encoder =
+        new TextEncoder();
+
+      const writer =
+        serialPort.writable.getWriter();
+
+      try
+      {
+        await writer.write(
+          encoder.encode(
+            command
+          )
+        );
+      }
+      finally
+      {
+        writer.releaseLock();
+      }
+    }
+
+
+    /*
+     * =========================================================
+     * SEND LICENSE HASH
+     * =========================================================
+     */
+
+    async function sendLicensePayload(
+      license,
+      deviceId,
+      hardware
+    )
+    {
+      if (!license || !license.licensed)
+      {
+        throw new Error(
+          "Keine gültige Lizenz-Payload."
+        );
+      }
+
+      // Full JSON payload for the ESP (one line + newline)
+      const payload = {
+        licensed: !!license.licensed,
+        hash: license.hash || null,
+        request_id: license.request_id || null,
+        id: deviceId || null,
+        firmware: FIRMWARE_VERSION,
+        hardware: hardware || null
+      };
+
+      const command =
+        JSON.stringify(payload) +
+        "\n";
+await sendSerial(
+        command
+      );
+    }
+
+
+    /*
+     * =========================================================
+     * LICENSE CHECK
+     * =========================================================
+     */
+
+    async function checkLicense(
+      deviceId,
+      hardware
+    )
+    {
+      licenseEl.textContent =
+        t("lic_checking");
+
+      licenseEl.className =
+        "value license-pending";
+
+      requestIdEl.textContent =
+        "—";
+
+      licenseHashEl.textContent =
+        "—";
+// Compact web-side license header (then only ESP serial follows)
+      serialLog(
+        "----------------------------------------\n" +
+        "License Server\n" +
+        "Device ID: " + deviceId + "\n" +
+        "Hardware: " + hardware + "\n" +
+        "Firmware: " + FIRMWARE_VERSION + "\n" +
+        "----------------------------------------\n"
+      );
+
+
+      try
+      {
+        const response =
+          await fetch(
+            LICENSE_SERVER,
+            {
+              method:
+                "POST",
+
+              headers:
+              {
+                "Content-Type":
+                  "application/json"
+              },
+
+              body:
+                JSON.stringify(
+                  {
+                    id:
+                      deviceId,
+
+                    firmware:
+                      FIRMWARE_VERSION,
+
+                    hardware:
+                      hardware
+                  }
+                )
+            }
+          );
+
+
+        if (!response.ok)
+        {
+          throw new Error(
+            "License Server HTTP " +
+            response.status
+          );
+        }
+
+
+        const data =
+          await response.json();
+
+
+        requestIdEl.textContent =
+          data.request_id ||
+          "—";
+
+
+        /*
+         * -----------------------------------------------------
+         * NOT LICENSED
+         * -----------------------------------------------------
+         */
+
+        if (
+          !data.licensed
+        )
+        {
+          licenseEl.textContent =
+            t("lic_inactive");
+
+          licenseEl.className =
+            "value license-inactive";
+
+          return null;
+        }
+
+
+        /*
+         * -----------------------------------------------------
+         * LICENSED
+         * -----------------------------------------------------
+         */
+
+        if (!data.hash)
+        {
+          throw new Error(
+            "Server meldet Lizenz aktiv, liefert aber keinen Hash."
+          );
+        }
+
+
+        licenseEl.textContent =
+          t("lic_active");
+
+        licenseEl.className =
+          "value license-active";
+
+
+        licenseHashEl.textContent =
+          data.hash;
+
+
+        return data;
+      }
+      catch (error)
+      {
+        console.error(
+          error
+        );
+
+        licenseEl.textContent =
+          t("lic_server_err");
+
+        licenseEl.className =
+          "value license-inactive";
+
+
+        throw error;
+      }
+    }
+
+
+    /*
+     * =========================================================
+     * SERIAL CLOSE
+     * =========================================================
+     */
+
+    async function closeSerial()
+    {
+      serialKeepReading =
+        false;
+
+      try
+      {
+        if (serialReader)
+        {
+          await serialReader.cancel();
+        }
+      }
+      catch (_) {}
+
+      try
+      {
+        if (serialReader)
+        {
+          serialReader.releaseLock();
+        }
+      }
+      catch (_) {}
+
+      serialReader = null;
+
+      try
+      {
+        if (
+          serialPort &&
+          (serialPort.readable ||
+            serialPort.writable)
+        )
+        {
+          await serialPort.close();
+        }
+      }
+      catch (_) {}
+
+      setSerialStatus(
+        t("serial_disconnected")
+      );
+    }
+
+
+    /*
+     * =========================================================
+     * HARDWARE ID
+     * =========================================================
+     */
+
+    async function readHardwareId()
+    {
+      if (
+        !("serial" in navigator)
+      )
+      {
+        setStatus(
+          t("st_no_serial"),
+          "error"
+        );
+
+        return;
+      }
+
+
+      /*
+       * Must be HTTPS or localhost.
+       */
+
+      if (
+        location.protocol !==
+          "https:" &&
+
+        location.hostname !==
+          "localhost" &&
+
+        location.hostname !==
+          "127.0.0.1"
+      )
+      {
+        setStatus(
+          t("st_https"),
+          "error"
+        );
+
+        return;
+      }
+
+
+      btn.disabled =
+        true;
+
+      copyBtn.disabled =
+        true;
+
+
+      resultEl.classList.remove(
+        "visible"
+      );
+
+
+      setStatus(
+        t("st_pick_port")
+      );
+
+      // Fresh terminal for this run
+      serialOutputEl.textContent = "";
+
+
+      /*
+       * Reset license UI
+       */
+
+      licenseEl.textContent =
+        "—";
+
+      licenseEl.className =
+        "value license-pending";
+
+      requestIdEl.textContent =
+        "—";
+
+      licenseHashEl.textContent =
+        "—";
+let transport =
+        null;
+
+
+      try
+      {
+        /*
+         * -----------------------------------------------------
+         * USER SELECTS SERIAL PORT
+         * -----------------------------------------------------
+         */
+
+        serialPort =
+          await navigator.serial.requestPort(
+            {}
+          );
+
+
+        setStatus(
+          t("st_connect_bl")
+        );
+
+
+        /*
+         * -----------------------------------------------------
+         * ESPTOOL TRANSPORT
+         * -----------------------------------------------------
+         */
+
+        transport =
+          new Transport(
+            serialPort,
+            true
+          );
+
+
+        const logLines =
+          [];
+
+
+        const esploader =
+          new ESPLoader(
+            {
+              transport,
+
+              baudrate:
+                115200,
+
+              terminal:
+              {
+                clean()
+                {
+                  logLines.length =
+                    0;
+                },
+
+                writeLine(
+                  data
+                )
+                {
+                  logLines.push(
+                    String(data)
+                  );
+
+                  console.log(
+                    "[esptool]",
+                    data
+                  );
+                },
+
+                write(
+                  data
+                )
+                {
+                  console.log(
+                    "[esptool]",
+                    data
+                  );
+                }
+              },
+
+              debugLogging:
+                false
+            }
+          );
+
+
+        /*
+         * -----------------------------------------------------
+         * CONNECT / RESET
+         * -----------------------------------------------------
+         */
+
+        const chipName =
+          await esploader.main(
+            "default_reset"
+          );
+
+
+        setStatus(
+          t(
+            "st_chip_mac",
+            { chip: chipName }
+          )
+        );
+
+
+        /*
+         * -----------------------------------------------------
+         * READ MAC
+         * -----------------------------------------------------
+         */
+
+        let mac =
+          "";
+
+
+        try
+        {
+          if (
+            esploader.chip &&
+
+            typeof
+              esploader.chip.readMac ===
+              "function"
+          )
+          {
+            mac =
+              await
+                esploader.chip.readMac(
+                  esploader
+                );
+          }
+        }
+        catch (e)
+        {
+          console.warn(
+            "readMac failed",
+            e
+          );
+        }
+
+
+        /*
+         * -----------------------------------------------------
+         * CHIP FEATURES
+         * -----------------------------------------------------
+         */
+
+        let features =
+          [];
+
+
+        try
+        {
+          if (
+            esploader.chip &&
+
+            typeof
+              esploader.chip.getChipFeatures ===
+              "function"
+          )
+          {
+            features =
+              await
+                esploader.chip.getChipFeatures(
+                  esploader
+                );
+          }
+        }
+        catch (e)
+        {
+          console.warn(
+            "getChipFeatures failed",
+            e
+          );
+        }
+
+
+        /*
+         * -----------------------------------------------------
+         * CHIP DESCRIPTION
+         * -----------------------------------------------------
+         */
+
+        let description =
+          chipName ||
+          "—";
+
+
+        try
+        {
+          if (
+            esploader.chip &&
+
+            typeof
+              esploader.chip.getChipDescription ===
+              "function"
+          )
+          {
+            description =
+              await
+                esploader.chip.getChipDescription(
+                  esploader
+                );
+          }
+        }
+        catch (_) {}
+
+
+        /*
+         * Fallback
+         */
+
+        if (
+          (
+            !description ||
+            description === "—"
+          ) &&
+
+          esploader.chip &&
+
+          esploader.chip.CHIP_NAME
+        )
+        {
+          description =
+            esploader.chip.CHIP_NAME;
+        }
+
+
+        /*
+         * -----------------------------------------------------
+         * EFUSE
+         * -----------------------------------------------------
+         */
+
+        const efuseHex =
+          macToEfuseMac(
+            mac
+          );
+
+
+        /*
+         * -----------------------------------------------------
+         * UI
+         * -----------------------------------------------------
+         */
+
+        chipEl.textContent =
+          description ||
+          chipName ||
+          "—";
+
+
+        macEl.textContent =
+          mac ||
+          "—";
+
+
+        efuseEl.textContent =
+          efuseHex ||
+          "—";
+
+
+        featuresEl.textContent =
+          (
+            features &&
+            features.length
+          )
+            ? features.join(
+                ", "
+              )
+            : "—";
+
+
+        lastMac =
+          mac ||
+          "";
+
+        lastEfuse =
+          efuseHex ||
+          "";
+
+
+        /*
+         * -----------------------------------------------------
+         * DEVICE ID
+         * -----------------------------------------------------
+         */
+
+        const deviceId =
+          createDeviceId(
+            description,
+            efuseHex
+          );
+
+
+        lastDeviceId =
+          deviceId;
+
+
+        deviceIdEl.textContent =
+          deviceId ||
+          "—";
+
+        const buyDeviceIdEl =
+          document.getElementById(
+            "buyDeviceId"
+          );
+
+        if (buyDeviceIdEl)
+        {
+          buyDeviceIdEl.textContent =
+            deviceId ||
+            "—";
+        }
+
+        // Re-init PayPal buttons when device ID known
+        initPayPalButtons();
+
+
+        firmwareEl.textContent =
+          FIRMWARE_VERSION;
+
+
+        resultEl.classList.add(
+          "visible"
+        );
+
+
+        copyBtn.disabled =
+          !lastDeviceId;
+
+
+        /*
+         * -----------------------------------------------------
+         * HARDWARE STATUS
+         * -----------------------------------------------------
+         */
+
+        if (efuseHex)
+        {
+          setStatus(
+            t("st_hw_ok"),
+            "ok"
+          );
+        }
+        else if (mac)
+        {
+          setStatus(
+            t("st_mac_efuse_fail"),
+            "error"
+          );
+        }
+        else
+        {
+          setStatus(
+            t("st_mac_fail"),
+            "error"
+          );
+        }
+
+
+        /*
+         * -----------------------------------------------------
+         * LICENSE CHECK
+         * -----------------------------------------------------
+         */
+
+        if (!deviceId)
+        {
+          throw new Error(
+            "Device ID konnte nicht erzeugt werden."
+          );
+        }
+
+
+        setStatus(
+          t("st_check_lic")
+        );
+
+
+        const license =
+          await checkLicense(
+            deviceId,
+            description
+          );
+
+
+        /*
+         * -----------------------------------------------------
+         * HARD RESET INTO APPLICATION
+         * -----------------------------------------------------
+         *
+         * This releases the ROM bootloader.
+         */
+
+        try
+        {
+          await esploader.after(
+            "hard_reset"
+          );
+        }
+        catch (_) {}
+
+
+        /*
+         * -----------------------------------------------------
+         * DISCONNECT ESPTOOL
+         * -----------------------------------------------------
+         */
+
+        await safeDisconnect(
+          transport
+        );
+
+
+        transport =
+          null;
+
+
+        /*
+         * ESP32-C3 USB-CDC often re-enumerates after hard_reset.
+         * Wait before reopening application serial.
+         */
+        await sleep(1200);
+
+
+        /*
+         * -----------------------------------------------------
+         * OPEN NORMAL SERIAL
+         * -----------------------------------------------------
+         */
+
+        setStatus(
+          t("st_open_serial")
+        );
+
+
+        await openNormalSerial();
+
+
+        /*
+         * -----------------------------------------------------
+         * GIVE ESP SOME TIME TO BOOT / PRINT
+         * -----------------------------------------------------
+         */
+
+        await sleep(1500);
+
+
+        /*
+         * -----------------------------------------------------
+         * SEND LICENSE HASH
+         * -----------------------------------------------------
+         */
+
+        if (
+          license &&
+          license.licensed
+        )
+        {
+          setStatus(
+            t("st_send_json")
+          );
+
+
+          try
+          {
+            await sendLicensePayload(
+              license,
+              deviceId,
+              description
+            );
+
+
+            setStatus(
+              t("st_json_sent"),
+              "ok"
+            );
+
+          }
+          catch (error)
+          {
+            console.error(
+              error
+            );
+
+            setStatus(
+              t("st_json_fail"),
+              "error"
+            );
+          }
+        }
+
+
+        /*
+         * -----------------------------------------------------
+         * FINISHED
+         * -----------------------------------------------------
+         */
+
+        setStatus(
+          t("st_done"),
+          "ok"
+        );
+      }
+      catch (err)
+      {
+        console.error(
+          err
+        );
+
+
+        const msg =
+          err &&
+          err.message
+            ? err.message
+            : String(err);
+
+
+        let hint =
+          t("st_err_boot");
+
+
+        if (
+          /timeout|Timed out|Failed to connect/i
+            .test(msg)
+        )
+        {
+          hint =
+            t("st_err_timeout");
+        }
+        else if (
+          /NetworkError|Failed to open/i
+            .test(msg)
+        )
+        {
+          hint =
+            t("st_err_port");
+        }
+
+
+        setStatus(
+          t("st_err_prefix") +
+          msg +
+          hint,
+          "error"
+        );
+
+
+        serialLog(
+          "\nFehler:\n" +
+          msg +
+          "\n"
+        );
+      }
+      finally
+      {
+        /*
+         * If esptool is still connected,
+         * disconnect it.
+         */
+
+        await safeDisconnect(
+          transport
+        );
+
+
+        btn.disabled =
+          false;
+      }
+    }
+
+
+    /*
+     * =========================================================
+     * HARDWARE BUTTON
+     * =========================================================
+     */
+
+    btn.addEventListener(
+      "click",
+      () =>
+      {
+        readHardwareId();
+      }
+    );
+
+
+    /*
+     * =========================================================
+     * COPY DEVICE ID
+     * =========================================================
+     */
+
+    copyBtn.addEventListener(
+      "click",
+      async () =>
+      {
+        if (!lastDeviceId)
+          return;
+
+
+        try
+        {
+          await navigator.clipboard.writeText(
+            lastDeviceId
+          );
+
+
+          setStatus(
+            t("st_copy_ok"),
+            "ok"
+          );
+        }
+        catch (_)
+        {
+          setStatus(
+            t("st_copy_fail"),
+            "error"
+          );
+        }
+      }
+    );
+
+
+    /*
+     * =========================================================
+     * CLEAR SERIAL
+     * =========================================================
+     */
+
+    serialToggle.addEventListener(
+      "click",
+      () =>
+      {
+        toggleSerialPanel();
+      }
+    );
+
+    serialToggle.addEventListener(
+      "keydown",
+      (event) =>
+      {
+        if (
+          event.key === "Enter" ||
+          event.key === " "
+        )
+        {
+          event.preventDefault();
+          toggleSerialPanel();
+        }
+      }
+    );
+
+    serialClearBtn.addEventListener(
+      "click",
+      () =>
+      {
+        serialOutputEl.textContent =
+          "";
+      }
+    );
+
+
+    /*
+     * =========================================================
+     * CLOSE SERIAL
+     * =========================================================
+     */
+
+    serialCloseBtn.addEventListener(
+      "click",
+      async () =>
+      {
+        await closeSerial();
+
+        serialLog(
+          t("serial_closed_msg")
+        );
+      }
+    );
+
+
+    /*
+     * =========================================================
+     * WEB SERIAL SUPPORT
+     * =========================================================
+     */
+
+    if (
+      !("serial" in navigator)
+    )
+    {
+      btn.disabled =
+        true;
+
+      unsupportedEl.style.display =
+        "block";
+
+      setStatus(
+        t("st_no_serial"),
+        "error"
+      );
+    }
+
+
+    /*
+     * =========================================================
+     * FLASH LOGGING (esp-web-tools)
+     * =========================================================
+     */
+
+    const espInstallBtn =
+      document.getElementById(
+        "espInstallBtn"
+      );
+
+    let flashLogStarted =
+      false;
+
+    let lastFlashPercent =
+      -1;
+
+    let flashSessionId =
+      null;
+
+    let flashDbReported =
+      {
+        started: false,
+        finished: false,
+        error: false
+      };
+
+    function newFlashSessionId()
+    {
+      if (
+        typeof crypto !== "undefined" &&
+        crypto.randomUUID
+      )
+      {
+        return crypto.randomUUID();
+      }
+
+      return (
+        "flash-" +
+        Date.now().toString(36) +
+        "-" +
+        Math.random()
+          .toString(36)
+          .slice(2, 10)
+      );
+    }
+
+    function logFlashLine(line)
+    {
+      if (!flashLogStarted)
+      {
+        serialOutputEl.textContent =
+          "";
+
+        serialLog(
+          "----------------------------------------\n" +
+          t("flash_title") +
+          "\n"
+        );
+
+        flashLogStarted =
+          true;
+      }
+
+      serialLog(
+        line +
+        "\n"
+      );
+    }
+
+    /**
+     * Persist flash event to backend DB (Cloudflare Worker).
+     * Fire-and-forget — must not block the UI.
+     */
+    async function reportFlashToDatabase(event, state)
+    {
+      try
+      {
+        const details =
+          (state && state.details) ||
+          {};
+
+        const payload =
+        {
+          event:
+            event,
+
+          session_id:
+            flashSessionId,
+
+          device_id:
+            lastDeviceId ||
+            null,
+
+          firmware:
+            FIRMWARE_VERSION,
+
+          chip_family:
+            (
+              state &&
+              state.chipFamily
+            ) ||
+            null,
+
+          message:
+            (
+              state &&
+              state.message
+            ) ||
+            null,
+
+          percentage:
+            typeof details.percentage ===
+              "number"
+              ? details.percentage
+              : null,
+
+          bytes_written:
+            typeof details.bytesWritten ===
+              "number"
+              ? details.bytesWritten
+              : null,
+
+          bytes_total:
+            typeof details.bytesTotal ===
+              "number"
+              ? details.bytesTotal
+              : null,
+
+          error:
+            event === "error"
+              ? (
+                  details.error ||
+                  (
+                    details.details &&
+                    (
+                      details.details.message ||
+                      String(
+                        details.details
+                      )
+                    )
+                  ) ||
+                  (
+                    state &&
+                    state.message
+                  ) ||
+                  "error"
+                )
+              : null,
+
+          user_agent:
+            navigator.userAgent,
+
+          page:
+            location.href,
+
+          timestamp:
+            new Date()
+              .toISOString()
+        };
+
+        await fetch(
+          FLASH_LOG_SERVER,
+          {
+            method:
+              "POST",
+
+            headers:
+            {
+              "Content-Type":
+                "application/json"
+            },
+
+            body:
+              JSON.stringify(
+                payload
+              ),
+
+            keepalive:
+              true
+          }
+        );
+      }
+      catch (err)
+      {
+        console.warn(
+          "Flash DB log failed:",
+          err
+        );
+      }
+    }
+
+
+    /**
+     * After flash, port is free again → read MAC via esptool and set lastDeviceId.
+     */
+    async function readDeviceIdForFlash()
+    {
+      let port =
+        null;
+
+      let transport =
+        null;
+
+      try
+      {
+        // Give install dialog time to release the serial port
+        await sleep(
+          1200
+        );
+
+        const ports =
+          await navigator.serial.getPorts();
+
+        // Close any still-open ports from the flash dialog
+        for (const p of ports)
+        {
+          try
+          {
+            if (
+              p.readable ||
+              p.writable
+            )
+            {
+              await p.close();
+            }
+          }
+          catch (_) {}
+        }
+
+        await sleep(
+          300
+        );
+
+        if (
+          ports &&
+          ports.length > 0
+        )
+        {
+          port =
+            ports[0];
+        }
+        else
+        {
+          port =
+            await navigator.serial.requestPort(
+              {}
+            );
+        }
+
+        // Always start from a closed port
+        try
+        {
+          if (
+            port.readable ||
+            port.writable
+          )
+          {
+            await port.close();
+          }
+        }
+        catch (_) {}
+
+        await sleep(
+          150
+        );
+
+        transport =
+          new Transport(
+            port,
+            true
+          );
+
+        const esploader =
+          new ESPLoader(
+            {
+              transport,
+              baudrate:
+                115200,
+              terminal:
+              {
+                clean() {},
+                writeLine() {},
+                write() {}
+              },
+              debugLogging:
+                false
+            }
+          );
+
+        // Transport.connect opens the port
+        const chipName =
+          await esploader.main(
+            "default_reset"
+          );
+
+        let mac =
+          "";
+
+        try
+        {
+          if (
+            esploader.chip &&
+            typeof esploader.chip.readMac ===
+              "function"
+          )
+          {
+            mac =
+              await esploader.chip.readMac(
+                esploader
+              );
+          }
+        }
+        catch (_) {}
+
+        if (
+          !mac &&
+          typeof esploader.readMac ===
+            "function"
+        )
+        {
+          try
+          {
+            mac =
+              await esploader.readMac();
+          }
+          catch (_) {}
+        }
+
+        const macStr =
+          mac
+            ? String(
+                mac
+              )
+            : "";
+
+        const efuseHex =
+          macToEfuseMac(
+            macStr
+          );
+
+        const deviceId =
+          createDeviceId(
+            chipName,
+            efuseHex
+          );
+
+        if (deviceId)
+        {
+          lastDeviceId =
+            deviceId;
+        }
+
+        if (macStr)
+        {
+          lastMac =
+            macStr;
+        }
+
+        if (efuseHex)
+        {
+          lastEfuse =
+            efuseHex;
+        }
+
+        try
+        {
+          await esploader.hardReset();
+        }
+        catch (_) {}
+
+        await safeDisconnect(
+          transport
+        );
+
+        try
+        {
+          if (
+            port &&
+            (
+              port.readable ||
+              port.writable
+            )
+          )
+          {
+            await port.close();
+          }
+        }
+        catch (_) {}
+
+        return {
+          deviceId:
+            deviceId ||
+            null,
+
+          chipName:
+            chipName
+              ? String(
+                  chipName
+                )
+              : null,
+
+          mac:
+            macStr ||
+            null
+        };
+      }
+      catch (err)
+      {
+        console.warn(
+          "Post-flash device ID read failed:",
+          err
+        );
+
+        try
+        {
+          await safeDisconnect(
+            transport
+          );
+        }
+        catch (_) {}
+
+        try
+        {
+          if (
+            port &&
+            (
+              port.readable ||
+              port.writable
+            )
+          )
+          {
+            await port.close();
+          }
+        }
+        catch (_) {}
+
+        return null;
+      }
+    }
+
+
+    function handleFlashState(state)
+    {
+      if (
+        !state ||
+        !state.state
+      )
+      {
+        return;
+      }
+
+      const s =
+        state.state;
+
+      if (
+        s === "initializing"
+      )
+      {
+        lastFlashPercent =
+          -1;
+
+        flashSessionId =
+          newFlashSessionId();
+
+        flashDbReported =
+        {
+          started:
+            false,
+
+          finished:
+            false,
+
+          error:
+            false
+        };
+
+        logFlashLine(
+          state.message ||
+          t("flash_init")
+        );
+
+        // DB: only log finished (and errors), not started
+      }
+      else if (
+        s === "preparing"
+      )
+      {
+        logFlashLine(
+          state.message ||
+          t("flash_prep")
+        );
+      }
+      else if (
+        s === "erasing"
+      )
+      {
+        logFlashLine(
+          state.message ||
+          t("flash_erase")
+        );
+      }
+      else if (
+        s === "writing"
+      )
+      {
+        const pct =
+          state.details &&
+          typeof state.details.percentage ===
+            "number"
+            ? state.details.percentage
+            : null;
+
+        if (
+          pct === null
+        )
+        {
+          logFlashLine(
+            state.message ||
+            t("flash_write")
+          );
+        }
+        else
+        {
+          const bucket =
+            Math.floor(
+              pct / 10
+            ) * 10;
+
+          if (
+            bucket !==
+              lastFlashPercent ||
+            pct >= 100
+          )
+          {
+            lastFlashPercent =
+              bucket;
+
+            logFlashLine(
+              t(
+                "flash_write_pct",
+                { pct: pct }
+              )
+            );
+          }
+        }
+      }
+      else if (
+        s === "finished"
+      )
+      {
+        logFlashLine(
+          state.message ||
+          t("flash_done")
+        );
+
+        serialLog(
+          "----------------------------------------\n"
+        );
+
+        if (
+          !flashDbReported.finished
+        )
+        {
+          flashDbReported.finished =
+            true;
+
+          // Read hardware ID now (port free after flash), then log with device_id
+          (async () =>
+          {
+            let chipFamily =
+              (
+                state &&
+                state.chipFamily
+              ) ||
+              null;
+
+            if (!lastDeviceId)
+            {
+              logFlashLine(
+                "Reading device ID…"
+              );
+
+              const info =
+                await readDeviceIdForFlash();
+
+              if (
+                info &&
+                info.deviceId
+              )
+              {
+                logFlashLine(
+                  "Device ID: " +
+                  info.deviceId
+                );
+
+                chipFamily =
+                  chipFamily ||
+                  info.chipName;
+              }
+            }
+
+            await reportFlashToDatabase(
+              "finished",
+              {
+                ...state,
+                chipFamily:
+                  chipFamily
+              }
+            );
+          })();
+        }
+
+        flashLogStarted =
+          false;
+
+        lastFlashPercent =
+          -1;
+      }
+
+      else if (
+        s === "error"
+      )
+      {
+        const detail =
+          state.details &&
+          state.details.details
+            ? (
+                state.details.details.message ||
+                String(
+                  state.details.details
+                )
+              )
+            : (
+                state.message ||
+                "unknown"
+              );
+
+        logFlashLine(
+          t(
+            "flash_err",
+            { detail: detail }
+          )
+        );
+
+        serialLog(
+          "----------------------------------------\n"
+        );
+
+        if (
+          !flashDbReported.error
+        )
+        {
+          flashDbReported.error =
+            true;
+
+          reportFlashToDatabase(
+            "error",
+            state
+          );
+        }
+
+        flashLogStarted =
+          false;
+
+        lastFlashPercent =
+          -1;
+      }
+    }
+
+    if (espInstallBtn)
+    {
+      espInstallBtn.addEventListener(
+        "state-changed",
+        (event) =>
+        {
+          handleFlashState(
+            event.detail ||
+            espInstallBtn.state
+          );
+        }
+      );
+    }
+
+    /*
+     * Robust flash detection for esp-web-tools @10:
+     * state-changed is often not emitted on the host.
+     * We watch the install dialog open/close + text content.
+     */
+    function isInstallDialog(node)
+    {
+      if (
+        !node ||
+        node.nodeType !== 1
+      )
+      {
+        return false;
+      }
+
+      const tag =
+        (
+          node.tagName ||
+          ""
+        )
+        .toUpperCase();
+
+      return (
+        tag === "EWT-INSTALL-DIALOG" ||
+        tag.includes("INSTALL-DIALOG")
+      );
+    }
+
+    function textFromNode(node)
+    {
+      try
+      {
+        return (
+          (
+            node.shadowRoot &&
+            node.shadowRoot.textContent
+          ) ||
+          node.textContent ||
+          ""
+        )
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+      catch (_)
+      {
+        return "";
+      }
+    }
+
+    function watchInstallDialog(dialog)
+    {
+      if (
+        !dialog ||
+        dialog.__cambridgeFlashWatched
+      )
+      {
+        return;
+      }
+
+      dialog.__cambridgeFlashWatched =
+        true;
+
+      // New flash session when dialog opens
+      flashSessionId =
+        newFlashSessionId();
+
+      flashDbReported =
+      {
+        started:
+          false,
+
+        finished:
+          false,
+
+        error:
+          false
+      };
+
+      lastFlashPercent =
+        -1;
+
+      handleFlashState(
+        {
+          state:
+            "initializing",
+
+          message:
+            t("flash_init")
+        }
+      );
+
+      let sawWriting =
+        false;
+
+      let sawFinished =
+        false;
+
+      let sawError =
+        false;
+
+      const scan = () =>
+      {
+        const text =
+          textFromNode(
+            dialog
+          )
+          .toLowerCase();
+
+        if (!text)
+        {
+          return;
+        }
+
+        // Progress / writing
+        if (
+          /writ|install|flash|eras|prepar|progress|%/.test(
+            text
+          )
+        )
+        {
+          sawWriting =
+            true;
+
+          const m =
+            text.match(
+              /(\d{1,3})\s*%/
+            );
+
+          if (m)
+          {
+            const pct =
+              Math.min(
+                100,
+                parseInt(
+                  m[1],
+                  10
+                )
+              );
+
+            handleFlashState(
+              {
+                state:
+                  "writing",
+
+                message:
+                  t(
+                    "flash_write_pct",
+                    { pct: pct }
+                  ),
+
+                details:
+                {
+                  percentage:
+                    pct
+                }
+              }
+            );
+          }
+          else if (
+            !flashLogStarted ||
+            lastFlashPercent < 0
+          )
+          {
+            handleFlashState(
+              {
+                state:
+                  "preparing",
+
+                message:
+                  t("flash_prep")
+              }
+            );
+          }
+        }
+
+        // Success
+        if (
+          /complete|finished|success|done|erfolgreich|fertig/.test(
+            text
+          )
+        )
+        {
+          sawFinished =
+            true;
+
+          handleFlashState(
+            {
+              state:
+                "finished",
+
+              message:
+                t("flash_done")
+            }
+          );
+        }
+
+        // Error
+        if (
+          /\berror\b|failed|fehlgeschlagen|nicht unterstützt|not supported/.test(
+            text
+          )
+        )
+        {
+          sawError =
+            true;
+
+          handleFlashState(
+            {
+              state:
+                "error",
+
+              message:
+                text.slice(
+                  0,
+                  180
+                ),
+
+              details:
+              {
+                details:
+                  text.slice(
+                    0,
+                    180
+                  )
+              }
+            }
+          );
+        }
+      };
+
+      // Observe light + shadow DOM text changes
+      const mo =
+        new MutationObserver(
+          () =>
+            scan()
+        );
+
+      mo.observe(
+        dialog,
+        {
+          childList:
+            true,
+
+          subtree:
+            true,
+
+          characterData:
+            true,
+
+          attributes:
+            true
+        }
+      );
+
+      if (dialog.shadowRoot)
+      {
+        mo.observe(
+          dialog.shadowRoot,
+          {
+            childList:
+              true,
+
+            subtree:
+              true,
+
+            characterData:
+              true,
+
+            attributes:
+              true
+          }
+        );
+      }
+
+      // Poll as fallback (shadow updates may not always notify)
+      const poll =
+        setInterval(
+          () =>
+            scan(),
+          500
+        );
+
+      const finishWatch = () =>
+      {
+        clearInterval(
+          poll
+        );
+
+        mo.disconnect();
+
+        // If dialog closed after writing and no explicit finish/error
+        if (
+          sawWriting &&
+          !sawFinished &&
+          !sawError &&
+          !flashDbReported.finished &&
+          !flashDbReported.error
+        )
+        {
+          handleFlashState(
+            {
+              state:
+                "finished",
+
+              message:
+                t("flash_done")
+            }
+          );
+        }
+      };
+
+      dialog.addEventListener(
+        "closed",
+        () =>
+          finishWatch(),
+        { once: true }
+      );
+
+      dialog.addEventListener(
+        "close",
+        () =>
+          finishWatch(),
+        { once: true }
+      );
+
+      // Also state-changed if the dialog ever emits it
+      dialog.addEventListener(
+        "state-changed",
+        (event) =>
+        {
+          handleFlashState(
+            event.detail
+          );
+        }
+      );
+
+      scan();
+    }
+
+    const flashDialogObserver =
+      new MutationObserver(
+        (mutations) =>
+        {
+          for (const mutation of mutations)
+          {
+            for (const node of mutation.addedNodes)
+            {
+              if (
+                isInstallDialog(
+                  node
+                )
+              )
+              {
+                watchInstallDialog(
+                  node
+                );
+              }
+              else if (
+                node &&
+                node.querySelectorAll
+              )
+              {
+                node
+                  .querySelectorAll(
+                    "ewt-install-dialog"
+                  )
+                  .forEach(
+                    (el) =>
+                      watchInstallDialog(
+                        el
+                      )
+                  );
+              }
+            }
+          }
+        }
+      );
+
+    flashDialogObserver.observe(
+      document.body,
+      {
+        childList:
+          true,
+
+        subtree:
+          true
+      }
+    );
+
+    // Capture dialogs already present
+    document
+      .querySelectorAll(
+        "ewt-install-dialog"
+      )
+      .forEach(
+        (el) =>
+          watchInstallDialog(
+            el
+          )
+      );
+
+
+
+    /*
+     * =========================================================
+     * PAYPAL BUY LICENSE
+     * =========================================================
+     */
+
+    const buyStatusEl =
+      document.getElementById(
+        "buyStatus"
+      );
+
+    function setBuyStatus(msg, kind)
+    {
+      if (!buyStatusEl)
+        return;
+
+      buyStatusEl.textContent =
+        msg ||
+        "";
+
+      buyStatusEl.className =
+        "buy-status" +
+        (
+          kind
+            ? " " + kind
+            : ""
+        );
+    }
+
+    let paypalSdkLoading =
+      null;
+
+    function loadPayPalSdk(clientId, currency)
+    {
+      if (
+        window.paypal
+      )
+      {
+        return Promise.resolve();
+      }
+
+      if (paypalSdkLoading)
+      {
+        return paypalSdkLoading;
+      }
+
+      paypalSdkLoading =
+        new Promise(
+          (resolve, reject) =>
+          {
+            const script =
+              document.createElement(
+                "script"
+              );
+
+            // Only PayPal wallet — no card / SEPA / pay later / etc.
+            script.src =
+              "https://www.paypal.com/sdk/js?client-id=" +
+              encodeURIComponent(
+                clientId
+              ) +
+              "&currency=" +
+              encodeURIComponent(
+                currency ||
+                "EUR"
+              ) +
+              "&enable-funding=paypal" +
+              "&disable-funding=" +
+              encodeURIComponent(
+                "card,credit,paylater,venmo,sepa,bancontact,eps,giropay,ideal,mybank,p24,sofort,blik"
+              );
+
+            script.onload =
+              () =>
+                resolve();
+
+            script.onerror =
+              () =>
+                reject(
+                  new Error(
+                    "PayPal SDK load failed"
+                  )
+                );
+
+            document.head.appendChild(
+              script
+            );
+          }
+        );
+
+      return paypalSdkLoading;
+    }
+
+    let paypalButtonsRendered =
+      false;
+
+    async function initPayPalButtons()
+    {
+      const container =
+        document.getElementById(
+          "paypal-button-container"
+        );
+
+      if (!container)
+        return;
+
+      if (!lastDeviceId)
+      {
+        container.innerHTML =
+          "";
+
+        paypalButtonsRendered =
+          false;
+
+        setBuyStatus(
+          t("buy_need_id")
+        );
+
+        return;
+      }
+
+      setBuyStatus(
+        t("buy_loading")
+      );
+
+      try
+      {
+        const cfgRes =
+          await fetch(
+            PAYPAL_CONFIG_URL
+          );
+
+        const cfg =
+          await cfgRes.json();
+
+        if (
+          !cfgRes.ok ||
+          !cfg.configured
+        )
+        {
+          setBuyStatus(
+            t("buy_not_cfg"),
+            "error"
+          );
+
+          return;
+        }
+
+        await loadPayPalSdk(
+          cfg.client_id,
+          cfg.currency
+        );
+
+        container.innerHTML =
+          "";
+
+        paypalButtonsRendered =
+          true;
+
+        window.paypal
+          .Buttons(
+            {
+              // Render only the PayPal button (no card fields)
+              fundingSource:
+                window.paypal.FUNDING.PAYPAL,
+
+              style:
+              {
+                layout:
+                  "vertical",
+                color:
+                  "gold",
+                shape:
+                  "rect",
+                label:
+                  "paypal"
+              },
+
+              createOrder:
+                async () =>
+                {
+                  if (!lastDeviceId)
+                  {
+                    throw new Error(
+                      t("buy_need_id")
+                    );
+                  }
+
+                  const res =
+                    await fetch(
+                      PAYPAL_CREATE_URL,
+                      {
+                        method:
+                          "POST",
+
+                        headers:
+                        {
+                          "Content-Type":
+                            "application/json"
+                        },
+
+                        body:
+                          JSON.stringify(
+                            {
+                              device_id:
+                                lastDeviceId
+                            }
+                          )
+                      }
+                    );
+
+                  const data =
+                    await res.json();
+
+                  if (
+                    res.status === 409
+                  )
+                  {
+                    setBuyStatus(
+                      t("buy_already"),
+                      "ok"
+                    );
+
+                    throw new Error(
+                      "already_licensed"
+                    );
+                  }
+
+                  if (
+                    !res.ok ||
+                    !data.id
+                  )
+                  {
+                    throw new Error(
+                      data.error ||
+                      "create-order failed"
+                    );
+                  }
+
+                  return data.id;
+                },
+
+              onApprove:
+                async (data) =>
+                {
+                  setBuyStatus(
+                    t("buy_loading")
+                  );
+
+                  const res =
+                    await fetch(
+                      PAYPAL_CAPTURE_URL,
+                      {
+                        method:
+                          "POST",
+
+                        headers:
+                        {
+                          "Content-Type":
+                            "application/json"
+                        },
+
+                        body:
+                          JSON.stringify(
+                            {
+                              order_id:
+                                data.orderID,
+
+                              device_id:
+                                lastDeviceId
+                            }
+                          )
+                      }
+                    );
+
+                  const result =
+                    await res.json();
+
+                  if (
+                    !res.ok ||
+                    !result.ok
+                  )
+                  {
+                    setBuyStatus(
+                      t("buy_fail") +
+                      " " +
+                      (
+                        result.error ||
+                        ""
+                      ),
+                      "error"
+                    );
+
+                    return;
+                  }
+
+                  setBuyStatus(
+                    t("buy_ok"),
+                    "ok"
+                  );
+
+                  // Refresh license status on page
+                  if (
+                    lastDeviceId &&
+                    typeof checkLicense ===
+                      "function"
+                  )
+                  {
+                    try
+                    {
+                      await checkLicense(
+                        lastDeviceId,
+                        document
+                          .getElementById(
+                            "hwChip"
+                          )
+                          ?.textContent ||
+                        ""
+                      );
+                    }
+                    catch (_) {}
+                  }
+                },
+
+              onError:
+                (err) =>
+                {
+                  console.error(
+                    err
+                  );
+
+                  setBuyStatus(
+                    t("buy_fail"),
+                    "error"
+                  );
+                }
+            }
+          )
+          .render(
+            "#paypal-button-container"
+          );
+
+        setBuyStatus(
+          ""
+        );
+      }
+      catch (err)
+      {
+        console.error(
+          err
+        );
+
+        setBuyStatus(
+          t("buy_fail"),
+          "error"
+        );
+      }
+    }
+
+
+    /*
+     * =========================================================
+     * INITIAL UI
+     * =========================================================
+     */
+
+    firmwareEl.textContent =
+      FIRMWARE_VERSION;
+
+    setBuyStatus(
+      t("buy_need_id")
+    );
+
+    initPayPalButtons();
+
+
+    serialOutputEl.textContent = "";
+
+  </script>
+
+</body>
+</html>
