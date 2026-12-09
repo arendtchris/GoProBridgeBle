@@ -572,6 +572,6 @@ camera bm
 camera gopro
 ```
 
-Changing the camera restarts the ESP32 so the BLE security configuration and transport are initialized cleanly. The Blackmagic driver scans for the Blackmagic Camera Service, connects, performs encrypted/bonded pairing, subscribes to Camera Status, Timecode and Incoming Camera Control, and can write Camera Status or a caller-built Camera Control packet. On first pairing, enter the six-digit PIN displayed by the camera in the **serial monitor** when prompted.
+Changing the camera restarts the ESP32 so the BLE security configuration and transport are initialized cleanly. The Blackmagic driver scans for the Blackmagic Camera Service, connects, performs encrypted/bonded pairing, subscribes to Camera Status, Timecode and Incoming Camera Control, and can write Camera Status or a caller-built Camera Control packet. The terminal command `power on|off` sends the documented Camera Status power value. On first pairing, enter the six-digit PIN displayed by the camera in the **serial monitor** when prompted.
 
 **Current limitations:** incoming Camera Control packets are logged but not yet decoded into all camera properties. The BMPCC 4K recording start/stop command mapping is not enabled yet; GoPro-specific settings and presets remain GoPro-only. Battery/storage values are unavailable until the camera exposes a supported status mapping.
