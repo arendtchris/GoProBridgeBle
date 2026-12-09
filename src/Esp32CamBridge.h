@@ -86,6 +86,13 @@ public:
 
   // Übersetzt einen USER-Modus-Wechsel in eine Shutter-Aktion.
   bool applyUserModeShutter(bool active);
+  bool setBlackmagicPower(bool on) { return useBlackmagic_ && blackmagicBle_.setCameraPower(on); }
+  bool sendBlackmagicControl(uint8_t destination, uint8_t category, uint8_t parameter,
+                             uint8_t dataType, uint8_t operation,
+                             const uint8_t* data, uint8_t dataLength) {
+    return useBlackmagic_ && blackmagicBle_.sendControlMessage(destination, category, parameter,
+                                                               dataType, operation, data, dataLength);
+  }
 
   // Gibt gespeicherte BLE-Bonds im Terminal aus.
   void printBonds();

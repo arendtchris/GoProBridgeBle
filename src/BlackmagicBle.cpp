@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include <stdlib.h>
+#include <string.h>
 
 BlackmagicBle *BlackmagicBle::instance_ = nullptr;
 
@@ -30,8 +31,8 @@ public:
     Serial.println("[Blackmagic] Pairing PIN requested.");
     Serial.println("[Blackmagic] Enter the six-digit PIN shown in the camera Bluetooth menu:");
 
-    // The BLE host waits for this callback to complete. The main application
-    // loop remains free to service the serial/web terminal while we wait.
+    // The BLE host waits for this callback. Read directly from the serial
+    // monitor here because the connect call is synchronous in the main loop.
     char digits[7] = {};
     size_t count = 0;
     const uint32_t started = millis();
@@ -116,6 +117,7 @@ bool BlackmagicBle::begin()
   if (!NimBLEDevice::getScan())
     return false;
 
+  wantConnected_ = true;
   NimBLEDevice::setSecurityAuth(BLE_SM_PAIR_AUTHREQ_BOND | BLE_SM_PAIR_AUTHREQ_MITM);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_KEYBOARD_ONLY);
   NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
@@ -128,6 +130,7 @@ bool BlackmagicBle::begin()
 bool BlackmagicBle::scan(uint32_t timeoutMs)
 {
   device_ = nullptr;
+  wantConnected_ = true;
   NimBLEScan *scanner = NimBLEDevice::getScan();
   if (!scanner)
     return false;
@@ -155,7 +158,9 @@ bool BlackmagicBle::connect()
 {
   if (!device_)
     return false;
-  return connectAddress(device_->getAddress());
+  const NimBLEAddress address = device_->getAddress();
+  device_ = nullptr;
+  return connectAddress(address);
 }
 
 bool BlackmagicBle::connectBonded(int index)
@@ -167,6 +172,7 @@ bool BlackmagicBle::connectBonded(int index)
                   index, count > 0 ? count - 1 : 0);
     return false;
   }
+  wantConnected_ = true;
   return connectAddress(NimBLEDevice::getBondedAddress(index));
 }
 
@@ -210,6 +216,7 @@ bool BlackmagicBle::connectAddress(const NimBLEAddress &address)
   if (!waitForFlag(encrypted_, 15000))
   {
     Serial.println("[Blackmagic] Link is not encrypted. Check PIN and camera pairing state.");
+    client_->disconnect();
     return false;
   }
 
@@ -249,6 +256,7 @@ bool BlackmagicBle::discoverCharacteristics()
   if (!client_ || !client_->isConnected())
     return false;
 
+  client_->getServices(true);
   NimBLERemoteService *service =
       client_->getService(NimBLEUUID(BlackmagicProtocol::Ble::CAMERA_SERVICE));
   if (!service)
@@ -396,6 +404,7 @@ void BlackmagicBle::onAuthenticationComplete(bool encrypted, bool bonded)
 void BlackmagicBle::disconnect()
 {
   wantConnected_ = false;
+  device_ = nullptr;
   if (client_ && client_->isConnected())
     client_->disconnect();
 }
