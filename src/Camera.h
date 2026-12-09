@@ -11,6 +11,7 @@
 class Camera : public ICamera
 {
 public:
+  Type getCameraType() const override { return Type::GoPro; }
   static constexpr uint8_t MAX_PRESETS = ProtoBuff::MAX_FLAT_PRESETS;
   static constexpr uint8_t MAX_PRESET_GROUPS = ProtoBuff::MAX_PRESET_GROUPS;
   static constexpr uint8_t MAX_SETTING_CAPABILITIES = 32;
