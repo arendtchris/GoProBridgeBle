@@ -368,7 +368,10 @@ GoPro protocol handling is implemented in the `src/` code and does not depend on
 GoProBridgeBle.ino
 │
 ├── src/
-│   ├── Esp32CamBridge.*     BLE connection and bridge control
+│   ├── Esp32CamBridge.*     Active camera selection and bridge control
+│   ├── BlackmagicBle.*      Blackmagic BLE scan, pairing and GATT transport
+│   ├── Blackmagic.*         Blackmagic camera state and control packet builder
+│   ├── ICamera.h            Common camera interface
 │   ├── Camera.*             GoPro protocol/state handling
 │   ├── GoProProtocol.*      Protocol constants
 │   ├── msp.*                MSP v1/v2 and Custom OSD

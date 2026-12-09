@@ -51,7 +51,6 @@ private:
   void cmdLoad(const String& rest);
   void cmdFc(const String& rest);
   void cmdCamera(const String& rest);
-  void cmdPower(const String& rest);
 
   Esp32CamBridge* bridge_ = nullptr;
   MSP* msp_ = nullptr;
