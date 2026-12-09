@@ -551,3 +551,14 @@ Do not assume that every command documented for another Blackmagic camera is sup
 - [Blackmagic Camera Control protocol data (JSON, community-maintained)](https://docs.rs/crate/blackmagic-camera-control/latest/source/PROTOCOL.json)
 
 The official Blackmagic manuals are authoritative. The JSON protocol definition is a useful machine-readable development aid, but should be checked against the official manual and the actual BMPCC 4K firmware.
+
+
+## Camera abstraction
+
+The application-facing camera state is exposed through `ICamera` (`src/ICamera.h`). The existing GoPro implementation (`Camera`) implements this interface, and `Blackmagic` (`src/Blackmagic.h/.cpp`) provides the first Blackmagic state/protocol implementation.
+
+- Use `Esp32CamBridge::camera()` for protocol-independent camera state and OSD data.
+- Use `Esp32CamBridge::goproCamera()` only for GoPro-specific features such as presets, GoPro setting IDs, payload builders and response waiters.
+- Blackmagic BLE UUIDs, status flags, timecode decoding and Camera Control packet construction are defined in `BlackmagicProtocol.h` and `Blackmagic.h/.cpp`.
+
+**Integration status:** this commit introduces the common interface and the Blackmagic protocol/state layer. The active BLE transport in `Esp32CamBridge` remains GoPro-specific; Blackmagic scanning, encrypted pairing, GATT notifications/writes and camera selection are not wired into the runtime yet.

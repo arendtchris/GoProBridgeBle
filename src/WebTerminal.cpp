@@ -551,7 +551,7 @@ void WebTerminal::cmdCapabilities(const String &rest)
     return;
   }
 
-  BleWaiter &queryWait = bridge_->camera().queryWait();
+  BleWaiter &queryWait = bridge_->goproCamera().queryWait();
   if (!queryWait.wait(3000))
   {
     println(queryWait.done() ? "Capability query failed" : "Capability query timed out");
@@ -559,7 +559,7 @@ void WebTerminal::cmdCapabilities(const String &rest)
   }
 
   uint8_t count = 0;
-  const uint8_t *values = bridge_->camera().getSettingCapabilities(settingId, count);
+  const uint8_t *values = bridge_->goproCamera().getSettingCapabilities(settingId, count);
   if (!values)
   {
     println("No capability response available");
@@ -638,8 +638,8 @@ void WebTerminal::cmdUser(const String &rest)
       {
         char titleBuf[16];
         const char *label = "?";
-        if (bridge_->camera().getPresetCount() > slot)
-          label = bridge_->camera().getPresetTitleLabel(slot, titleBuf, sizeof(titleBuf));
+        if (bridge_->goproCamera().getPresetCount() > slot)
+          label = bridge_->goproCamera().getPresetTitleLabel(slot, titleBuf, sizeof(titleBuf));
         printf("  USER%u: preset slot %u  (%s)\n", u + 1, slot, label);
       }
     }
@@ -707,14 +707,14 @@ void WebTerminal::cmdPresets()
 {
   if (!requireConnected())
     return;
-  printf("=== GoPro Presets (%u) ===\n", (unsigned)bridge_->camera().getPresetCount());
-  for (uint8_t i = 0; i < bridge_->camera().getPresetCount(); ++i)
+  printf("=== GoPro Presets (%u) ===\n", (unsigned)bridge_->goproCamera().getPresetCount());
+  for (uint8_t i = 0; i < bridge_->goproCamera().getPresetCount(); ++i)
   {
-    const auto *p = bridge_->camera().getPreset(i);
+    const auto *p = bridge_->goproCamera().getPreset(i);
     if (!p)
       continue;
     char titleBuf[16];
-    const char *label = bridge_->camera().getPresetTitleLabel(i, titleBuf, sizeof(titleBuf));
+    const char *label = bridge_->goproCamera().getPresetTitleLabel(i, titleBuf, sizeof(titleBuf));
     printf("  [%u] id=%ld group=%ld mode=%ld title=%s\n",
            (unsigned)i, (long)p->id, (long)p->groupId, (long)p->mode, label);
   }
@@ -730,13 +730,13 @@ void WebTerminal::cmdLoad(const String &rest)
     return;
   }
   const int index = rest.toInt();
-  const uint8_t count = bridge_->camera().getPresetCount();
+  const uint8_t count = bridge_->goproCamera().getPresetCount();
   if (index < 0 || index >= count)
   {
     printf("Preset index 0…%u expected\n", count > 0 ? (unsigned)count - 1 : 0);
     return;
   }
-  const auto *preset = bridge_->camera().getPreset((uint8_t)index);
+  const auto *preset = bridge_->goproCamera().getPreset((uint8_t)index);
   if (!preset)
   {
     println("Preset not available");

@@ -4,6 +4,7 @@
 #include <map>
 #include <string>
 
+#include "ICamera.h"
 #include "Camera.h"
 #include "GoProProtocol.h"
 #include "MsgAssembler.h"
@@ -49,9 +50,11 @@ public:
   bool isEncrypted() const { return encrypted_; }
 
   // Liefert den veränderbaren Kamera-Zustand und dessen Protokollfunktionen.
-  Camera& camera() { return cam_; }
-  // Liefert den Kamera-Zustand nur lesend.
-  const Camera& camera() const { return cam_; }
+  ICamera& camera() { return cam_; }
+  // Protocol-specific access for GoPro commands (presets, setting IDs and waiters).
+  Camera& goproCamera() { return cam_; }
+  const Camera& goproCamera() const { return cam_; }
+  const ICamera& camera() const { return cam_; }
 
   // Schaltet den Kamera-Auslöser und wartet auf die BLE-Bestätigung.
   bool shutter(bool on);

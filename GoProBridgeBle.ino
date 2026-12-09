@@ -94,10 +94,10 @@ void onMspFrame(const MspFrame &f)
       msp.sendSettingsReport(settingId, bridge.camera().getFramesPerSecond());
       break;
     case GoProProtocol::Setting::VIDEO_LENS:
-      msp.sendSettingsReport(settingId, bridge.camera().getVideoLens());
+      msp.sendSettingsReport(settingId, bridge.goproCamera().getVideoLens());
       break;
     case GoProProtocol::Setting::HYPERSMOOTH:
-      msp.sendSettingsReport(settingId, bridge.camera().getHypersmooth());
+      msp.sendSettingsReport(settingId, bridge.goproCamera().getHypersmooth());
       break;
     default:
       Serial.printf("[MSP] GET: unsupported settingId=0x%02X\n", settingId);
@@ -117,7 +117,7 @@ void onMspFrame(const MspFrame &f)
       return;
     }
 
-    if (!bridge.camera().queryWait().wait(3000))
+    if (!bridge.goproCamera().queryWait().wait(3000))
     {
       Serial.println("[MSP] CAPS: BLE timeout / error");
       msp.sendSettingCapabilitiesReport(settingId, nullptr, 0);
@@ -125,7 +125,7 @@ void onMspFrame(const MspFrame &f)
     }
 
     uint8_t count = 0;
-    const uint8_t *values = bridge.camera().getSettingCapabilities(settingId, count);
+    const uint8_t *values = bridge.goproCamera().getSettingCapabilities(settingId, count);
 
     Serial.printf("[MSP] CAPS: settingId=%u count=%u values:", settingId, count);
     for (uint8_t i = 0; i < count; ++i)

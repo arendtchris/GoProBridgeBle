@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ICamera.h"
 #include "SerialDebug.h"
 #include "ProtoBuff.h"
 #include "BleWaiter.h"
@@ -7,7 +8,7 @@
 #include <string.h>
 #include <string>
 
-class Camera
+class Camera : public ICamera
 {
 public:
   static constexpr uint8_t MAX_PRESETS = ProtoBuff::MAX_FLAT_PRESETS;
@@ -35,52 +36,53 @@ public:
   Camera() = default;
 
   // Liefert den Akkustand in Prozent.
-  uint8_t getBatteryPercent() const { return batteryPercent_; }
+  uint8_t getBatteryPercent() const override { return batteryPercent_; }
   // Liefert den Akkustand als Balkenwert.
-  uint8_t getBatteryBars() const { return batteryBars_; }
+  uint8_t getBatteryBars() const override { return batteryBars_; }
   // Meldet, ob die Kamera gerade aufzeichnet.
   bool isEncoding() const { return encodingActive_; }
+  bool isRecording() const override { return encodingActive_; }
   // Meldet, ob die Kamera eine andere Operation ausführt.
-  bool isSystemBusy() const { return systemBusy_; }
+  bool isSystemBusy() const override { return systemBusy_; }
   // Meldet, ob die Kamera nur die Legacy-API unterstützt.
   bool isLegacyApi() const { return legacyApi_; }
 
   // Liefert die geschätzte verbleibende Videoaufnahmezeit in Sekunden.
-  uint32_t getRemainingVideoSeconds() const { return remainingVideoSeconds_; }
+  uint32_t getRemainingVideoSeconds() const override { return remainingVideoSeconds_; }
   // Liefert die bisherige Dauer der laufenden Aufnahme in Sekunden.
-  uint32_t getEncodingDurationSeconds() const { return encodingDurationSeconds_; }
+  uint32_t getEncodingDurationSeconds() const override { return encodingDurationSeconds_; }
   // Liefert den geschätzten freien SD-Kartenplatz in der Protokolleinheit.
-  uint32_t getSdRemaining() const { return sdRemaining_; }
+  uint32_t getSdRemaining() const override { return sdRemaining_; }
   // Liefert die SD-Kapazität in der Protokolleinheit.
-  uint32_t getSdCapacity() const { return sdCapacity_; }
+  uint32_t getSdCapacity() const override { return sdCapacity_; }
   // Liefert die eingestellte Videoauflösungs-ID.
-  uint8_t getVideoResolution() const { return videoResolution_; }
+  uint8_t getVideoResolution() const override { return videoResolution_; }
   // Liefert die eingestellte Bildraten-ID.
-  uint8_t getFramesPerSecond() const { return framesPerSecond_; }
+  uint8_t getFramesPerSecond() const override { return framesPerSecond_; }
   uint8_t getVideoLens() const { return videoLens_; }
   uint8_t getHypersmooth() const { return hypersmooth_; }
   // Liefert die unterstützten Werte einer Einstellung und setzt deren Anzahl.
   const uint8_t *getSettingCapabilities(uint8_t settingId, uint8_t &count) const;
   // Wandelt die aktuelle Auflösungs-ID in ein lesbares Kurzlabel um.
-  const char *videoResolutionLabel() const;
+  const char *videoResolutionLabel() const override;
   // Wandelt die aktuelle Bildraten-ID in ein lesbares Kurzlabel um.
-  const char *framesPerSecondLabel() const;
+  const char *framesPerSecondLabel() const override;
 
   // Erstellt OSD-Zeile 1 in den bereitgestellten Puffer.
-  void getCustomOsdMsg1(char *out, size_t outLen) const;
+  void getCustomOsdMsg1(char *out, size_t outLen) const override;
   // Erstellt OSD-Zeile 2 in den bereitgestellten Puffer.
-  void getCustomOsdMsg2(char *out, size_t outLen) const;
+  void getCustomOsdMsg2(char *out, size_t outLen) const override;
   // Erstellt OSD-Zeile 3 in den bereitgestellten Puffer.
-  void getCustomOsdMsg3(char *out, size_t outLen) const;
+  void getCustomOsdMsg3(char *out, size_t outLen) const override;
   // Erstellt OSD-Zeile 4 in den bereitgestellten Puffer.
-  void getCustomOsdMsg4(char *out, size_t outLen) const;
+  void getCustomOsdMsg4(char *out, size_t outLen) const override;
 
   // Liefert den Namen des Kameramodells.
-  const std::string &getModelName() const { return modelName_; }
+  const std::string &getModelName() const override { return modelName_; }
   // Liefert die installierte Firmwareversion.
-  const std::string &getFirmwareVersion() const { return firmwareVersion_; }
+  const std::string &getFirmwareVersion() const override { return firmwareVersion_; }
   // Liefert die Seriennummer der Kamera.
-  const std::string &getSerialNumber() const { return serialNumber_; }
+  const std::string &getSerialNumber() const override { return serialNumber_; }
   // Liefert die numerische Modellkennung.
   uint8_t getModelNumber() const { return modelNumber_; }
 
