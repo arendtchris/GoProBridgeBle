@@ -221,7 +221,10 @@ bool BlackmagicBle::connectAddress(const NimBLEAddress &address)
   }
 
   if (!discoverCharacteristics() || !subscribeCharacteristics())
+  {
+    client_->disconnect();
     return false;
+  }
 
   wantConnected_ = true;
 
@@ -237,9 +240,17 @@ bool BlackmagicBle::connectAddress(const NimBLEAddress &address)
     std::string manufacturerText;
     std::string modelText;
     if (manufacturer && manufacturer->canRead())
-      manufacturerText = manufacturer->readValue();
+    {
+      const NimBLEAttValue value = manufacturer->readValue();
+      if (value.size())
+        manufacturerText.assign(reinterpret_cast<const char *>(value.data()), value.size());
+    }
     if (model && model->canRead())
-      modelText = model->readValue();
+    {
+      const NimBLEAttValue value = model->readValue();
+      if (value.size())
+        modelText.assign(reinterpret_cast<const char *>(value.data()), value.size());
+    }
     if (!modelText.empty())
       camera_.setDeviceInfo(modelText, "", "");
     Serial.printf("[Blackmagic] Manufacturer: %s | Model: %s\n",

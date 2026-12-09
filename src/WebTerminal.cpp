@@ -42,6 +42,7 @@ enum class TermCmd : uint8_t {
   Load,
   Fc,
   Camera,
+  Power,
 };
 
 // Ordnet den ersten Befehlsbegriff samt unterstützten Aliasnamen einem Befehl zu.
@@ -71,6 +72,7 @@ static TermCmd parseTermCmd(const String &word)
   if (word == "load") return TermCmd::Load;
   if (word == "fc") return TermCmd::Fc;
   if (word == "camera") return TermCmd::Camera;
+  if (word == "power") return TermCmd::Power;
   return TermCmd::Unknown;
 }
 
@@ -297,6 +299,7 @@ void WebTerminal::cmdHelp()
   println("  camera           Show selected camera");
   println("  camera gopro     Select GoPro (reboot)");
   println("  camera bm        Select Blackmagic (reboot)");
+  println("  power on|off     Blackmagic camera power");
   println("  help             This help");
 }
 
@@ -780,6 +783,24 @@ void WebTerminal::cmdFc(const String &rest)
   println("Usage: fc | fc bf | fc kiss");
 }
 
+void WebTerminal::cmdPower(const String &rest)
+{
+  if (AppSettings::getCameraType() != AppSettings::CAMERA_BLACKMAGIC)
+  {
+    println("Power command is only available for Blackmagic.");
+    return;
+  }
+  String arg = rest;
+  arg.toLowerCase();
+  arg.trim();
+  if (arg == "on")
+    println(bridge_->setBlackmagicPower(true) ? "Blackmagic power ON sent." : "Blackmagic power ON failed.");
+  else if (arg == "off")
+    println(bridge_->setBlackmagicPower(false) ? "Blackmagic power OFF sent." : "Blackmagic power OFF failed.");
+  else
+    println("Usage: power on | power off");
+}
+
 void WebTerminal::cmdCamera(const String &rest)
 {
   if (!rest.length())
@@ -873,6 +894,7 @@ void WebTerminal::handleUserCommand(const String &cmd)
   case TermCmd::Load:         cmdLoad(rest); break;
   case TermCmd::Fc:           cmdFc(rest); break;
   case TermCmd::Camera:       cmdCamera(rest); break;
+  case TermCmd::Power:        cmdPower(rest); break;
   default:                    println("Unknown. Type: help"); break;
   }
 }
