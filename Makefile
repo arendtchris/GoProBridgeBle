@@ -103,7 +103,7 @@ $(BLACKMAGIC_BUILD_DIR):
 	$(PYTHON) -c "from pathlib import Path; Path('$(BLACKMAGIC_BUILD_DIR)').mkdir(parents=True, exist_ok=True)"
 
 ifdef MSVC
-$(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h src/Camera.h | $(BLACKMAGIC_BUILD_DIR)
+$(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h | $(BLACKMAGIC_BUILD_DIR)
 	$(CXX) $(CXXFLAGS_PRESET) UnitTests\\BlackmagicTest.cpp src\\Blackmagic.cpp /link /OUT:$@
 else
 $(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h src/Camera.h | $(BLACKMAGIC_BUILD_DIR)

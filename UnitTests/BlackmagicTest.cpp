@@ -1,12 +1,11 @@
 #include "../src/Blackmagic.h"
-#include "../src/Camera.h"
 
 #include <assert.h>
 #include <string.h>
 #include <type_traits>
 
-// The legacy GoPro Camera must remain a concrete implementation of ICamera.
-static_assert(!std::is_abstract<Camera>::value, "Camera must implement ICamera");
+// The Blackmagic driver must implement the complete application-facing interface.
+static_assert(!std::is_abstract<Blackmagic>::value, "Blackmagic must implement ICamera");
 
 int main()
 {
