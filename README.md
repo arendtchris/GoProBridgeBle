@@ -455,3 +455,99 @@ The project is an independent implementation and is not affiliated with GoPro.
 - AsyncTCP
 - ArduinoJson
 - Betaflight MSP / Custom Text ecosystem
+
+
+---
+
+## Blackmagic Pocket Cinema Camera 4K (BLE)
+
+This section documents the Bluetooth Low Energy interface of the **Blackmagic Pocket Cinema Camera 4K (BMPCC 4K)**. It is based on Blackmagic Design's official Pocket Cinema Camera 4K manual and the Blackmagic Camera Control protocol documentation.
+
+### BLE services
+
+The camera exposes the standard Bluetooth Device Information Service and a Blackmagic-specific camera service.
+
+| Service / Characteristic | UUID | Access / purpose |
+|---|---|---|
+| Device Information Service | `180A` | Standard device information |
+| Camera Manufacturer | `2A29` | Read manufacturer name (`Blackmagic Design`) |
+| Camera Model | `2A24` | Read camera model (for example, `Pocket Cinema Camera 4K`) |
+| Blackmagic Camera Service | `291D567A-6D75-11E6-8B77-86F30CA893D3` | Main camera-control service |
+| Outgoing Camera Control | `5DD3465F-1AEE-4299-8493-D2ECA2F8E1BB` | Encrypted; write Camera Control protocol messages to the camera |
+| Incoming Camera Control | `B864E140-76A0-416A-BF30-5876504537D9` | Encrypted; enable notifications to receive Camera Control messages |
+| Timecode | `6D8F2110-86F1-41BF-9AFB-451D87E976C8` | Encrypted; notifications provide timecode |
+| Camera Status | `7FE8691D-95DC-4FC5-8ABD-CA74339B51B9` | Encrypted; notifications provide camera state |
+| Device Name | `FFAC0C52-C9FB-41A0-B063-CC76282EB89C` | Write a device name (maximum 32 characters) shown in the camera Bluetooth menu |
+| Protocol Version | `8F1FD018-B508-456F-8F82-3D392BEE2706` | Read the supported Camera Control protocol version |
+
+**Important:** Use the Timecode UUID documented in the Pocket Cinema Camera 4K manual above. Some general Blackmagic protocol references and other camera manuals show a different Timecode UUID; do not silently substitute it.
+
+### BLE security and pairing
+
+The Camera Control, Timecode and Camera Status characteristics are encrypted.
+
+1. Connect to the camera and discover its services and characteristics.
+2. Initiate access to an encrypted characteristic. A write to Camera Status with value `0x01` (power on) is one documented way to trigger pairing.
+3. The camera displays a six-digit PIN in its Bluetooth Setup menu.
+4. Enter/confirm that PIN through the ESP32 BLE security interface.
+5. After successful bonding/pairing, the encrypted characteristics can be read, written and subscribed to for notifications.
+
+The ESP32 implementation must support BLE bonding and the passkey/PIN flow. A successful GATT connection alone is not sufficient.
+
+### Camera Status flags
+
+Camera Status is an 8-bit bit field delivered through notifications.
+
+| Flag | Meaning |
+|---:|---|
+| `0x00` | None |
+| `0x01` | Camera Power On |
+| `0x02` | Connected |
+| `0x04` | Paired |
+| `0x08` | Versions Verified |
+| `0x10` | Initial Payload Received |
+| `0x20` | Camera Ready |
+
+Writing `0x00` to Camera Status powers a connected camera off; writing `0x01` powers it on.
+
+### Timecode
+
+Subscribe to notifications on the Timecode characteristic. The timecode is encoded as a 32-bit BCD value in `HH:MM:SS:mm` format.
+
+Example:
+
+```text
+09:12:53:10 -> 0x09125310
+```
+
+### Camera Control messages
+
+The Outgoing and Incoming Camera Control characteristics carry the Blackmagic Camera Control protocol. The BLE transport uses the same message definitions as the Blackmagic SDI Camera Control Protocol; BLE does not define a separate set of camera-control commands.
+
+Use the official protocol manual for:
+- message framing and packet structure;
+- command, category and parameter identifiers;
+- data types and operation values;
+- supported camera-control parameters;
+- example packets and multi-packet handling.
+
+Do not assume that every command documented for another Blackmagic camera is supported by the Pocket Cinema Camera 4K. Verify the supported behavior on the target camera and firmware.
+
+### Suggested ESP32 integration sequence
+
+1. Scan for the camera and identify it using the Device Information Service and/or advertised device name.
+2. Connect and discover the Blackmagic Camera Service.
+3. Read the Protocol Version characteristic where available.
+4. Establish bonding using the six-digit PIN flow.
+5. Subscribe to Camera Status and Incoming Camera Control notifications.
+6. Subscribe to Timecode notifications if timecode is required.
+7. Send Camera Control messages through Outgoing Camera Control.
+8. Parse incoming Camera Control messages and update the bridge camera state.
+
+### Official references
+
+- [Blackmagic Pocket Cinema Camera 4K – Installation and Operation Manual (Developer Information / Bluetooth Camera Control)](https://documents.blackmagicdesign.com/UserManuals/BlackmagicPocketCinemaCamera4KManual.pdf)
+- [Blackmagic Camera Control – Developer Manual (Bluetooth and SDI Camera Control Protocol)](https://documents.blackmagicdesign.com/DeveloperManuals/BlackmagicCameraControl.pdf)
+- [Blackmagic Camera Control protocol data (JSON, community-maintained)](https://docs.rs/crate/blackmagic-camera-control/latest/source/PROTOCOL.json)
+
+The official Blackmagic manuals are authoritative. The JSON protocol definition is a useful machine-readable development aid, but should be checked against the official manual and the actual BMPCC 4K firmware.
