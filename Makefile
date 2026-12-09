@@ -106,7 +106,7 @@ ifdef MSVC
 $(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h | $(BLACKMAGIC_BUILD_DIR)
 	$(CXX) $(CXXFLAGS_PRESET) UnitTests\\BlackmagicTest.cpp src\\Blackmagic.cpp /link /OUT:$@
 else
-$(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h src/Camera.h | $(BLACKMAGIC_BUILD_DIR)
+$(BLACKMAGIC_TEST_EXE): UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp src/Blackmagic.h src/ICamera.h | $(BLACKMAGIC_BUILD_DIR)
 	$(CXX) $(CXXFLAGS_PRESET) UnitTests/BlackmagicTest.cpp src/Blackmagic.cpp -o $@
 endif
 
@@ -121,4 +121,4 @@ test-preset-parser: $(PRESET_PARSER_EXE)
 test: test-preset-parser test-blackmagic
 
 clean:
-	$(PYTHON) -c "import shutil; shutil.rmtree('$(BUILD_DIR)', ignore_errors=True)"
+	$(PYTHON) -c "import shutil; shutil.rmtree('$(BUILD_DIR)', ignore_errors=True); shutil.rmtree('$(BLACKMAGIC_BUILD_DIR)', ignore_errors=True)"
